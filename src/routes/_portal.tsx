@@ -109,7 +109,7 @@ function PortalLayout() {
   const ativo = (to: string) => path === to || path.startsWith(`${to}/`);
 
   return (
-    <div className="min-h-dvh bg-sidebar lg:flex lg:gap-3 lg:p-3">
+    <div className="min-h-dvh bg-sidebar pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:flex lg:gap-3 lg:p-3">
       {/* Sidebar desktop */}
       <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-64 shrink-0 flex-col rounded-3xl border border-sidebar-border bg-sidebar p-4 lg:flex xl:w-72">
         <div className="flex items-center gap-3 px-2 pb-8 pt-3">

@@ -236,7 +236,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary" /> Selecionado</span>
             </div>
           </div>
-          <div className="rounded-2xl border border-border bg-background/30 p-2 sm:p-3">
+          <div className="@container rounded-2xl border border-border bg-background/30 p-2 sm:p-3">
             <Calendar
               mode="single"
               locale={ptBR}
@@ -248,8 +248,9 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               disabled={(date) => iso(date) < de || iso(date) > ate || ocupados.has(iso(date))}
               modifiers={{ ocupado: (date) => ocupados.has(iso(date)) }}
               modifiersClassNames={{ ocupado: "text-destructive line-through opacity-60" }}
-              className="mx-auto w-full max-w-md [--cell-size:2.5rem] sm:[--cell-size:2.75rem]"
+              className="mx-auto w-full max-w-md p-0 [--cell-size:min(2.75rem,calc(100cqw/7))]"
               classNames={{
+                root: "w-full",
                 month: "flex w-full flex-col gap-3",
                 weekdays: "flex w-full",
                 weekday: "flex-1 text-center text-xs font-medium capitalize text-muted-foreground",
@@ -269,7 +270,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
             <label className="eyebrow mb-1.5 block">Horário previsto</label>
             <div className="flex h-12 items-center gap-2 rounded-xl border border-input bg-background/40 px-3.5 focus-within:border-primary">
               <Clock className="size-4 text-muted-foreground" />
-              <input type="time" value={horario} onChange={(e) => setHorario(e.target.value)} className="w-full bg-transparent text-sm font-semibold outline-none [color-scheme:dark]" />
+              <input type="time" value={horario} onChange={(e) => setHorario(e.target.value)} className="w-full bg-transparent text-base font-semibold outline-none [color-scheme:dark] sm:text-sm" />
             </div>
           </div>
           <Contador label="Duração (dias)" icon={CalendarClock} value={dias} onChange={setDias} min={1} max={30} />
@@ -278,7 +279,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
 
         <div>
           <label className="eyebrow mb-1.5 block">Observações</label>
-          <textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={3} maxLength={800} placeholder="Escalas, preferências, bagagem…" className="w-full resize-none rounded-xl border border-input bg-background/40 px-3.5 py-3 text-sm outline-none focus:border-primary" />
+          <textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={3} maxLength={800} placeholder="Escalas, preferências, bagagem…" className="w-full resize-none rounded-xl border border-input bg-background/40 px-3.5 py-3 text-base outline-none focus:border-primary sm:text-sm" />
         </div>
       </div>
 
