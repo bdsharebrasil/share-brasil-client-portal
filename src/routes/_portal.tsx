@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CalendarClock, Home, LogOut, MoreHorizontal, Plane, Settings, Wallet, Wrench, X } from "lucide-react";
-import icon from "@/assets/share-icon.png.asset.json";
+import icon from "@/assets/share-icon.png";
 import { getSession, setSession } from "@/lib/session";
 import { nomeCliente, useContexto } from "@/lib/queries";
 
@@ -45,7 +45,7 @@ function PortalLayout() {
       {/* Sidebar desktop */}
       <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-64 shrink-0 flex-col rounded-3xl border border-sidebar-border bg-sidebar p-4 lg:flex xl:w-72">
         <div className="flex items-center gap-3 px-2 pb-8 pt-3">
-          <img src={icon.url} alt="Share Brasil" className="size-10 object-contain" />
+          <img src={icon} alt="Share Brasil" className="size-10 object-contain" />
           <div className="leading-tight">
             <p className="font-display text-base font-semibold">Portal Cliente</p>
             <p className="text-[11px] text-muted-foreground">Share Brasil</p>
@@ -84,7 +84,7 @@ function PortalLayout() {
         {/* Topo mobile */}
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] lg:hidden">
           <div className="flex items-center gap-2.5">
-            <img src={icon.url} alt="" className="size-8 object-contain" />
+            <img src={icon} alt="" className="size-8 object-contain" />
             <span className="font-display text-sm font-semibold">Portal Cliente</span>
           </div>
           <div className="grid size-8 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">

@@ -9,6 +9,7 @@ import {
   Check,
   Clock,
   Loader2,
+  MapPin,
   Minus,
   Plane,
   Plus,
@@ -17,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/portal/ui";
 import { Calendar } from "@/components/ui/calendar";
+import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
 import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
@@ -67,41 +69,36 @@ function Agendamento() {
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-function AerodromoInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  const [foco, setFoco] = useState(false);
-  const q = value.trim();
-  const { data: res } = useQuery({
+function AerodromoInput({ label, value, selectedLabel, onChange }: { label: string; value: string; selectedLabel: string; onChange: (v: string, label: string) => void }) {
+  const [q, setQ] = useState("");
+  const { data: res, isLoading } = useQuery({
     queryKey: ["aerodromos", q],
     queryFn: () => api<{ aerodromos: { id: string; nome: string; designativo_icao: string }[] }>(`aerodromos?q=${encodeURIComponent(q)}`),
-    enabled: foco && q.length >= 2,
+    enabled: q.trim().length >= 2,
     staleTime: 60_000,
   });
-  const lista = (res?.aerodromos ?? []).slice(0, 6);
+  const items: ComboboxItem[] = (res?.aerodromos ?? []).map((a) => ({
+    id: a.designativo_icao,
+    label: `${a.designativo_icao} · ${a.nome}`,
+    descricao: a.nome,
+  }));
   return (
     <div className="relative">
       <label className="eyebrow mb-1.5 block">{label}</label>
-      <input
+      <SearchableCombobox
+        items={items}
         value={value}
-        onChange={(e) => onChange(e.target.value.toUpperCase())}
-        onFocus={() => setFoco(true)}
-        onBlur={() => setTimeout(() => setFoco(false), 150)}
-        placeholder="ICAO ou cidade"
-        required
-        maxLength={60}
-        className="h-12 w-full rounded-xl border border-input bg-background/40 px-3.5 font-display text-lg font-semibold uppercase tracking-wide outline-none placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-muted-foreground focus:border-primary"
+        selectedLabel={selectedLabel}
+        onChange={onChange}
+        onSearchChange={setQ}
+        isLoading={isLoading && q.trim().length >= 2}
+        placeholder="Selecione o aeródromo"
+        searchPlaceholder="Buscar por ICAO ou nome..."
+        emptyMessage={q.trim().length < 2 ? "Digite ao menos 2 caracteres para buscar." : "Nenhum aeródromo encontrado."}
+        loadingMessage="Buscando aeródromos na base..."
+        icon={<MapPin className="size-4" />}
+        clearable
       />
-      {foco && lista.length > 0 && (
-        <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-border bg-popover shadow-xl">
-          {lista.map((a) => (
-            <li key={a.id}>
-              <button type="button" onMouseDown={() => onChange(a.designativo_icao)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-surface-2">
-                <span className="w-12 shrink-0 font-display text-sm font-semibold">{a.designativo_icao}</span>
-                <span className="truncate text-xs text-muted-foreground">{a.nome}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -134,7 +131,9 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient();
   const [aeronave, setAeronave] = useState("");
   const [origem, setOrigem] = useState("");
+  const [origemLabel, setOrigemLabel] = useState("");
   const [destino, setDestino] = useState("");
+  const [destinoLabel, setDestinoLabel] = useState("");
   const [dia, setDia] = useState("");
   const [horario, setHorario] = useState("09:00");
   const [dias, setDias] = useState(1);
@@ -155,8 +154,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    if (!aeronaveId || !dia) {
-      toast.error("Selecione a aeronave e a data do voo.");
+    if (!aeronaveId || !dia || !origem || !destino) {
+      toast.error("Selecione a aeronave, a origem, o destino e a data do voo.");
       return;
     }
     setEnviando(true);
@@ -212,19 +211,21 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
         )}
 
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2 sm:gap-3">
-          <AerodromoInput label="Origem" value={origem} onChange={setOrigem} />
+          <AerodromoInput label="Origem" value={origem} selectedLabel={origemLabel} onChange={(value, label) => { setOrigem(value); setOrigemLabel(label); }} />
           <button
             type="button"
             onClick={() => {
               setOrigem(destino);
               setDestino(origem);
+              setOrigemLabel(destinoLabel);
+              setDestinoLabel(origemLabel);
             }}
             className="mb-1.5 grid size-9 place-items-center rounded-full border border-border text-muted-foreground hover:text-primary"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />
           </button>
-          <AerodromoInput label="Destino" value={destino} onChange={setDestino} />
+          <AerodromoInput label="Destino" value={destino} selectedLabel={destinoLabel} onChange={(value, label) => { setDestino(value); setDestinoLabel(label); }} />
         </div>
 
         <div>

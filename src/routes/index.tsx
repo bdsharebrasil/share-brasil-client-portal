@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
-import logo from "@/assets/logo-share-branco.png.asset.json";
+import logo from "@/assets/logo-share-branco.png";
 import sky from "@/assets/hero-aircraft.jpg";
 import { login, mensagemErro } from "@/lib/api";
 import { getSession } from "@/lib/session";
@@ -48,7 +48,7 @@ function LoginPage() {
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-between overflow-hidden bg-sidebar px-5 py-8">
       <header className={`flex flex-col items-center gap-1 transition-opacity duration-500 ${aberta ? "opacity-0" : ""}`}>
-        <img src={logo.url} alt="Share Brasil" className="h-10 w-auto sm:h-12" />
+        <img src={logo} alt="Share Brasil" className="h-10 w-auto sm:h-12" />
         <span className="eyebrow mt-2">Portal Cliente</span>
       </header>
 

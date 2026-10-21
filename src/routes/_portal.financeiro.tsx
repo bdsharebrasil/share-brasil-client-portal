@@ -107,7 +107,7 @@ function Visao() {
     [fin],
   );
   const recentes = useMemo(
-    () => [...(fin?.despesas ?? [])].sort((a, b) => String(b.data_emissao || "").localeCompare(String(a.data_emissao || ""))).slice(0, 8),
+    () => [...(fin?.despesas ?? [])].sort((a, b) => String(b.data_emissao || "").localeCompare(String(a.data_emissao || ""))).slice(0, 5),
     [fin],
   );
 
@@ -286,66 +286,11 @@ function Balanco() {
         </div>
       )}
 
-      {/* Cotistas */}
-      <section className="panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <Wallet className="size-4 text-primary" />
-            <h2 className="text-sm font-semibold">Quem pagou o quê</h2>
-          </div>
-          {(() => {
-            const top = [...cotistas].sort((a, b) => Number(b.pago_centavos) - Number(a.pago_centavos))[0];
-            return top && Number(top.pago_centavos) > 0 ? (
-              <span className="rounded-full bg-primary/15 px-3 py-1 text-xs text-primary">
-                Quem mais pagou: <b>{top.nome}</b> · <span className="num">{centavos(top.pago_centavos)}</span>
-              </span>
-            ) : null;
-          })()}
-        </div>
-        {isLoading ? (
-          <div className="space-y-2 px-5 pb-5"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
-        ) : cotistas.length === 0 ? (
-          <Empty icon={Wallet} title="Sem lançamentos nos meses selecionados" />
-        ) : (
-          <>
-            <ul className="divide-y divide-border border-t border-border lg:hidden">
-              {cotistas.map((c) => (
-                <CotistaLinha key={c.cotista_id} c={c} totalGeral={total} mobile />
-              ))}
-            </ul>
-            <table className="hidden w-full text-sm lg:table">
-              <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
-                <tr>
-                  {["Cotista", "Participação", "Lançamentos", "Rateado", "Pago", "Percentual"].map((h) => (
-                    <th key={h} className="px-5 py-3 font-medium">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {cotistas.map((c) => (
-                  <CotistaLinha key={c.cotista_id} c={c} totalGeral={total} />
-                ))}
-              </tbody>
-              <tfoot className="border-t border-border bg-surface-2/60">
-                <tr className="font-semibold">
-                  <td className="px-5 py-3">Total</td>
-                  <td />
-                  <td className="num px-5 py-3">{cotistas.reduce((a, c) => a + Number(c.lancamentos || 0), 0)}</td>
-                  <td className="num px-5 py-3">{centavos(total)}</td>
-                  <td className="num px-5 py-3">{centavos(pago)}</td>
-                  <td className="px-5 py-3">100%</td>
-                </tr>
-              </tfoot>
-            </table>
-          </>
-        )}
-      </section>
-
       {/* Lançamentos */}
       <section className="panel overflow-hidden">
         <div className="flex items-center gap-2.5 px-5 py-4">
           <ListOrdered className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold">Lançamentos em seu nome</h2>
+          <h2 className="text-sm font-semibold">Lançamentos</h2>
         </div>
         {isLoading ? (
           <div className="space-y-2 px-5 pb-5"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
@@ -412,6 +357,61 @@ function Balanco() {
                 </tfoot>
               </table>
             </div>
+          </>
+        )}
+      </section>
+
+      {/* Resumo Financeiro */}
+      <section className="panel overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <Wallet className="size-4 text-primary" />
+            <h2 className="text-sm font-semibold">Resumo Financeiro</h2>
+          </div>
+          {(() => {
+            const top = [...cotistas].sort((a, b) => Number(b.pago_centavos) - Number(a.pago_centavos))[0];
+            return top && Number(top.pago_centavos) > 0 ? (
+              <span className="rounded-full bg-primary/15 px-3 py-1 text-xs text-primary">
+                Quem mais pagou: <b>{top.nome}</b> · <span className="num">{centavos(top.pago_centavos)}</span>
+              </span>
+            ) : null;
+          })()}
+        </div>
+        {isLoading ? (
+          <div className="space-y-2 px-5 pb-5"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+        ) : cotistas.length === 0 ? (
+          <Empty icon={Wallet} title="Sem lançamentos nos meses selecionados" />
+        ) : (
+          <>
+            <ul className="divide-y divide-border border-t border-border lg:hidden">
+              {cotistas.map((c) => (
+                <CotistaLinha key={c.cotista_id} c={c} totalGeral={total} mobile />
+              ))}
+            </ul>
+            <table className="hidden w-full text-sm lg:table">
+              <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
+                <tr>
+                  {["Cotista", "Participação", "Lançamentos", "Rateado", "Pago", "Percentual"].map((h) => (
+                    <th key={h} className="px-5 py-3 font-medium">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {cotistas.map((c) => (
+                  <CotistaLinha key={c.cotista_id} c={c} totalGeral={total} />
+                ))}
+              </tbody>
+              <tfoot className="border-t border-border bg-surface-2/60">
+                <tr className="font-semibold">
+                  <td className="px-5 py-3">Total</td>
+                  <td />
+                  <td className="num px-5 py-3">{cotistas.reduce((a, c) => a + Number(c.lancamentos || 0), 0)}</td>
+                  <td className="num px-5 py-3">{centavos(total)}</td>
+                  <td className="num px-5 py-3">{centavos(pago)}</td>
+                  <td className="px-5 py-3">100%</td>
+                </tr>
+              </tfoot>
+            </table>
           </>
         )}
       </section>
