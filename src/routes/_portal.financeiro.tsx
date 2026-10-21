@@ -349,51 +349,59 @@ function Balanco() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{l.descricao_despesa || l.categoria_nome}</p>
-                      <p className="text-xs text-muted-foreground capitalize">
-                        {mesLabel(l.mes)} · {l.categoria_nome} · venc. {data(l.data_vencimento)}
+                      <p className="text-xs text-muted-foreground">
+                        {data(l.data_emissao)} · {l.fornecedor || l.categoria_nome || "—"}
                       </p>
-                      {l.pago_por && <p className="mt-0.5 text-xs text-muted-foreground">Pago por: {l.pago_por}</p>}
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Pago por: {l.pago_por || "—"} · uso {pctTxt(l.percentual_uso)} · cota {pctTxt(l.percentual_sociedade)}
+                      </p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="num text-sm font-semibold">{centavos(l.valor_rateado_centavos)}</p>
+                      <p className="num text-[11px] text-muted-foreground">de {centavos(l.valor_total_centavos)}</p>
                       <StatusBadge status={l.status} />
                     </div>
                   </div>
                 </li>
               ))}
             </ul>
-            <table className="hidden w-full text-sm lg:table">
-              <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
-                <tr>
-                  {["Mês", "Emissão", "Descrição", "Categoria", "Aeronave", "Vencimento", "Rateado", "Pago", "Status"].map((h) => (
-                    <th key={h} className="px-5 py-3 font-medium">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {lanc.map((l) => (
-                  <tr key={l.id} className="hover:bg-surface-2/50">
-                    <td className="px-5 py-3 capitalize text-muted-foreground">{mesLabel(l.mes)}</td>
-                    <td className="num px-5 py-3">{data(l.data_emissao)}</td>
-                    <td className="max-w-56 truncate px-5 py-3 font-medium">{l.descricao_despesa || "—"}</td>
-                    <td className="px-5 py-3 text-muted-foreground">{l.categoria_nome || "—"}</td>
-                    <td className="px-5 py-3">{l.matricula_registro || "—"}</td>
-                    <td className="num px-5 py-3">{data(l.data_vencimento)}</td>
-                    <td className="num px-5 py-3 font-semibold">{centavos(l.valor_rateado_centavos)}</td>
-                    <td className="num px-5 py-3 text-success">{centavos(l.valor_pago_real_centavos)}</td>
-                    <td className="px-5 py-3"><StatusBadge status={l.status} /></td>
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full min-w-[1100px] text-sm">
+                <thead className="sticky top-0 border-t border-b border-border bg-surface-2/70 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    {["Data", "Fornecedor", "Descrição", "Categoria", "Pago por", "% Uso", "% Cota", "Valor total", "Seu rateio", "Pago", "Status"].map((h) => (
+                      <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">{h}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t border-border bg-surface-2/60 font-semibold">
-                <tr>
-                  <td className="px-5 py-3" colSpan={6}>Total do período</td>
-                  <td className="num px-5 py-3">{centavos(total)}</td>
-                  <td className="num px-5 py-3">{centavos(pago)}</td>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {lanc.map((l) => (
+                    <tr key={l.id} className="hover:bg-surface-2/50">
+                      <td className="num whitespace-nowrap px-4 py-3">{data(l.data_emissao)}</td>
+                      <td className="max-w-40 truncate px-4 py-3">{l.fornecedor || "—"}</td>
+                      <td className="max-w-56 truncate px-4 py-3 font-medium">{l.descricao_despesa || "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{l.categoria_nome || "—"}</td>
+                      <td className="max-w-36 truncate px-4 py-3">{l.pago_por || (l.pago_diretamente ? "Pagamento direto" : "—")}</td>
+                      <td className="num px-4 py-3">{pctTxt(l.percentual_uso)}</td>
+                      <td className="num px-4 py-3">{pctTxt(l.percentual_sociedade)}</td>
+                      <td className="num px-4 py-3 text-muted-foreground">{centavos(l.valor_total_centavos)}</td>
+                      <td className="num px-4 py-3 font-semibold">{centavos(l.valor_rateado_centavos)}</td>
+                      <td className="num px-4 py-3 text-success">{centavos(l.valor_pago_real_centavos)}</td>
+                      <td className="px-4 py-3"><StatusBadge status={l.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="border-t border-border bg-surface-2/60 font-semibold">
+                  <tr>
+                    <td className="px-4 py-3" colSpan={7}>Total do período</td>
+                    <td className="num px-4 py-3 text-muted-foreground">{centavos(lanc.reduce((a, l) => a + Number(l.valor_total_centavos || 0), 0))}</td>
+                    <td className="num px-4 py-3">{centavos(total)}</td>
+                    <td className="num px-4 py-3">{centavos(pago)}</td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </>
         )}
       </section>

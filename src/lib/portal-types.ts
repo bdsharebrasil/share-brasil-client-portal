@@ -123,6 +123,7 @@ export type LancamentoBalanco = {
   pago_diretamente: number | null;
   status: string | null;
   matricula_registro: string | null;
+  fornecedor?: string | null;
 };
 
 export type CotistaBalanco = {
