@@ -1,15 +1,346 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Wrench } from "lucide-react";
-import { EmBreve } from "@/components/portal/EmBreve";
+import { useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  Gauge,
+  Plane,
+  RefreshCw,
+  Wrench,
+} from "lucide-react";
+import { Empty, PageHeader, Skeleton } from "@/components/portal/ui";
+import { mensagemErro } from "@/lib/api";
+import { data as formatData, mesLabel } from "@/lib/format";
+import { useManutencao } from "@/lib/queries";
+import type { ManutencaoRegistro } from "@/lib/portal-types";
 
 export const Route = createFileRoute("/_portal/manutencao")({
   head: () => ({
     meta: [
       { title: "Manutenção · Portal Cliente Share Brasil" },
-      { name: "description", content: "Histórico de manutenções, inspeções e próximos vencimentos." },
+      {
+        name: "description",
+        content: "Acompanhe a próxima revisão e o histórico de manutenção da sua aeronave.",
+      },
       { property: "og:title", content: "Manutenção · Portal Cliente Share Brasil" },
-      { property: "og:description", content: "Histórico de manutenções, inspeções e próximos vencimentos." },
+      {
+        property: "og:description",
+        content: "Acompanhe a próxima revisão e o histórico de manutenção da sua aeronave.",
+      },
     ],
   }),
-  component: () => <EmBreve eyebrow="Portal Cliente" title="Manutenção" icon={Wrench} text="Histórico de manutenções, inspeções e próximos vencimentos. Esta área será liberada na próxima fase do portal." />,
+  component: Manutencao,
 });
+
+function horas(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(Number(value))) return "—";
+  return Number(value).toLocaleString("pt-BR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+}
+
+function tituloMes(ano: number, mes: number) {
+  return mesLabel(`${ano}-${String(mes).padStart(2, "0")}`, true);
+}
+
+function Manutencao() {
+  const { data: info, isLoading, isError, error, refetch, isFetching } = useManutencao();
+  const [aeronaveId, setAeronaveId] = useState("");
+  const aeronaves = info?.aeronaves ?? [];
+  const aeronave = aeronaves.find((item) => item.aeronave_id === aeronaveId) ?? aeronaves[0];
+  const manutencoes = useMemo(
+    () => (info?.manutencoes ?? []).filter((item) => item.aeronave_id === aeronave?.aeronave_id),
+    [info?.manutencoes, aeronave?.aeronave_id],
+  );
+  const emAndamento = manutencoes.filter((item) => item.status?.toLowerCase() === "in_progress");
+  const concluidas = manutencoes.filter((item) => item.status?.toLowerCase() === "completed");
+  const historico = useMemo(() => {
+    const grupos = new Map<string, { ano: number; mes: number; itens: ManutencaoRegistro[] }>();
+    for (const item of concluidas) {
+      const ano = Number(item.ano);
+      const mes = Number(item.mes);
+      const chave = `${ano}-${String(mes).padStart(2, "0")}`;
+      const grupo = grupos.get(chave) ?? { ano, mes, itens: [] };
+      grupo.itens.push(item);
+      grupos.set(chave, grupo);
+    }
+    return [...grupos.values()].sort((a, b) => b.ano - a.ano || b.mes - a.mes);
+  }, [concluidas]);
+  const atual = aeronave?.horas_atual == null ? null : Number(aeronave.horas_atual);
+  const proxima =
+    aeronave?.proxima_revisao_horas == null || Number(aeronave.proxima_revisao_horas) <= 0
+      ? null
+      : Number(aeronave.proxima_revisao_horas);
+  const restantes =
+    aeronave?.horas_restantes == null
+      ? atual != null && proxima != null
+        ? proxima - atual
+        : null
+      : Number(aeronave.horas_restantes);
+  const vencida = restantes != null && restantes <= 0;
+
+  return (
+    <div className="animate-rise">
+      <PageHeader
+        eyebrow="Aeronavegabilidade"
+        title="Manutenção"
+        description="Acompanhe o horímetro, a próxima revisão e os serviços realizados na sua aeronave."
+      />
+      <div className="space-y-5 px-4 pb-8 sm:px-8">
+        {isLoading ? (
+          <div className="space-y-4">
+            <Skeleton className="h-48" />
+            <Skeleton className="h-28" />
+            <Skeleton className="h-48" />
+          </div>
+        ) : isError ? (
+          <section className="panel flex flex-col items-center gap-3 p-8 text-center">
+            <AlertTriangle className="size-6 text-warning" />
+            <div>
+              <h2 className="text-sm font-semibold">Não foi possível carregar a manutenção</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{mensagemErro(error)}</p>
+            </div>
+            <button
+              onClick={() => void refetch()}
+              className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-medium hover:bg-surface-2"
+            >
+              <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} /> Tentar
+              novamente
+            </button>
+          </section>
+        ) : aeronaves.length === 0 ? (
+          <section className="panel">
+            <Empty
+              icon={Plane}
+              title="Nenhuma aeronave vinculada"
+              text="Não encontramos uma aeronave ativa vinculada à sua participação."
+            />
+          </section>
+        ) : (
+          <>
+            {aeronaves.length > 1 && (
+              <div className="flex flex-wrap gap-2" aria-label="Selecionar aeronave">
+                {aeronaves.map((item) => (
+                  <button
+                    key={item.aeronave_id}
+                    onClick={() => setAeronaveId(item.aeronave_id)}
+                    aria-pressed={
+                      (aeronave?.aeronave_id ?? aeronaves[0]?.aeronave_id) === item.aeronave_id
+                    }
+                    className={`rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors ${(aeronave?.aeronave_id ?? aeronaves[0]?.aeronave_id) === item.aeronave_id ? "border-primary bg-primary/10 text-primary" : "border-border bg-surface hover:bg-surface-2"}`}
+                  >
+                    {item.matricula_registro || "Aeronave"}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <section
+              className={`panel relative overflow-hidden p-5 sm:p-7 ${vencida && !emAndamento.length ? "border-destructive/30" : ""}`}
+            >
+              <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-primary/5 blur-3xl" />
+              <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                      <Wrench className="size-3.5" /> Próxima revisão
+                    </span>
+                    {aeronave?.matricula_registro && (
+                      <span className="text-xs text-muted-foreground">
+                        {aeronave.matricula_registro}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-4 text-xl font-semibold sm:text-2xl">
+                    {[aeronave?.fabricante, aeronave?.modelo].filter(Boolean).join(" ") ||
+                      "Sua aeronave"}
+                  </h2>
+                  <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
+                    <span className="inline-flex items-center gap-2">
+                      <Gauge className="size-4" /> Horímetro atual:{" "}
+                      <strong className="font-semibold text-foreground">
+                        {atual == null ? "—" : `${horas(atual)} h`}
+                      </strong>
+                    </span>
+                    <span className="inline-flex items-center gap-2">
+                      <Clock3 className="size-4" /> Revisão programada:{" "}
+                      <strong className="font-semibold text-foreground">
+                        {proxima == null ? "Não informada" : `${horas(proxima)} h`}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+                <div
+                  className={`rounded-2xl border p-5 text-center sm:min-w-64 ${emAndamento.length ? "border-warning/30 bg-warning/5" : vencida ? "border-destructive/25 bg-destructive/5" : "border-border bg-surface/70"}`}
+                >
+                  {emAndamento.length ? (
+                    <>
+                      <p className="eyebrow text-warning">AERONAVE EM MANUTENÇÃO</p>
+                      <p className="mt-2 text-lg font-semibold">Serviço em andamento</p>
+                    </>
+                  ) : restantes == null ? (
+                    <>
+                      <p className="eyebrow">PRÓXIMA REVISÃO</p>
+                      <p className="mt-2 text-lg font-semibold">Sem previsão cadastrada</p>
+                    </>
+                  ) : vencida ? (
+                    <>
+                      <p className="eyebrow text-destructive">ATENÇÃO</p>
+                      <p className="num mt-2 text-2xl font-bold text-destructive">
+                        Revisão vencida
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Ultrapassou {horas(Math.abs(restantes))} horas do limite
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="eyebrow">FALTAM</p>
+                      <p className="num mt-1 text-3xl font-bold text-primary sm:text-4xl">
+                        {horas(restantes)} <span className="text-base font-semibold">HORAS</span>
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        para o início da revisão programada
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {emAndamento.length > 0 && (
+              <section className="panel overflow-hidden">
+                <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+                  <span className="grid size-10 place-items-center rounded-xl bg-warning/10 text-warning">
+                    <Wrench className="size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="eyebrow text-warning">Status atual</p>
+                    <h2 className="text-base font-semibold">Aeronave em manutenção</h2>
+                  </div>
+                  <span className="rounded-full bg-warning/12 px-3 py-1 text-xs font-semibold text-warning">
+                    Em andamento
+                  </span>
+                </div>
+                <div className="divide-y divide-border">
+                  {emAndamento.map((item) => (
+                    <article
+                      key={item.id}
+                      className="grid gap-4 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-start"
+                    >
+                      <div>
+                        <h3 className="font-semibold">
+                          {item.objetivo || item.descricao || "Serviço de manutenção"}
+                        </h3>
+                        {item.descricao && item.objetivo && (
+                          <p className="mt-1 text-sm text-muted-foreground">{item.descricao}</p>
+                        )}
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {item.numero ? `Registro ${item.numero} · ` : ""}
+                          {item.tipo_manutencao}
+                        </p>
+                      </div>
+                      <div className="text-sm text-muted-foreground sm:text-right">
+                        <p>
+                          Entrada:{" "}
+                          <span className="font-medium text-foreground">
+                            {formatData(item.data_entrada)}
+                          </span>
+                        </p>
+                        {item.horas_celula_entrada != null && (
+                          <p className="mt-1">
+                            Horímetro na entrada:{" "}
+                            <span className="font-medium text-foreground">
+                              {horas(item.horas_celula_entrada)} h
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section className="panel overflow-hidden">
+              <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+                <div className="flex items-center gap-2.5">
+                  <CalendarDays className="size-4 text-primary" />
+                  <h2 className="text-sm font-semibold">Histórico de revisões concluídas</h2>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {concluidas.length} registro(s)
+                </span>
+              </div>
+              {historico.length === 0 ? (
+                <Empty
+                  icon={CheckCircle2}
+                  title="Ainda não há revisões concluídas"
+                  text="Quando uma revisão for finalizada, ela aparecerá aqui agrupada por mês e ano."
+                />
+              ) : (
+                <div className="divide-y divide-border">
+                  {historico.map((grupo) => (
+                    <div key={`${grupo.ano}-${grupo.mes}`}>
+                      <h3 className="bg-surface/60 px-5 py-3 text-xs font-semibold capitalize text-muted-foreground">
+                        {tituloMes(grupo.ano, grupo.mes)}
+                      </h3>
+                      <div className="divide-y divide-border">
+                        {grupo.itens.map((item) => (
+                          <article
+                            key={item.id}
+                            className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <CheckCircle2 className="size-4 shrink-0 text-success" />
+                                <h4 className="font-medium">
+                                  {item.objetivo || item.descricao || "Revisão concluída"}
+                                </h4>
+                                {item.numero && (
+                                  <span className="text-xs text-muted-foreground">
+                                    · {item.numero}
+                                  </span>
+                                )}
+                              </div>
+                              {item.descricao && item.objetivo && (
+                                <p className="mt-1 pl-6 text-sm text-muted-foreground">
+                                  {item.descricao}
+                                </p>
+                              )}
+                              <p className="mt-1 pl-6 text-xs capitalize text-muted-foreground">
+                                {item.tipo_manutencao}
+                                {item.matricula_registro ? ` · ${item.matricula_registro}` : ""}
+                              </p>
+                            </div>
+                            <div className="text-xs text-muted-foreground sm:text-right">
+                              <p>
+                                {formatData(item.data_entrada)}
+                                {item.data_saida ? ` — ${formatData(item.data_saida)}` : ""}
+                              </p>
+                              {item.horas_celula_entrada != null && (
+                                <p className="mt-1">
+                                  Horímetro: {horas(item.horas_celula_entrada)} h
+                                  {item.horas_celula_saida != null
+                                    ? ` → ${horas(item.horas_celula_saida)} h`
+                                    : ""}
+                                </p>
+                              )}
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

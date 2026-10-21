@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Abastecimento, Balanco, Contexto, Disponibilidade, Financeiro, Overview, Solicitacao, VooDiario } from "./portal-types";
+import type { Abastecimento, Balanco, Contexto, Disponibilidade, Financeiro, Manutencao, Overview, Solicitacao, VooDiario } from "./portal-types";
 
 export const useContexto = () => useQuery({ queryKey: ["contexto"], queryFn: () => api<Contexto>("contexto"), staleTime: 5 * 60_000 });
 export const useOverview = () => useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("overview") });
 export const useFinanceiro = () => useQuery({ queryKey: ["financeiro"], queryFn: () => api<Financeiro>("financeiro") });
 export const useSolicitacoes = () => useQuery({ queryKey: ["solicitacoes"], queryFn: () => api<Solicitacao[]>("solicitacoes") });
 export const useDiario = () => useQuery({ queryKey: ["diario"], queryFn: () => api<{ voos: VooDiario[] }>("diario-bordo"), retry: false });
+export const useManutencao = () => useQuery({ queryKey: ["manutencao"], queryFn: () => api<Manutencao>("manutencao"), retry: false, staleTime: 60_000 });
 export const useBaixas = () => useQuery({ queryKey: ["baixas"], queryFn: () => api<{ ids: string[] }>("baixas"), retry: false });
 
 export const useDisponibilidade = (de: string, ate: string) =>

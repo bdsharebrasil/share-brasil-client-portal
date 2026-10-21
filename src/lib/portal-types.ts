@@ -38,7 +38,13 @@ export type Despesa = {
 export type Financeiro = {
   tipo: "CLIENTE" | "HOLDING";
   despesas: Despesa[];
-  resumo: { totalCentavos: number; pagoCentavos: number; abertoCentavos: number; abertas: number; pagas: number };
+  resumo: {
+    totalCentavos: number;
+    pagoCentavos: number;
+    abertoCentavos: number;
+    abertas: number;
+    pagas: number;
+  };
 };
 
 export type Overview = {
@@ -61,7 +67,13 @@ export type Overview = {
     matricula_registro: string | null;
     custo_centavos: number;
   }>;
-  resumo: { totalCentavos: number; pagoCentavos: number; abertoCentavos: number; mesCentavos: number; abertas: number };
+  resumo: {
+    totalCentavos: number;
+    pagoCentavos: number;
+    abertoCentavos: number;
+    mesCentavos: number;
+    abertas: number;
+  };
 };
 
 export type Solicitacao = {
@@ -86,7 +98,12 @@ export type Solicitacao = {
 
 export type Disponibilidade = {
   aeronaves: Array<{ id: string; matricula_registro: string; fabricante: string; modelo: string }>;
-  reservas: Array<{ aeronave_id: string; data_agendada: string; dias_duracao: number; status: string }>;
+  reservas: Array<{
+    aeronave_id: string;
+    data_agendada: string;
+    dias_duracao: number;
+    status: string;
+  }>;
 };
 
 export type VooDiario = {
@@ -137,7 +154,12 @@ export type CotistaBalanco = {
   lancamentos: number;
 };
 
-export type Balanco = { tipo: string; meses: string[]; lancamentos: LancamentoBalanco[]; cotistas: CotistaBalanco[] };
+export type Balanco = {
+  tipo: string;
+  meses: string[];
+  lancamentos: LancamentoBalanco[];
+  cotistas: CotistaBalanco[];
+};
 
 export type Abastecimento = {
   id: string;
@@ -164,3 +186,34 @@ export type Abastecimento = {
   voo_destino: string | null;
   voo_numero: string | null;
 };
+
+export type ManutencaoAeronave = {
+  aeronave_id: string;
+  matricula_registro: string | null;
+  fabricante: string | null;
+  modelo: string | null;
+  ano: string | null;
+  horas_atual: number | null;
+  proxima_revisao_horas: number | null;
+  horas_restantes: number | null;
+  modo_celula: string | null;
+  diario_ano: number | null;
+  diario_mes: number | null;
+};
+export type ManutencaoRegistro = {
+  id: string;
+  aeronave_id: string;
+  matricula_registro: string | null;
+  numero: string | null;
+  tipo_manutencao: string;
+  objetivo: string | null;
+  descricao: string | null;
+  data_entrada: string;
+  data_saida: string | null;
+  horas_celula_entrada: number | null;
+  horas_celula_saida: number | null;
+  status: string | null;
+  mes: number;
+  ano: number;
+};
+export type Manutencao = { aeronaves: ManutencaoAeronave[]; manutencoes: ManutencaoRegistro[] };
