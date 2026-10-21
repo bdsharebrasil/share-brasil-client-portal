@@ -288,9 +288,19 @@ function Balanco() {
 
       {/* Cotistas */}
       <section className="panel overflow-hidden">
-        <div className="flex items-center gap-2.5 px-5 py-4">
-          <Wallet className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold">Quem pagou o quê</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <Wallet className="size-4 text-primary" />
+            <h2 className="text-sm font-semibold">Quem pagou o quê</h2>
+          </div>
+          {(() => {
+            const top = [...cotistas].sort((a, b) => Number(b.pago_centavos) - Number(a.pago_centavos))[0];
+            return top && Number(top.pago_centavos) > 0 ? (
+              <span className="rounded-full bg-primary/15 px-3 py-1 text-xs text-primary">
+                Quem mais pagou: <b>{top.nome}</b> · <span className="num">{centavos(top.pago_centavos)}</span>
+              </span>
+            ) : null;
+          })()}
         </div>
         {isLoading ? (
           <div className="space-y-2 px-5 pb-5"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
