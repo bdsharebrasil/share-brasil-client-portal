@@ -671,7 +671,7 @@ function Abastecimentos() {
   );
 }
 
-type Abast = Parameters<typeof Anexos>[0]["a"];
+type Abast = import("@/lib/portal-types").Abastecimento;
 
 function Anexos({ a, onAbrir }: { a: Abast; onAbrir: (id: string, tipo: string) => void }) {
   const itens = [
