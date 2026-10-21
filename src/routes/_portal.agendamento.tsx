@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/portal/ui";
 import { Calendar } from "@/components/ui/calendar";
 import { api, mensagemErro } from "@/lib/api";
-import { data, hora, horas } from "@/lib/format";
+import { data, hora, horaBrasilia, horas } from "@/lib/format";
 import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
 
 type Tab = "agendar" | "historico" | "diario";
@@ -378,6 +378,7 @@ function Diario() {
         <div className="panel p-4"><p className="eyebrow">Horas</p><p className="num mt-1 text-xl font-semibold">{horas(totalHoras)}</p></div>
         <div className="panel p-4"><p className="eyebrow">Pousos</p><p className="num mt-1 text-xl font-semibold">{totalPousos}</p></div>
       </div>
+      <p className="px-1 text-xs text-muted-foreground">Horários de decolagem e pouso no fuso de Brasília (UTC−3).</p>
       {voos.length === 0 ? (
         <div className="panel"><Empty icon={BookOpen} title="Nenhum voo nos últimos 12 meses" /></div>
       ) : (
@@ -392,7 +393,7 @@ function Diario() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{v.aerodromo_partida} → {v.aerodromo_chegada}</p>
-                  <p className="truncate text-xs text-muted-foreground">{hora(v.tempo_dep)}–{hora(v.tempo_pou)} · {v.pic_nome || "—"}</p>
+                  <p className="truncate text-xs text-muted-foreground">{horaBrasilia(v.tempo_dep)}–{horaBrasilia(v.tempo_pou)} · {v.pic_nome || "—"}</p>
                 </div>
                 <p className="num text-sm font-medium">{horas(v.tempo_voo || v.tempo_total)}</p>
               </li>
@@ -414,8 +415,8 @@ function Diario() {
                     <td className="num px-4 py-3">{data(v.data_registro)}</td>
                     <td className="px-4 py-3 text-muted-foreground">{v.numero_voo || "—"}</td>
                     <td className="px-4 py-3 font-medium">{v.aerodromo_partida} → {v.aerodromo_chegada}</td>
-                    <td className="num px-4 py-3">{hora(v.tempo_dep)}</td>
-                    <td className="num px-4 py-3">{hora(v.tempo_pou)}</td>
+                    <td className="num px-4 py-3">{horaBrasilia(v.tempo_dep)}</td>
+                    <td className="num px-4 py-3">{horaBrasilia(v.tempo_pou)}</td>
                     <td className="num px-4 py-3">{horas(v.tempo_voo || v.tempo_total)}</td>
                     <td className="num px-4 py-3">{v.pousos_total ?? 0}</td>
                     <td className="px-4 py-3 text-muted-foreground">{v.pic_nome || "—"}</td>

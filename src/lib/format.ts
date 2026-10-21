@@ -17,6 +17,37 @@ export function hora(value: unknown) {
   return m ? `${m[1]}:${m[2]}` : "—";
 }
 
+export function horaBrasilia(value: unknown) {
+  const s = String(value || "").trim();
+  if (!s) return "—";
+
+  const dataHora = s.match(
+    /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/i,
+  );
+  if (dataHora) {
+    const normalizada = s.includes("T") ? s : s.replace(" ", "T");
+    const instantanea = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalizada)
+      ? normalizada
+      : `${normalizada}Z`;
+    const data = new Date(instantanea);
+    if (Number.isNaN(data.getTime())) return "—";
+    return new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(data);
+  }
+
+  const horario = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!horario) return "—";
+  const minutosUtc = Number(horario[1]) * 60 + Number(horario[2]);
+  const minutosBrasilia = (minutosUtc - 180 + 1440) % 1440;
+  const horas = Math.floor(minutosBrasilia / 60);
+  const minutos = minutosBrasilia % 60;
+  return `${String(horas).padStart(2, "0")}:${String(minutos).padStart(2, "0")}`;
+}
+
 export function horas(value: unknown) {
   const n = Number(value || 0);
   const h = Math.floor(n);
