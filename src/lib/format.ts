@@ -40,7 +40,7 @@ export function ultimosMeses(n: number) {
   return out;
 }
 
-export const mesAtual = () => ultimosMeses(1)[0];
+export const mesAtual = (): string => ultimosMeses(1)[0] ?? "";
 
 export function saudacao() {
   const h = new Date().getHours();
