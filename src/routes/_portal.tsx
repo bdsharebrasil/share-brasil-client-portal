@@ -68,7 +68,6 @@ function PortalLayout() {
         <div className="mt-4 flex items-center gap-2 rounded-2xl border border-sidebar-border p-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{nome || "Carregando…"}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{ctx?.user.login}</p>
           </div>
           <button onClick={sair} className="rounded-lg p-2 text-muted-foreground hover:bg-foreground/5 hover:text-foreground" aria-label="Sair">
             <LogOut className="size-4" />

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
   BarChart,
@@ -25,7 +26,7 @@ import {
   Fuel,
   Inbox,
   ListOrdered,
-  Paperclip,
+  Loader2,
   Plane,
   Scale,
   TrendingUp,
@@ -35,7 +36,7 @@ import {
 import { toast } from "sonner";
 import { ComprovanteDialog, type AlvoComprovante } from "@/components/portal/ComprovanteDialog";
 import { Empty, MonthPicker, PageHeader, Skeleton, Stat, StatusBadge, Tabs } from "@/components/portal/ui";
-import { apiBlobUrl, mensagemErro } from "@/lib/api";
+import { api, apiBlobUrl, mensagemErro } from "@/lib/api";
 import { centavos, compactoCentavos, data, diasAte, mesAtual, mesLabel, reais, ultimosMeses } from "@/lib/format";
 import { useAbastecimentos, useBaixas, useBalanco, useFinanceiro, useOverview } from "@/lib/queries";
 import type { Despesa, LancamentoBalanco } from "@/lib/portal-types";
@@ -153,17 +154,12 @@ function Visao() {
                   <div className="flex items-center justify-between gap-3 sm:justify-end">
                     <p className="num text-sm font-semibold">{centavos(restante(d))}</p>
                     {solicitada ? (
-                      <span className="rounded-full bg-sky/15 px-3 py-1.5 text-[11px] font-semibold text-sky">Em conferência</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky/15 px-2.5 py-1 text-[11px] font-semibold text-sky">
+                        <CheckCircle2 className="size-3" />
+                        Enviado
+                      </span>
                     ) : (
-                      <button
-                        onClick={() =>
-                          setAlvo({ tipo: "rateio", id: d.id, titulo: d.descricao_despesa || d.categoria_nome || "Despesa", valor: centavos(restante(d)) })
-                        }
-                        className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground"
-                      >
-                        <Paperclip className="size-3.5" />
-                        Enviar comprovante
-                      </button>
+                      <SolicitarBaixa id={d.id} titulo={d.descricao_despesa || d.categoria_nome || "Despesa"} />
                     )}
                   </div>
                 </li>
@@ -453,12 +449,18 @@ function CotistaLinha({ c, totalGeral, mobile }: { c: { nome: string; eu: number
 
 const VIAGEM = /viagem|voo|a[eé]reo|passagem|aeroportu|taxa/i;
 const COMBUSTIVEL = /combust|querosene|abastec|avgas|jeta|avgas/i;
+const ATALHOS_MESES = [
+  { l: "Mês atual", n: 1 },
+  { l: "Últimos 3", n: 3 },
+  { l: "Últimos 6", n: 6 },
+  { l: "12 meses", n: 12 },
+];
 
 function Graficos() {
   const meses12 = ultimosMeses(12);
   const { data: balanco, isLoading, error } = useBalanco(meses12);
   const { data: abast } = useAbastecimentos(meses12);
-  const [mesRef, setMesRef] = useState<string>(mesAtual());
+  const [selecionados, setSelecionados] = useState<string[]>([mesAtual()]);
 
   if (error) return <div className="panel"><Empty icon={FileBarChart} title="Gráficos indisponíveis" text={mensagemErro(error)} /></div>;
   const lanc = balanco?.lancamentos ?? [];
@@ -474,47 +476,73 @@ function Graficos() {
       }
     }
     return [...map.values()].map((m) => ({ ...m, rotulo: mesLabel(m.mes) }));
-  }, [lanc, mesRef]);
+  }, [lanc]);
+
+  const sel = new Set(selecionados);
+  const lancSel = lanc.filter((l) => sel.has(l.mes));
 
   const ranking = useMemo(() => {
     const map = new Map<string, number>();
-    for (const l of lanc) {
+    for (const l of lancSel) {
       const k = l.categoria_nome || "Outros";
       map.set(k, (map.get(k) || 0) + Number(l.valor_rateado_centavos || 0));
     }
     return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([nome, valor]) => ({ nome, valor: valor / 100 }));
-  }, [lanc]);
+  }, [lancSel]);
 
-  const lancViagem = lanc.filter((l) => VIAGEM.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`));
-  const lancComb = lanc.filter((l) => COMBUSTIVEL.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`));
-  const total12 = lanc.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0);
-  const ticketViagem = lancViagem.length ? total12 > 0 ? lancViagem.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0) / lancViagem.length : 0 : 0;
-  const ticketComb = lancComb.length ? lancComb.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0) / lancComb.length : 0;
-  const mediaMensal = total12 / 12;
+  const somaLanc = (ls: typeof lanc) => ls.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0);
+  const lancViagem = lancSel.filter((l) => VIAGEM.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`));
+  const lancComb = lancSel.filter((l) => COMBUSTIVEL.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`));
+  const totalSel = somaLanc(lancSel);
+  const ticketViagem = lancViagem.length ? somaLanc(lancViagem) / lancViagem.length : 0;
+  const ticketComb = lancComb.length ? somaLanc(lancComb) / lancComb.length : 0;
+  const mediaMensal = totalSel / selecionados.length;
 
-  const prev = meses12[meses12.indexOf(mesRef) + 1] ?? "";
-  const doMes = (m: string) => lanc.filter((l) => l.mes === m);
-  const totalRef = doMes(mesRef).reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0);
-  const totalPrev = prev ? doMes(prev).reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0) : 0;
-  const variacao = totalPrev > 0 ? ((totalRef - totalPrev) / totalPrev) * 100 : null;
-  const abastMes = (abast?.abastecimentos ?? []).filter((a) => String(a.data || "").slice(0, 7) === mesRef);
+  const anteriorDe = (m: string) => meses12[meses12.indexOf(m) + 1] ?? "";
+  const mesesAnt = selecionados.map(anteriorDe).filter(Boolean);
+  const lancAnt = lanc.filter((l) => mesesAnt.includes(l.mes));
+  const totalAnt = somaLanc(lancAnt);
+  const variacao = totalAnt > 0 ? ((totalSel - totalAnt) / totalAnt) * 100 : null;
+  const rotuloSel = selecionados.length === 1 ? mesLabel(selecionados[0] ?? "") : `${selecionados.length} meses somados`;
+  const rotuloAnt = selecionados.length === 1 ? (mesesAnt[0] ? mesLabel(mesesAnt[0]) : "mês anterior") : "meses anteriores";
+  const abastSel = (abast?.abastecimentos ?? []).filter((a) => sel.has(String(a.data || "").slice(0, 7)));
 
-  const opcoesMes = meses12.slice(0, 6);
+  const toggleMes = (m: string) =>
+    setSelecionados((v) => (v.includes(m) ? (v.length > 1 ? v.filter((x) => x !== m) : v) : [...v, m]));
+
   const tooltipStyle = { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12, color: "var(--foreground)" };
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Últimos 12 meses da sua cota</p>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Comparar</span>
-          <select value={mesRef} onChange={(e) => setMesRef(e.target.value)} className="h-10 rounded-xl border border-border bg-surface px-3 text-sm font-medium capitalize outline-none">
-            {opcoesMes.map((m) => (
-              <option key={m} value={m}>{mesLabel(m, true)}</option>
-            ))}
-          </select>
+      <section className="panel p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="eyebrow">Meses da análise</p>
+          <p className="text-xs text-muted-foreground">{selecionados.length} selecionado(s) · últimos 12 meses da sua cota</p>
         </div>
-      </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {ATALHOS_MESES.map((a) => (
+            <button key={a.l} type="button" onClick={() => setSelecionados(ultimosMeses(a.n))} className="rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium hover:text-primary">
+              {a.l}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-12">
+          {[...meses12].reverse().map((m) => {
+            const on = sel.has(m);
+            return (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleMes(m)}
+                className={`rounded-lg px-1 py-2 text-xs font-medium capitalize transition-colors ${on ? "bg-primary/15 text-primary ring-1 ring-primary/40" : "bg-surface-2 text-muted-foreground hover:text-foreground"}`}
+              >
+                {mesLabel(m)}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Comparação */}
       <section className="panel p-5">
@@ -523,25 +551,25 @@ function Graficos() {
           {variacao !== null && (
             <span className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${variacao <= 0 ? "bg-success/12 text-success" : "bg-destructive/15 text-destructive"}`}>
               {variacao <= 0 ? <ArrowDownRight className="size-3.5" /> : <ArrowUpRight className="size-3.5" />}
-              {Math.abs(variacao).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% {variacao <= 0 ? "mais barato" : "mais caro"} que {prev ? mesLabel(prev) : "mês anterior"}
+              {Math.abs(variacao).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% {variacao <= 0 ? "mais barato" : "mais caro"} que {rotuloAnt}
             </span>
           )}
         </div>
         <div className="mt-4 grid grid-cols-3 items-end gap-4">
           <div>
-            <p className="eyebrow capitalize">{mesLabel(mesRef)}</p>
-            <p className="num mt-1 text-xl font-semibold sm:text-2xl">{centavos(totalRef)}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{doMes(mesRef).length} lançamentos</p>
+            <p className="eyebrow capitalize">{rotuloSel}</p>
+            <p className="num mt-1 text-xl font-semibold sm:text-2xl">{centavos(totalSel)}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{lancSel.length} lançamentos</p>
           </div>
           <div className="hidden sm:block">
-            <p className="eyebrow capitalize">{prev ? mesLabel(prev) : "—"}</p>
-            <p className="num mt-1 text-xl font-semibold text-muted-foreground sm:text-2xl">{centavos(totalPrev)}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{doMes(prev).length} lançamentos</p>
+            <p className="eyebrow capitalize">{selecionados.length === 1 ? (mesesAnt[0] ? mesLabel(mesesAnt[0]) : "—") : "Meses anteriores"}</p>
+            <p className="num mt-1 text-xl font-semibold text-muted-foreground sm:text-2xl">{centavos(totalAnt)}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{lancAnt.length} lançamentos</p>
           </div>
           <div className="justify-self-end text-right">
             <p className="eyebrow">Abastecimentos</p>
-            <p className="num mt-1 text-xl font-semibold sm:text-2xl">{abastMes.length}</p>
-            <p className="num mt-0.5 text-xs text-muted-foreground">{centavos(abastMes.reduce((a, b) => a + Number(b.valor_total || 0), 0))}</p>
+            <p className="num mt-1 text-xl font-semibold sm:text-2xl">{abastSel.length}</p>
+            <p className="num mt-0.5 text-xs text-muted-foreground">{centavos(abastSel.reduce((a, b) => a + Number(b.valor_total || 0), 0))}</p>
           </div>
         </div>
       </section>
@@ -550,8 +578,8 @@ function Graficos() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <Stat label="Ticket médio · viagem" value={isLoading ? "…" : centavos(ticketViagem)} hint={`${lancViagem.length} lançamentos de viagem`} />
         <Stat label="Ticket médio · combustível" value={isLoading ? "…" : centavos(ticketComb)} hint={`${lancComb.length} lançamentos`} />
-        <Stat label="Total 12 meses" value={isLoading ? "…" : centavos(total12)} />
-        <Stat label="Média mensal" value={isLoading ? "…" : centavos(mediaMensal)} hint="Rateado por mês" />
+        <Stat label="Total do período" value={isLoading ? "…" : centavos(totalSel)} hint={`${selecionados.length} ${selecionados.length === 1 ? "mês" : "meses"} somados`} />
+        <Stat label="Média mensal" value={isLoading ? "…" : centavos(mediaMensal)} hint="Rateado por mês selecionado" />
       </div>
 
       {/* Evolução */}
@@ -716,6 +744,59 @@ function Anexos({ a, onAbrir }: { a: Abast; onAbrir: (id: string, tipo: string) 
         ) : null,
       )}
     </div>
+  );
+}
+
+function SolicitarBaixa({ id, titulo }: { id: string; titulo: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const qc = useQueryClient();
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviar(arquivo: File) {
+    if (arquivo.size > 10 * 1024 * 1024) {
+      toast.error("Arquivo acima de 10 MB");
+      return;
+    }
+    setEnviando(true);
+    try {
+      const fd = new FormData();
+      fd.set("tipo", "rateio");
+      fd.set("referencia_id", id);
+      fd.set("observacao", "");
+      fd.set("arquivo", arquivo);
+      await api("comprovantes", { method: "POST", body: fd });
+      toast.success("Baixa solicitada", { description: `${titulo} aguarda conferência da Share Brasil.` });
+      await qc.invalidateQueries({ queryKey: ["baixas"] });
+    } catch (e) {
+      toast.error(mensagemErro(e));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="application/pdf,image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          e.target.value = "";
+          if (arquivo) void enviar(arquivo);
+        }}
+      />
+      <button
+        type="button"
+        disabled={enviando}
+        onClick={() => input.current?.click()}
+        className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-70"
+      >
+        {enviando ? <Loader2 className="size-3 animate-spin" /> : <Upload className="size-3" />}
+        {enviando ? "Enviando…" : "Solicitar baixa"}
+      </button>
+    </>
   );
 }
 
