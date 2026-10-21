@@ -17,8 +17,11 @@ import {
   ArrowUpRight,
   BookOpen,
   CircleDollarSign,
+  CheckCircle2,
+  ClipboardList,
   Download,
   FileBarChart,
+  FileText,
   Fuel,
   Inbox,
   ListOrdered,
@@ -26,6 +29,7 @@ import {
   Plane,
   Scale,
   TrendingUp,
+  Upload,
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -640,42 +644,46 @@ function Abastecimentos() {
       ) : (
         <>
           {/* Mobile */}
-          <ul className="space-y-2 lg:hidden">
+          <ul className="space-y-2 2xl:hidden">
             {lista.map((a) => (
               <AbastCard key={a.id} a={a} onComprovante={() => setAlvo({ tipo: "abastecimento", id: a.id, titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(), valor: reais(a.valor_total) })} onAbrir={abrir} />
             ))}
           </ul>
           {/* Desktop */}
-          <div className="panel hidden overflow-x-auto lg:block">
-            <table className="w-full text-sm">
-              <thead className="border-b border-border text-left text-xs text-muted-foreground">
+          <div className="panel hidden 2xl:block">
+            <table className="w-full table-fixed text-[11px]">
+              <thead className="border-b border-border text-left text-[10px] uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  {["Data", "Fornecedor", "Aeronave", "Voo de referência", "Combustível", "Litros", "Valor", "Anexos", "Status"].map((h) => (
-                    <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">{h}</th>
-                  ))}
+                  <th className="w-[8%] px-2 py-2.5 font-medium">Data</th>
+                  <th className="w-[17%] px-2 py-2.5 font-medium">Fornecedor / aeronave</th>
+                  <th className="w-[22%] px-2 py-2.5 font-medium">Voo de referência</th>
+                  <th className="w-[10%] px-2 py-2.5 font-medium">Combustível</th>
+                  <th className="w-[7%] px-2 py-2.5 font-medium">Litros</th>
+                  <th className="w-[9%] px-2 py-2.5 font-medium">Valor</th>
+                  <th className="w-[15%] px-2 py-2.5 font-medium">Documentos</th>
+                  <th className="w-[12%] px-2 py-2.5 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {lista.map((a) => (
                   <tr key={a.id} className="hover:bg-surface-2/50">
-                    <td className="num px-4 py-3">{data(a.data)}</td>
-                    <td className="px-4 py-3">{a.fornecedor || "—"}</td>
-                    <td className="px-4 py-3">{a.matricula_registro || "—"}</td>
-                    <td className="px-4 py-3">
+                    <td className="num whitespace-nowrap px-2 py-2.5">{data(a.data)}</td>
+                    <td className="px-2 py-2.5">
+                      <p className="truncate font-medium" title={a.fornecedor || "Fornecedor não informado"}>{a.fornecedor || "—"}</p>
+                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{a.matricula_registro || "Aeronave —"}</p>
+                    </td>
+                    <td className="break-words px-2 py-2.5 leading-4">
                       {a.voo_data ? (
-                        <span className="text-xs">
-                          {data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}
-                          {a.voo_numero ? ` · ${a.voo_numero}` : ""}
-                        </span>
+                        <span>{data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}{a.voo_numero ? ` · ${a.voo_numero}` : ""}</span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">{a.tipo_combustivel || "—"}</td>
-                    <td className="num px-4 py-3">{Number(a.litros || 0).toLocaleString("pt-BR")}</td>
-                    <td className="num px-4 py-3 font-semibold">{reais(a.valor_total)}</td>
-                    <td className="px-4 py-3"><Anexos a={a} onAbrir={abrir} /></td>
-                    <td className="px-4 py-3"><AcaoAbast a={a} onComprovante={() => setAlvo({ tipo: "abastecimento", id: a.id, titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(), valor: reais(a.valor_total) })} /></td>
+                    <td className="break-words px-2 py-2.5">{a.tipo_combustivel || "—"}</td>
+                    <td className="num whitespace-nowrap px-2 py-2.5">{Number(a.litros || 0).toLocaleString("pt-BR")}</td>
+                    <td className="num whitespace-nowrap px-2 py-2.5 font-semibold">{reais(a.valor_total)}</td>
+                    <td className="px-2 py-2.5"><Anexos a={a} onAbrir={abrir} /></td>
+                    <td className="px-2 py-2.5"><AcaoAbast a={a} onComprovante={() => setAlvo({ tipo: "abastecimento", id: a.id, titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(), valor: reais(a.valor_total) })} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -698,11 +706,13 @@ function Anexos({ a, onAbrir }: { a: Abast; onAbrir: (id: string, tipo: string) 
     { tipo: "boleto", tem: a.tem_boleto, label: "Boleto" },
   ];
   return (
-    <div className="flex gap-1.5">
+    <div className="flex flex-wrap gap-1">
       {itens.map((i) =>
         i.tem ? (
-          <button key={i.tipo} onClick={() => onAbrir(a.id, i.tipo)} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-primary" title={i.label}>
-            <Download className="size-3" />
+          <button key={i.tipo} type="button" onClick={() => onAbrir(a.id, i.tipo)} className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-background px-1.5 py-1 text-[10px] font-medium leading-none text-foreground/80 hover:bg-surface-2" title={`Abrir ${i.label}`} aria-label={`Abrir ${i.label}`}>
+            {i.tipo === "comanda" ? <ClipboardList className="size-3 shrink-0 text-sky" /> : null}
+            {i.tipo === "nota" ? <FileText className="size-3 shrink-0 text-destructive" /> : null}
+            {i.tipo === "boleto" ? <Download className="size-3 shrink-0 text-warning" /> : null}
             {i.label}
           </button>
         ) : null,
@@ -712,25 +722,31 @@ function Anexos({ a, onAbrir }: { a: Abast; onAbrir: (id: string, tipo: string) 
 }
 
 function AcaoAbast({ a, onComprovante }: { a: Abast; onComprovante: () => void }) {
-  if (a.baixa_solicitada) return <span className="rounded-full bg-sky/15 px-3 py-1 text-[11px] font-semibold text-sky">Em conferência</span>;
-  const aberto = !PAGO.has(String(a.status || "").toUpperCase());
-  if (!aberto) return <StatusBadge status={a.status} />;
+  const status = PAGO.has(String(a.status || "").trim().toUpperCase()) ? "PAGO" : "PENDENTE";
   return (
-    <div className="flex items-center gap-2">
-      <StatusBadge status={a.status} />
-      <button onClick={onComprovante} className="flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-primary-foreground">
-        <Paperclip className="size-3" />
-        Comprovante
-      </button>
+    <div className="flex items-center gap-1.5 whitespace-nowrap">
+      <StatusBadge status={status} />
+      {status === "PENDENTE" && (a.baixa_solicitada ? (
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-success/10 text-success" title="Comprovante enviado; aguardando baixa" aria-label="Comprovante enviado; aguardando baixa">
+          <CheckCircle2 className="size-3.5" />
+        </span>
+      ) : (
+        <button type="button" onClick={onComprovante} className="grid size-7 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary transition hover:bg-primary/20" title="Enviar comprovante e solicitar baixa" aria-label="Enviar comprovante e solicitar baixa">
+          <Upload className="size-3.5" />
+        </button>
+      ))}
     </div>
   );
 }
 
 function AbastCard({ a, onComprovante, onAbrir }: { a: Abast; onComprovante: () => void; onAbrir: (id: string, tipo: string) => void }) {
   return (
-    <li className="panel space-y-2.5 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold">{data(a.data)} · {a.fornecedor || "Fornecedor —"}</p>
+    <li className="panel space-y-2 p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{data(a.data)} · {a.fornecedor || "Fornecedor —"}</p>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{a.matricula_registro || "Aeronave —"}</p>
+        </div>
         <AcaoAbast a={a} onComprovante={onComprovante} />
       </div>
       {a.voo_data ? (
@@ -739,7 +755,7 @@ function AbastCard({ a, onComprovante, onAbrir }: { a: Abast; onComprovante: () 
           Voo {data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}{a.voo_numero ? ` · ${a.voo_numero}` : ""}
         </p>
       ) : null}
-      <div className="flex items-center gap-3 text-xs">
+      <div className="flex items-center gap-2 text-xs">
         <span className="text-muted-foreground">{a.tipo_combustivel || "—"}</span>
         <span className="num text-muted-foreground">{Number(a.litros || 0).toLocaleString("pt-BR")} L</span>
         <span className="num ml-auto text-sm font-semibold">{reais(a.valor_total)}</span>
