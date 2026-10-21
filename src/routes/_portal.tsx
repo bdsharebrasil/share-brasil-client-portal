@@ -65,10 +65,7 @@ function PortalLayout() {
             </Link>
           ))}
         </nav>
-        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-sidebar-border p-3">
-          <div className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
-            {nome.slice(0, 1).toUpperCase() || "·"}
-          </div>
+        <div className="mt-4 flex items-center gap-2 rounded-2xl border border-sidebar-border p-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{nome || "Carregando…"}</p>
             <p className="truncate text-[11px] text-muted-foreground">{ctx?.user.login}</p>
@@ -82,13 +79,10 @@ function PortalLayout() {
       {/* Conteúdo */}
       <div className="min-w-0 flex-1 bg-background lg:rounded-3xl lg:border lg:border-border">
         {/* Topo mobile */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-start border-b border-border bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] lg:hidden">
           <div className="flex items-center gap-2.5">
             <img src={icon} alt="" className="size-8 object-contain" />
             <span className="font-display text-sm font-semibold">Portal Cliente</span>
-          </div>
-          <div className="grid size-8 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-            {nome.slice(0, 1).toUpperCase() || "·"}
           </div>
         </header>
         <main className="pb-28 lg:pb-0">

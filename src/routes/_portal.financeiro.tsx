@@ -117,11 +117,10 @@ function Visao() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
         <Stat label="Lançado no mês" value={isLoading ? "…" : centavos(totalMes)} hint={mesLabel(mes, true)} />
         <Stat label="Pago no mês" value={isLoading ? "…" : centavos(pagoMes)} tone="success" hint={`${doMes.filter((d) => PAGO.has(d.status)).length} lançamentos pagos`} />
         <Stat label="Em aberto" value={isLoading ? "…" : centavos(fin?.resumo.abertoCentavos)} tone={Number(fin?.resumo.abertoCentavos) ? "warning" : "success"} hint={`${fin?.resumo.abertas ?? 0} pendências`} />
-        <Stat label="Acumulado" value={isLoading ? "…" : centavos(fin?.resumo.totalCentavos)} hint="Todo o histórico da cota" />
       </div>
 
       {/* Pendentes */}
@@ -312,7 +311,7 @@ function Balanco() {
                         {data(l.data_emissao)} · {l.fornecedor || l.categoria_nome || "—"}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        Pago por: {l.pago_por || "—"} · uso {pctTxt(l.percentual_uso)} · cota {pctTxt(l.percentual_sociedade)}
+                        Pago por: {l.pago_por || "—"} · uso {pctTxt(l.percentual_uso)}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
@@ -328,7 +327,7 @@ function Balanco() {
               <table className="w-full min-w-[1100px] text-sm">
                 <thead className="sticky top-0 border-t border-b border-border bg-surface-2/70 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    {["Data", "Fornecedor", "Descrição", "Categoria", "Pago por", "% Uso", "% Cota", "Valor total", "Seu rateio", "Pago", "Status"].map((h) => (
+                    {["Data", "Fornecedor", "Descrição", "Categoria", "Pago por", "% Uso", "Valor total", "Seu rateio", "Pago", "Status"].map((h) => (
                       <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">{h}</th>
                     ))}
                   </tr>
@@ -342,7 +341,6 @@ function Balanco() {
                       <td className="px-4 py-3 text-muted-foreground">{l.categoria_nome || "—"}</td>
                       <td className="max-w-36 truncate px-4 py-3">{l.pago_por || (l.pago_diretamente ? "Pagamento direto" : "—")}</td>
                       <td className="num px-4 py-3">{pctTxt(l.percentual_uso)}</td>
-                      <td className="num px-4 py-3">{pctTxt(l.percentual_sociedade)}</td>
                       <td className="num px-4 py-3 text-muted-foreground">{centavos(l.valor_total_centavos)}</td>
                       <td className="num px-4 py-3 font-semibold">{centavos(l.valor_rateado_centavos)}</td>
                       <td className="num px-4 py-3 text-success">{centavos(l.valor_pago_real_centavos)}</td>
@@ -352,7 +350,7 @@ function Balanco() {
                 </tbody>
                 <tfoot className="border-t border-border bg-surface-2/60 font-semibold">
                   <tr>
-                    <td className="px-4 py-3" colSpan={7}>Total do período</td>
+                    <td className="px-4 py-3" colSpan={6}>Total do período</td>
                     <td className="num px-4 py-3 text-muted-foreground">{centavos(lanc.reduce((a, l) => a + Number(l.valor_total_centavos || 0), 0))}</td>
                     <td className="num px-4 py-3">{centavos(total)}</td>
                     <td className="num px-4 py-3">{centavos(pago)}</td>
