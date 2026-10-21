@@ -49,10 +49,9 @@ function LoginPage() {
     <main className="relative flex min-h-dvh flex-col items-center justify-between overflow-hidden bg-sidebar px-5 py-8">
       <header className={`flex flex-col items-center gap-1 transition-opacity duration-500 ${aberta ? "opacity-0" : ""}`}>
         <img src={logo} alt="Share Brasil" className="h-10 w-auto sm:h-12" />
-        <span className="eyebrow mt-2">Portal Cliente</span>
       </header>
 
-      <div className={aberta ? "animate-window-zoom" : ""}>
+      <div className={`mt-3 ${aberta ? "animate-window-zoom" : ""}`}>
         {/* Moldura da janela */}
         <div className="rounded-[46%/34%] bg-surface-2 p-3 shadow-[var(--shadow-panel)] ring-1 ring-border sm:p-4">
           <div className="rounded-[44%/32%] bg-background p-2 ring-1 ring-border">
@@ -71,7 +70,6 @@ function LoginPage() {
                 />
                 <form onSubmit={onSubmit} className="relative flex flex-col gap-3">
                   <h1 className="text-center text-xl font-semibold text-foreground">Bem-vindo a bordo</h1>
-                  <p className="mb-2 text-center text-xs text-muted-foreground">Entre para abrir a janela</p>
 
                   <label className="flex items-center gap-2.5 rounded-xl border border-input bg-background/60 px-3.5 focus-within:border-primary">
                     <User className="size-4 shrink-0 text-muted-foreground" />
@@ -120,7 +118,7 @@ function LoginPage() {
         </div>
       </div>
 
-      <footer className={`text-center text-[11px] text-muted-foreground transition-opacity ${aberta ? "opacity-0" : ""}`}>
+      <footer className={`mb-[6px] mt-[6px] text-center text-[9px] text-muted-foreground transition-opacity ${aberta ? "opacity-0" : ""}`}>
         Share Brasil · Compartilhamento de aeronaves
       </footer>
     </main>
