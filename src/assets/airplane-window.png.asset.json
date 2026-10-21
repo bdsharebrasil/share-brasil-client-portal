@@ -1,11 +1,11 @@
 {
-  "version": 1,
   "asset_id": "237d2c80-4366-412f-b434-4581cdaaa75f",
-  "project_id": "08ffd240-cf92-441b-bb13-065f95d05d3a",
-  "url": "/__l5e/assets-v1/237d2c80-4366-412f-b434-4581cdaaa75f/airplane-window.png",
-  "r2_key": "a/v1/08ffd240-cf92-441b-bb13-065f95d05d3a/237d2c80-4366-412f-b434-4581cdaaa75f/airplane-window.png",
-  "original_filename": "airplane-window.png",
-  "size": 1099996,
   "content_type": "image/png",
-  "created_at": "2026-10-21T12:30:59Z"
+  "created_at": "2026-10-21T12:30:59Z",
+  "original_filename": "airplane-window.png",
+  "project_id": "45baa1ab-deb8-42db-9736-b08f45186635",
+  "r2_key": "a/v1/45baa1ab-deb8-42db-9736-b08f45186635/237d2c80-4366-412f-b434-4581cdaaa75f/airplane-window.png",
+  "size": 1099996,
+  "url": "/__l5e/assets-v1/237d2c80-4366-412f-b434-4581cdaaa75f/airplane-window.png",
+  "version": 1
 }
