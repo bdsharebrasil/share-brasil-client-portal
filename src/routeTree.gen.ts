@@ -10,12 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PortalRouteImport } from './routes/_portal'
+import { Route as PortalInicioRouteImport } from './routes/_portal.inicio'
 import { Route as ApiPortalSplatRouteImport } from './routes/api/portal/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/_portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalInicioRoute = PortalInicioRouteImport.update({
+  id: '/inicio',
+  path: '/inicio',
+  getParentRoute: () => PortalRoute,
 } as any)
 const ApiPortalSplatRoute = ApiPortalSplatRouteImport.update({
   id: '/api/portal/$',
@@ -25,27 +36,32 @@ const ApiPortalSplatRoute = ApiPortalSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/inicio': typeof PortalInicioRoute
   '/api/portal/$': typeof ApiPortalSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/inicio': typeof PortalInicioRoute
   '/api/portal/$': typeof ApiPortalSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_portal': typeof PortalRouteWithChildren
+  '/_portal/inicio': typeof PortalInicioRoute
   '/api/portal/$': typeof ApiPortalSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/portal/$'
+  fullPaths: '/' | '/inicio' | '/api/portal/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/portal/$'
-  id: '__root__' | '/' | '/api/portal/$'
+  to: '/' | '/inicio' | '/api/portal/$'
+  id: '__root__' | '/' | '/_portal' | '/_portal/inicio' | '/api/portal/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PortalRoute: typeof PortalRouteWithChildren
   ApiPortalSplatRoute: typeof ApiPortalSplatRoute
 }
 
@@ -58,6 +74,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_portal': {
+      id: '/_portal'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof PortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_portal/inicio': {
+      id: '/_portal/inicio'
+      path: '/inicio'
+      fullPath: '/inicio'
+      preLoaderRoute: typeof PortalInicioRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/api/portal/$': {
       id: '/api/portal/$'
       path: '/api/portal/$'
@@ -68,8 +98,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface PortalRouteChildren {
+  PortalInicioRoute: typeof PortalInicioRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalInicioRoute: PortalInicioRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PortalRoute: PortalRouteWithChildren,
   ApiPortalSplatRoute: ApiPortalSplatRoute,
 }
 export const routeTree = rootRouteImport
