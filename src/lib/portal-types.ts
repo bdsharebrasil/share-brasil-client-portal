@@ -187,6 +187,29 @@ export type Abastecimento = {
   voo_numero: string | null;
 };
 
+export type PortalFeature = "agendamento" | "financeiro" | "aeronave" | "manutencao";
+export type PortalAcessoSecundario = {
+  id: string;
+  login: string;
+  nome: string | null;
+  permissoes: PortalFeature[] | null;
+  criado_em: string | null;
+};
+export type PortalConfiguracoes = {
+  tipo: "cliente" | "socio";
+  login_principal: string;
+  perfil: {
+    nome: string | null;
+    endereco: string | null;
+    cidade: string | null;
+    uf: string | null;
+    telefone_financeiro: string | null;
+    contato_financeiro: string | null;
+    emails: string[];
+  };
+  acessos: PortalAcessoSecundario[];
+};
+
 export type ManutencaoAeronave = {
   aeronave_id: string;
   matricula_registro: string | null;

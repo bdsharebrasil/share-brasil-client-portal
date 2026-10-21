@@ -13,7 +13,8 @@ const MENSAGENS: Record<string, string> = {
   credenciais_invalidas: "Login ou senha incorretos.",
   login_e_senha_obrigatorios: "Informe login e senha.",
   muitas_tentativas: "Muitas tentativas. Aguarde um minuto e tente novamente.",
-  vinculo_usuario_invalido: "Seu acesso ainda não está vinculado a um cotista. Fale com a Share Brasil.",
+  vinculo_usuario_invalido:
+    "Seu acesso ainda não está vinculado a um cotista. Fale com a Share Brasil.",
   portal_login_indisponivel: "Login indisponível no momento. Tente novamente em instantes.",
   aeronave_indisponivel_no_periodo: "A aeronave já possui reserva nesse período.",
   aeronave_indisponivel: "Aeronave indisponível para reserva.",
@@ -23,10 +24,22 @@ const MENSAGENS: Record<string, string> = {
   tipo_arquivo_nao_permitido: "Envie PDF, JPG, PNG ou WEBP.",
   arquivo_muito_grande: "O arquivo deve ter até 10 MB.",
   rota_indisponivel: "Este recurso será liberado em breve pela Share Brasil.",
+  portal_feature_forbidden: "Este módulo não está liberado para o seu login.",
+  portal_configuracoes_restritas: "Somente o login principal pode acessar as configurações.",
+  login_ja_em_uso: "Este login já está sendo utilizado. Escolha outro.",
+  dados_acesso_invalidos: "Confira o nome e o login informado.",
+  dados_perfil_invalidos: "Confira os dados do perfil e tente novamente.",
+  emails_invalidos: "Informe endereços de e-mail válidos, separados por vírgulas ou linhas.",
+  permissoes_invalidas: "Selecione módulos válidos para este acesso.",
+  senha_deve_ter_entre_12_e_128_caracteres: "A senha deve ter entre 12 e 128 caracteres.",
+  acesso_nao_encontrado: "Este acesso não foi encontrado. Atualize a página e tente novamente.",
+  portal_migracao_acessos_pendente:
+    "As configurações estão aguardando uma atualização do banco de dados. Tente novamente mais tarde.",
 };
 
 export function mensagemErro(error: unknown) {
-  if (error instanceof ApiError) return MENSAGENS[error.code] ?? "Não foi possível concluir. Tente novamente.";
+  if (error instanceof ApiError)
+    return MENSAGENS[error.code] ?? "Não foi possível concluir. Tente novamente.";
   return "Falha de conexão. Verifique sua internet.";
 }
 
@@ -44,7 +57,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
-    const code = res.status === 404 && !body.error ? "rota_indisponivel" : (body.error ?? `http_${res.status}`);
+    const code =
+      res.status === 404 && !body.error
+        ? "rota_indisponivel"
+        : (body.error ?? `http_${res.status}`);
     throw new ApiError(res.status, code === "Not Found" ? "rota_indisponivel" : code);
   }
   return (await res.json()) as T;

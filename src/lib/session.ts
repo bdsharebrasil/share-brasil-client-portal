@@ -7,6 +7,8 @@ export type PortalUser = {
   url_avatar: string | null;
   cliente_id: string | null;
   socio_id: string | null;
+  principal_id: string | null;
+  permissoes: Array<"agendamento" | "financeiro" | "aeronave" | "manutencao"> | null;
 };
 
 export type PortalSession = { token: string; expires_at: string; user: PortalUser };
