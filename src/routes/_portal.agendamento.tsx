@@ -1,9 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightLeft, BookOpen, CalendarClock, Check, Clock, Loader2, Minus, Plane, Plus, Users } from "lucide-react";
+import { ptBR } from "date-fns/locale";
+import {
+  ArrowRightLeft,
+  BookOpen,
+  CalendarClock,
+  Check,
+  Clock,
+  Loader2,
+  Minus,
+  Plane,
+  Plus,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/portal/ui";
+import { Calendar } from "@/components/ui/calendar";
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horas } from "@/lib/format";
 import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
@@ -116,7 +129,7 @@ function Contador({ label, icon: Icon, value, onChange, min, max }: { label: str
 function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const hoje = new Date();
   const de = iso(hoje);
-  const ate = iso(new Date(hoje.getTime() + 20 * 86_400_000));
+  const ate = iso(new Date(hoje.getTime() + 365 * 86_400_000));
   const { data: disp, isLoading } = useDisponibilidade(de, ate);
   const qc = useQueryClient();
   const [aeronave, setAeronave] = useState("");
@@ -139,8 +152,6 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
     }
     return set;
   }, [disp, aeronaveId]);
-
-  const proximosDias = Array.from({ length: 21 }, (_, i) => new Date(hoje.getTime() + i * 86_400_000));
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -224,31 +235,31 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary" /> Selecionado</span>
             </div>
           </div>
-          <div className="scroll-x -mx-4 flex gap-2 px-4 pb-1 sm:mx-0 sm:px-0">
-            {proximosDias.map((d) => {
-              const k = iso(d);
-              const ocupado = ocupados.has(k);
-              const sel = dia === k;
-              return (
-                <button
-                  type="button"
-                  key={k}
-                  disabled={ocupado}
-                  onClick={() => setDia(k)}
-                  className={`flex w-14 shrink-0 flex-col items-center rounded-xl border py-2.5 transition-colors ${
-                    sel ? "border-primary bg-primary text-primary-foreground" : ocupado ? "border-destructive/30 bg-destructive/10 text-muted-foreground line-through" : "border-border hover:bg-surface-2"
-                  }`}
-                >
-                  <span className="text-[10px] font-medium uppercase opacity-80">{d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</span>
-                  <span className="num text-lg font-semibold">{d.getDate()}</span>
-                  <span className="text-[10px] uppercase opacity-70">{d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span>
-                </button>
-              );
-            })}
+          <div className="rounded-2xl border border-border bg-background/30 p-2 sm:p-3">
+            <Calendar
+              mode="single"
+              locale={ptBR}
+              selected={dia ? new Date(`${dia}T12:00:00`) : undefined}
+              onSelect={(selected) => setDia(selected ? iso(selected) : "")}
+              defaultMonth={new Date(`${de}T12:00:00`)}
+              startMonth={new Date(`${de}T12:00:00`)}
+              endMonth={new Date(`${ate}T12:00:00`)}
+              disabled={(date) => iso(date) < de || iso(date) > ate || ocupados.has(iso(date))}
+              modifiers={{ ocupado: (date) => ocupados.has(iso(date)) }}
+              modifiersClassNames={{ ocupado: "text-destructive line-through opacity-60" }}
+              className="mx-auto w-full max-w-md [--cell-size:2.5rem] sm:[--cell-size:2.75rem]"
+              classNames={{
+                month: "flex w-full flex-col gap-3",
+                weekdays: "flex w-full",
+                weekday: "flex-1 text-center text-xs font-medium capitalize text-muted-foreground",
+                week: "mt-1 flex w-full",
+                day: "group/day relative aspect-square h-full w-full select-none p-0 text-center",
+              }}
+            />
           </div>
           <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            Outra data:
-            <input type="date" min={de} value={dia} onChange={(e) => setDia(e.target.value)} className="rounded-lg border border-input bg-background/40 px-2 py-1 text-foreground outline-none [color-scheme:dark]" />
+            <span>Escolha uma data a partir de hoje.</span>
+            <span className="ml-auto">Ocupadas ficam desabilitadas.</span>
           </div>
         </div>
 
