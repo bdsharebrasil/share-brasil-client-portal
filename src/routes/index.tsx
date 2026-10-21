@@ -48,12 +48,12 @@ function LoginPage() {
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-between overflow-hidden bg-sidebar px-5 py-8">
       <header className={`flex flex-col items-center gap-1 transition-opacity duration-500 ${aberta ? "opacity-0" : ""}`}>
-        <img src={logo} alt="Share Brasil" className="h-10 w-auto sm:h-12" />
+        <img src={logo} alt="Share Brasil" className="mt-[67px] h-10 min-h-[137px] w-auto sm:h-12" />
       </header>
 
       <div className={`mt-3 ${aberta ? "animate-window-zoom" : ""}`}>
         {/* Moldura da janela */}
-        <div className="rounded-[46%/34%] bg-surface-2 p-3 shadow-[var(--shadow-panel)] ring-1 ring-border sm:p-4">
+        <div className="min-h-0 rounded-[46%/34%] bg-surface-2 p-3 shadow-[var(--shadow-panel)] ring-1 ring-border sm:p-4">
           <div className="rounded-[44%/32%] bg-background p-2 ring-1 ring-border">
             <div className="relative h-[min(68dvh,520px)] w-[min(78vw,340px)] overflow-hidden rounded-[42%/30%]">
               <img src={sky} alt="" className="absolute inset-0 h-full w-full object-cover object-[72%_50%]" />
