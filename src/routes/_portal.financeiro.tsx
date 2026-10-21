@@ -749,3 +749,7 @@ function AbastCard({ a, onComprovante, onAbrir }: { a: Abast; onComprovante: () 
     </li>
   );
 }
+
+function pctTxt(v: number | null | undefined) {
+  return v == null ? "—" : `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+}
