@@ -1,8 +1,48 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Wallet } from "lucide-react";
-import { EmBreve } from "@/components/portal/EmBreve";
+import { useMemo, useState, type ReactNode } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  AlertCircle,
+  ArrowDownRight,
+  ArrowUpRight,
+  BookOpen,
+  CircleDollarSign,
+  Download,
+  FileBarChart,
+  Fuel,
+  Inbox,
+  ListOrdered,
+  Paperclip,
+  Plane,
+  Scale,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+import { toast } from "sonner";
+import { ComprovanteDialog, type AlvoComprovante } from "@/components/portal/ComprovanteDialog";
+import { Empty, MonthPicker, PageHeader, Skeleton, Stat, StatusBadge, Tabs } from "@/components/portal/ui";
+import { apiBlobUrl, mensagemErro } from "@/lib/api";
+import { centavos, compactoCentavos, data, diasAte, mesAtual, mesLabel, reais, ultimosMeses } from "@/lib/format";
+import { useAbastecimentos, useBaixas, useBalanco, useFinanceiro, useOverview } from "@/lib/queries";
+import type { Despesa, LancamentoBalanco } from "@/lib/portal-types";
+
+type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
 
 export const Route = createFileRoute("/_portal/financeiro")({
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } => {
+    const t = s["tab"];
+    return { tab: t === "balanco" || t === "graficos" || t === "abastecimentos" || t === "visao" ? t : undefined };
+  },
   head: () => ({
     meta: [
       { title: "Financeiro · Portal Cliente Share Brasil" },
@@ -11,5 +51,683 @@ export const Route = createFileRoute("/_portal/financeiro")({
       { property: "og:description", content: "Despesas, balanço, gráficos e abastecimentos da sua cota." },
     ],
   }),
-  component: () => <EmBreve eyebrow="Portal Cliente" title="Financeiro" icon={Wallet} text="Visão geral, Meu Balanço, Gráficos e Abastecimentos estão em construção." />,
+  component: Financeiro,
 });
+
+const PAGO = new Set(["PAGO", "PAGO_DIRETAMENTE", "REEMBOLSADO"]);
+const restante = (d: { valor_rateado_centavos: number; valor_pago_real_centavos: number }) =>
+  Math.max(0, Number(d.valor_rateado_centavos || 0) - Number(d.valor_pago_real_centavos || 0));
+
+function Financeiro() {
+  const { tab = "visao" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return (
+    <div className="animate-rise">
+      <PageHeader eyebrow="Sua cota" title="Financeiro" description="Despesas, balanço entre cotistas, indicadores e abastecimentos." />
+      <div className="px-4 sm:px-8">
+        <Tabs
+          value={tab}
+          onChange={(v) => navigate({ search: { tab: v }, replace: true })}
+          items={[
+            { value: "visao", label: "Visão geral" },
+            { value: "balanco", label: "Meu Balanço" },
+            { value: "graficos", label: "Gráficos e médias" },
+            { value: "abastecimentos", label: "Abastecimentos" },
+          ]}
+        />
+      </div>
+      <div className="px-4 py-5 sm:px-8 sm:py-6">
+        {tab === "visao" && <Visao />}
+        {tab === "balanco" && <Balanco />}
+        {tab === "graficos" && <Graficos />}
+        {tab === "abastecimentos" && <Abastecimentos />}
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Visão geral ───────────────────────── */
+
+function Visao() {
+  const { data: ov, isLoading } = useOverview();
+  const { data: fin } = useFinanceiro();
+  const { data: baixas } = useBaixas();
+  const [alvo, setAlvo] = useState<AlvoComprovante | null>(null);
+  const solicitadas = new Set(baixas?.ids ?? []);
+
+  const mes = mesAtual();
+  const doMes = useMemo(() => (fin?.despesas ?? []).filter((d) => String(d.data_emissao || "").slice(0, 7) === mes), [fin]);
+  const totalMes = doMes.reduce((a, d) => a + Number(d.valor_rateado_centavos || 0), 0);
+  const pagoMes = doMes.reduce((a, d) => a + Number(d.valor_pago_real_centavos || 0), 0);
+  const pendentes = useMemo(
+    () =>
+      (fin?.despesas ?? [])
+        .filter((d) => !PAGO.has(d.status))
+        .sort((a, b) => String(a.data_vencimento || "9").localeCompare(String(b.data_vencimento || "9"))),
+    [fin],
+  );
+  const recentes = useMemo(
+    () => [...(fin?.despesas ?? [])].sort((a, b) => String(b.data_emissao || "").localeCompare(String(a.data_emissao || ""))).slice(0, 8),
+    [fin],
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Stat label="Lançado no mês" value={isLoading ? "…" : centavos(totalMes)} hint={mesLabel(mes, true)} />
+        <Stat label="Pago no mês" value={isLoading ? "…" : centavos(pagoMes)} tone="success" hint={`${doMes.filter((d) => PAGO.has(d.status)).length} lançamentos pagos`} />
+        <Stat label="Em aberto" value={isLoading ? "…" : centavos(fin?.resumo.abertoCentavos)} tone={Number(fin?.resumo.abertoCentavos) ? "warning" : "success"} hint={`${fin?.resumo.abertas ?? 0} pendências`} />
+        <Stat label="Acumulado" value={isLoading ? "…" : centavos(fin?.resumo.totalCentavos)} hint="Todo o histórico da cota" />
+      </div>
+
+      {/* Pendentes */}
+      <section className="panel overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="size-4 text-warning" />
+            <h2 className="text-sm font-semibold">Despesas pendentes</h2>
+          </div>
+          <p className="text-xs text-muted-foreground">Anexe o comprovante para solicitar a baixa</p>
+        </div>
+        {isLoading ? (
+          <div className="space-y-2 px-5 pb-5"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>
+        ) : pendentes.length === 0 ? (
+          <Empty icon={CircleDollarSign} title="Nenhuma despesa pendente" text="Tudo em dia com a Share Brasil." />
+        ) : (
+          <ul className="divide-y divide-border border-t border-border">
+            {pendentes.map((d) => {
+              const dias = diasAte(d.data_vencimento);
+              const solicitada = solicitadas.has(d.id);
+              return (
+                <li key={d.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{d.descricao_despesa || d.categoria_nome}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {d.categoria_nome} · {d.matricula_registro} · vencimento {data(d.data_vencimento)}
+                      {dias !== null && dias < 0 ? <span className="ml-1 font-semibold text-destructive">· {Math.abs(dias)} dia(s) em atraso</span> : null}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 sm:justify-end">
+                    <p className="num text-sm font-semibold">{centavos(restante(d))}</p>
+                    {solicitada ? (
+                      <span className="rounded-full bg-sky/15 px-3 py-1.5 text-[11px] font-semibold text-sky">Em conferência</span>
+                    ) : (
+                      <button
+                        onClick={() =>
+                          setAlvo({ tipo: "rateio", id: d.id, titulo: d.descricao_despesa || d.categoria_nome || "Despesa", valor: centavos(restante(d)) })
+                        }
+                        className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground"
+                      >
+                        <Paperclip className="size-3.5" />
+                        Enviar comprovante
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* Movimentações recentes */}
+      <section className="panel overflow-hidden">
+        <div className="flex items-center gap-2.5 px-5 py-4">
+          <ListOrdered className="size-4 text-primary" />
+          <h2 className="text-sm font-semibold">Movimentações recentes</h2>
+        </div>
+        <ListaLancamentos lista={recentes} vazio="Sem movimentações registradas." />
+      </section>
+
+      <ComprovanteDialog alvo={alvo} onClose={() => setAlvo(null)} />
+    </div>
+  );
+}
+
+function ListaLancamentos({ lista, vazio }: { lista: Despesa[]; vazio: string }) {
+  if (!lista.length) return <Empty icon={Inbox} title={vazio} />;
+  return (
+    <>
+      {/* Mobile */}
+      <ul className="divide-y divide-border border-t border-border lg:hidden">
+        {lista.map((d) => (
+          <li key={d.id} className="flex items-center gap-3 px-4 py-3.5">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{d.descricao_despesa || d.categoria_nome}</p>
+              <p className="text-xs text-muted-foreground">{data(d.data_emissao)} · {d.categoria_nome}</p>
+            </div>
+            <div className="text-right">
+              <p className="num text-sm font-semibold">{centavos(d.valor_rateado_centavos)}</p>
+              <StatusBadge status={d.status} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {/* Desktop */}
+      <table className="hidden w-full text-sm lg:table">
+        <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
+          <tr>
+            {["Data", "Descrição", "Categoria", "Aeronave", "Valor", "Status"].map((h) => (
+              <th key={h} className="px-5 py-3 font-medium">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {lista.map((d) => (
+            <tr key={d.id} className="hover:bg-surface-2/50">
+              <td className="num px-5 py-3">{data(d.data_emissao)}</td>
+              <td className="max-w-64 truncate px-5 py-3 font-medium">{d.descricao_despesa || "—"}</td>
+              <td className="px-5 py-3 text-muted-foreground">{d.categoria_nome || "—"}</td>
+              <td className="px-5 py-3">{d.matricula_registro || "—"}</td>
+              <td className="num px-5 py-3 font-semibold">{centavos(d.valor_rateado_centavos)}</td>
+              <td className="px-5 py-3"><StatusBadge status={d.status} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/* ───────────────────────── Meu Balanço ───────────────────────── */
+
+function Balanco() {
+  const [meses, setMeses] = useState<string[]>([mesAtual()]);
+  const { data: balanco, isLoading, error } = useBalanco(meses);
+  const chave = [...meses].sort().join(",");
+
+  const lanc = balanco?.lancamentos ?? [];
+  const cotistas = balanco?.cotistas ?? [];
+  const total = lanc.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0);
+  const pago = lanc.reduce((a, l) => a + Number(l.valor_pago_real_centavos || 0), 0);
+
+  const porMes = useMemo(() => {
+    const map = new Map<string, { mes: string; total: number; pago: number }>();
+    for (const m of meses) map.set(m, { mes: m, total: 0, pago: 0 });
+    for (const l of lanc) {
+      const it = map.get(l.mes);
+      if (it) {
+        it.total += Number(l.valor_rateado_centavos || 0);
+        it.pago += Number(l.valor_pago_real_centavos || 0);
+      }
+    }
+    return [...map.values()].sort((a, b) => a.mes.localeCompare(b.mes));
+  }, [lanc, chave, meses]);
+
+  if (error) return <div className="panel"><Empty icon={Scale} title="Meu Balanço indisponível" text={mensagemErro(error)} /></div>;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <BookOpen className="size-4 text-primary" />
+          Balanço de {meses.length} mês(es) entre cotistas da aeronave
+        </div>
+        <MonthPicker value={meses} onChange={setMeses} />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Stat label="Total rateado" value={isLoading ? "…" : centavos(total)} hint={meses.map((m) => mesLabel(m)).join(" · ")} />
+        <Stat label="Efetivamente pago" value={isLoading ? "…" : centavos(pago)} tone="success" />
+        <Stat label="Saldo em aberto" value={isLoading ? "…" : centavos(Math.max(0, total - pago))} tone={total - pago > 0 ? "warning" : "success"} />
+        <Stat label="Lançamentos" value={isLoading ? "…" : lanc.length} hint={`${cotistas.length} cotistas na aeronave`} />
+      </div>
+
+      {/* Por mês */}
+      {porMes.length > 1 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {porMes.map((m) => (
+            <div key={m.mes} className="panel p-3.5">
+              <p className="eyebrow capitalize">{mesLabel(m.mes)}</p>
+              <p className="num mt-1.5 text-base font-semibold">{centavos(m.total)}</p>
+              <p className="num mt-0.5 text-xs text-success">pago {centavos(m.pago)}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Cotistas */}
+      <section className="panel overflow-hidden">
+        <div className="flex items-center gap-2.5 px-5 py-4">
+          <Wallet className="size-4 text-primary" />
+          <h2 className="text-sm font-semibold">Quem pagou o quê</h2>
+        </div>
+        {isLoading ? (
+          <div className="space-y-2 px-5 pb-5"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+        ) : cotistas.length === 0 ? (
+          <Empty icon={Wallet} title="Sem lançamentos nos meses selecionados" />
+        ) : (
+          <>
+            <ul className="divide-y divide-border border-t border-border lg:hidden">
+              {cotistas.map((c) => (
+                <CotistaLinha key={c.cotista_id} c={c} totalGeral={total} mobile />
+              ))}
+            </ul>
+            <table className="hidden w-full text-sm lg:table">
+              <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
+                <tr>
+                  {["Cotista", "Participação", "Lançamentos", "Rateado", "Pago", "Percentual"].map((h) => (
+                    <th key={h} className="px-5 py-3 font-medium">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {cotistas.map((c) => (
+                  <CotistaLinha key={c.cotista_id} c={c} totalGeral={total} />
+                ))}
+              </tbody>
+              <tfoot className="border-t border-border bg-surface-2/60">
+                <tr className="font-semibold">
+                  <td className="px-5 py-3">Total</td>
+                  <td />
+                  <td className="num px-5 py-3">{cotistas.reduce((a, c) => a + Number(c.lancamentos || 0), 0)}</td>
+                  <td className="num px-5 py-3">{centavos(total)}</td>
+                  <td className="num px-5 py-3">{centavos(pago)}</td>
+                  <td className="px-5 py-3">100%</td>
+                </tr>
+              </tfoot>
+            </table>
+          </>
+        )}
+      </section>
+
+      {/* Lançamentos */}
+      <section className="panel overflow-hidden">
+        <div className="flex items-center gap-2.5 px-5 py-4">
+          <ListOrdered className="size-4 text-primary" />
+          <h2 className="text-sm font-semibold">Lançamentos em seu nome</h2>
+        </div>
+        {isLoading ? (
+          <div className="space-y-2 px-5 pb-5"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+        ) : lanc.length === 0 ? (
+          <Empty icon={Inbox} title="Nenhum lançamento nos meses selecionados" />
+        ) : (
+          <>
+            <ul className="divide-y divide-border border-t border-border lg:hidden">
+              {lanc.map((l) => (
+                <li key={l.id} className="px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{l.descricao_despesa || l.categoria_nome}</p>
+                      <p className="text-xs text-muted-foreground capitalize">
+                        {mesLabel(l.mes)} · {l.categoria_nome} · venc. {data(l.data_vencimento)}
+                      </p>
+                      {l.pago_por && <p className="mt-0.5 text-xs text-muted-foreground">Pago por: {l.pago_por}</p>}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="num text-sm font-semibold">{centavos(l.valor_rateado_centavos)}</p>
+                      <StatusBadge status={l.status} />
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <table className="hidden w-full text-sm lg:table">
+              <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
+                <tr>
+                  {["Mês", "Emissão", "Descrição", "Categoria", "Aeronave", "Vencimento", "Rateado", "Pago", "Status"].map((h) => (
+                    <th key={h} className="px-5 py-3 font-medium">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {lanc.map((l) => (
+                  <tr key={l.id} className="hover:bg-surface-2/50">
+                    <td className="px-5 py-3 capitalize text-muted-foreground">{mesLabel(l.mes)}</td>
+                    <td className="num px-5 py-3">{data(l.data_emissao)}</td>
+                    <td className="max-w-56 truncate px-5 py-3 font-medium">{l.descricao_despesa || "—"}</td>
+                    <td className="px-5 py-3 text-muted-foreground">{l.categoria_nome || "—"}</td>
+                    <td className="px-5 py-3">{l.matricula_registro || "—"}</td>
+                    <td className="num px-5 py-3">{data(l.data_vencimento)}</td>
+                    <td className="num px-5 py-3 font-semibold">{centavos(l.valor_rateado_centavos)}</td>
+                    <td className="num px-5 py-3 text-success">{centavos(l.valor_pago_real_centavos)}</td>
+                    <td className="px-5 py-3"><StatusBadge status={l.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t border-border bg-surface-2/60 font-semibold">
+                <tr>
+                  <td className="px-5 py-3" colSpan={6}>Total do período</td>
+                  <td className="num px-5 py-3">{centavos(total)}</td>
+                  <td className="num px-5 py-3">{centavos(pago)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function CotistaLinha({ c, totalGeral, mobile }: { c: { nome: string; eu: number; percentual_sociedade: number | null; lancamentos: number; total_centavos: number; pago_centavos: number }; totalGeral: number; mobile?: boolean }) {
+  const pct = totalGeral > 0 ? (Number(c.total_centavos) / totalGeral) * 100 : 0;
+  const cell = (v: ReactNode) => (mobile ? <>{v}</> : <td className="px-5 py-3">{v}</td>);
+  const body = (
+    <>
+      {cell(
+        <span className={mobile ? "text-sm font-medium" : "font-medium"}>
+          {c.nome}
+          {c.eu ? <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">você</span> : null}
+        </span>,
+      )}
+      {cell(<span className="num text-xs text-muted-foreground">{c.percentual_sociedade != null ? `${Number(c.percentual_sociedade).toLocaleString("pt-BR")}%` : "—"}</span>)}
+      {cell(<span className="num">{c.lancamentos}</span>)}
+      {cell(<span className="num font-semibold">{centavos(c.total_centavos)}</span>)}
+      {cell(<span className="num text-success">{centavos(c.pago_centavos)}</span>)}
+      {cell(
+        <div className="flex items-center gap-2">
+          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, pct)}%` }} />
+          </div>
+          <span className="num text-xs text-muted-foreground">{pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>
+        </div>,
+      )}
+    </>
+  );
+  return mobile ? <li className="px-4 py-3.5"><div className="grid grid-cols-2 gap-x-3 gap-y-2">{body}</div></li> : <tr className="hover:bg-surface-2/50">{body}</tr>;
+}
+
+/* ───────────────────────── Gráficos e médias ───────────────────────── */
+
+const VIAGEM = /viagem|voo|a[eé]reo|passagem|aeroportu|taxa/i;
+const COMBUSTIVEL = /combust|querosene|abastec|avgas|jeta|avgas/i;
+
+function Graficos() {
+  const meses12 = ultimosMeses(12);
+  const { data: balanco, isLoading, error } = useBalanco(meses12);
+  const { data: abast } = useAbastecimentos(meses12);
+  const [mesRef, setMesRef] = useState<string>(mesAtual());
+
+  if (error) return <div className="panel"><Empty icon={FileBarChart} title="Gráficos indisponíveis" text={mensagemErro(error)} /></div>;
+  const lanc = balanco?.lancamentos ?? [];
+
+  const serie = useMemo(() => {
+    const map = new Map<string, { mes: string; rateado: number; pago: number }>();
+    for (const m of [...meses12].reverse()) map.set(m, { mes: m, rateado: 0, pago: 0 });
+    for (const l of lanc) {
+      const it = map.get(l.mes);
+      if (it) {
+        it.rateado += Number(l.valor_rateado_centavos || 0);
+        it.pago += Number(l.valor_pago_real_centavos || 0);
+      }
+    }
+    return [...map.values()].map((m) => ({ ...m, rotulo: mesLabel(m.mes) }));
+  }, [lanc, mesRef]);
+
+  const ranking = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const l of lanc) {
+      const k = l.categoria_nome || "Outros";
+      map.set(k, (map.get(k) || 0) + Number(l.valor_rateado_centavos || 0));
+    }
+    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([nome, valor]) => ({ nome, valor: valor / 100 }));
+  }, [lanc]);
+
+  const lancViagem = lanc.filter((l) => VIAGEM.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`));
+  const lancComb = lanc.filter((l) => COMBUSTIVEL.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`));
+  const total12 = lanc.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0);
+  const ticketViagem = lancViagem.length ? total12 > 0 ? lancViagem.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0) / lancViagem.length : 0 : 0;
+  const ticketComb = lancComb.length ? lancComb.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0) / lancComb.length : 0;
+  const mediaMensal = total12 / 12;
+
+  const prev = meses12[meses12.indexOf(mesRef) + 1] ?? "";
+  const doMes = (m: string) => lanc.filter((l) => l.mes === m);
+  const totalRef = doMes(mesRef).reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0);
+  const totalPrev = prev ? doMes(prev).reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0) : 0;
+  const variacao = totalPrev > 0 ? ((totalRef - totalPrev) / totalPrev) * 100 : null;
+  const abastMes = (abast?.abastecimentos ?? []).filter((a) => String(a.data || "").slice(0, 7) === mesRef);
+
+  const opcoesMes = meses12.slice(0, 6);
+  const tooltipStyle = { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12, color: "var(--foreground)" };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Últimos 12 meses da sua cota</p>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">Comparar</span>
+          <select value={mesRef} onChange={(e) => setMesRef(e.target.value)} className="h-10 rounded-xl border border-border bg-surface px-3 text-sm font-medium capitalize outline-none">
+            {opcoesMes.map((m) => (
+              <option key={m} value={m}>{mesLabel(m, true)}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Comparação */}
+      <section className="panel p-5">
+        <div className="flex items-center justify-between">
+          <p className="eyebrow">Comparativo mensal</p>
+          {variacao !== null && (
+            <span className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${variacao <= 0 ? "bg-success/12 text-success" : "bg-destructive/15 text-destructive"}`}>
+              {variacao <= 0 ? <ArrowDownRight className="size-3.5" /> : <ArrowUpRight className="size-3.5" />}
+              {Math.abs(variacao).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% {variacao <= 0 ? "mais barato" : "mais caro"} que {prev ? mesLabel(prev) : "mês anterior"}
+            </span>
+          )}
+        </div>
+        <div className="mt-4 grid grid-cols-3 items-end gap-4">
+          <div>
+            <p className="eyebrow capitalize">{mesLabel(mesRef)}</p>
+            <p className="num mt-1 text-xl font-semibold sm:text-2xl">{centavos(totalRef)}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{doMes(mesRef).length} lançamentos</p>
+          </div>
+          <div className="hidden sm:block">
+            <p className="eyebrow capitalize">{prev ? mesLabel(prev) : "—"}</p>
+            <p className="num mt-1 text-xl font-semibold text-muted-foreground sm:text-2xl">{centavos(totalPrev)}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{doMes(prev).length} lançamentos</p>
+          </div>
+          <div className="justify-self-end text-right">
+            <p className="eyebrow">Abastecimentos</p>
+            <p className="num mt-1 text-xl font-semibold sm:text-2xl">{abastMes.length}</p>
+            <p className="num mt-0.5 text-xs text-muted-foreground">{centavos(abastMes.reduce((a, b) => a + Number(b.valor_total || 0), 0))}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Indicadores */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Stat label="Ticket médio · viagem" value={isLoading ? "…" : centavos(ticketViagem)} hint={`${lancViagem.length} lançamentos de viagem`} />
+        <Stat label="Ticket médio · combustível" value={isLoading ? "…" : centavos(ticketComb)} hint={`${lancComb.length} lançamentos`} />
+        <Stat label="Total 12 meses" value={isLoading ? "…" : centavos(total12)} />
+        <Stat label="Média mensal" value={isLoading ? "…" : centavos(mediaMensal)} hint="Rateado por mês" />
+      </div>
+
+      {/* Evolução */}
+      <section className="panel p-5">
+        <div className="mb-4 flex items-center gap-2.5">
+          <TrendingUp className="size-4 text-primary" />
+          <h2 className="text-sm font-semibold">Evolução de custos</h2>
+        </div>
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={serie} margin={{ top: 5, right: 8, bottom: 0, left: -8 }}>
+              <CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="rotulo" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => compactoCentavos(v * 100).replace("R$", "")} width={52} />
+              <Tooltip contentStyle={tooltipStyle} formatter={(v) => centavos(v as number)} />
+              <Line type="monotone" dataKey="rateado" name="Rateado" stroke="var(--chart-1)" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />
+              <Line type="monotone" dataKey="pago" name="Pago" stroke="var(--chart-2)" strokeWidth={2} dot={false} strokeDasharray="5 4" />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      {/* Ranking */}
+      <section className="panel p-5">
+        <div className="mb-4 flex items-center gap-2.5">
+          <ListOrdered className="size-4 text-gold" />
+          <h2 className="text-sm font-semibold">Ranking de custos por categoria</h2>
+        </div>
+        {ranking.length === 0 ? (
+          <Empty icon={ListOrdered} title="Sem lançamentos nos últimos 12 meses" />
+        ) : (
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={ranking} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 8 }}>
+                <CartesianGrid stroke="var(--border)" horizontal={false} />
+                <XAxis type="number" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => compactoCentavos(v * 100).replace("R$", "")} />
+                <YAxis type="category" dataKey="nome" tick={{ fill: "var(--foreground)", fontSize: 12 }} axisLine={false} tickLine={false} width={130} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(v) => reais(v as number)} cursor={{ fill: "var(--accent)" }} />
+                <Bar dataKey="valor" name="Total" fill="var(--chart-1)" radius={[0, 8, 8, 0]} barSize={22} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/* ───────────────────────── Abastecimentos ───────────────────────── */
+
+function Abastecimentos() {
+  const [meses, setMeses] = useState<string[]>([mesAtual()]);
+  const { data: res, isLoading, error } = useAbastecimentos(meses);
+  const [alvo, setAlvo] = useState<AlvoComprovante | null>(null);
+  const lista = res?.abastecimentos ?? [];
+
+  async function abrir(id: string, tipo: string) {
+    try {
+      const url = await apiBlobUrl(`abastecimentos/${id}/arquivo/${tipo}`);
+      window.open(url, "_blank");
+    } catch {
+      toast.error("Arquivo não disponível no momento.");
+    }
+  }
+
+  if (error) return <div className="panel"><Empty icon={Fuel} title="Abastecimentos indisponíveis" text={mensagemErro(error)} /></div>;
+
+  const total = lista.reduce((a, b) => a + Number(b.valor_total || 0), 0);
+  const litros = lista.reduce((a, b) => a + Number(b.litros || 0), 0);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Lançamentos de abastecimento da sua cota</p>
+        <MonthPicker value={meses} onChange={setMeses} count={18} />
+      </div>
+
+      <div className="grid grid-cols-3 gap-3 lg:gap-4">
+        <Stat label="Abastecimentos" value={isLoading ? "…" : lista.length} />
+        <Stat label="Litros" value={isLoading ? "…" : litros.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} />
+        <Stat label="Total" value={isLoading ? "…" : centavos(total)} />
+      </div>
+
+      {isLoading ? (
+        <div className="panel space-y-2 p-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+      ) : lista.length === 0 ? (
+        <div className="panel"><Empty icon={Fuel} title="Nenhum abastecimento no período" /></div>
+      ) : (
+        <>
+          {/* Mobile */}
+          <ul className="space-y-2 lg:hidden">
+            {lista.map((a) => (
+              <AbastCard key={a.id} a={a} onComprovante={() => setAlvo({ tipo: "abastecimento", id: a.id, titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(), valor: reais(a.valor_total) })} onAbrir={abrir} />
+            ))}
+          </ul>
+          {/* Desktop */}
+          <div className="panel hidden overflow-x-auto lg:block">
+            <table className="w-full text-sm">
+              <thead className="border-b border-border text-left text-xs text-muted-foreground">
+                <tr>
+                  {["Data", "Fornecedor", "Aeronave", "Voo de referência", "Combustível", "Litros", "Valor", "Anexos", "Status"].map((h) => (
+                    <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {lista.map((a) => (
+                  <tr key={a.id} className="hover:bg-surface-2/50">
+                    <td className="num px-4 py-3">{data(a.data)}</td>
+                    <td className="px-4 py-3">{a.fornecedor || "—"}</td>
+                    <td className="px-4 py-3">{a.matricula_registro || "—"}</td>
+                    <td className="px-4 py-3">
+                      {a.voo_data ? (
+                        <span className="text-xs">
+                          {data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}
+                          {a.voo_numero ? ` · ${a.voo_numero}` : ""}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">{a.tipo_combustivel || "—"}</td>
+                    <td className="num px-4 py-3">{Number(a.litros || 0).toLocaleString("pt-BR")}</td>
+                    <td className="num px-4 py-3 font-semibold">{reais(a.valor_total)}</td>
+                    <td className="px-4 py-3"><Anexos a={a} onAbrir={abrir} /></td>
+                    <td className="px-4 py-3"><AcaoAbast a={a} onComprovante={() => setAlvo({ tipo: "abastecimento", id: a.id, titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(), valor: reais(a.valor_total) })} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      <ComprovanteDialog alvo={alvo} onClose={() => setAlvo(null)} />
+    </div>
+  );
+}
+
+type Abast = import("@/lib/portal-types").Abastecimento;
+
+function Anexos({ a, onAbrir }: { a: Abast; onAbrir: (id: string, tipo: string) => void }) {
+  const itens = [
+    { tipo: "comanda", tem: a.tem_comanda, label: "Comanda" },
+    { tipo: "nota", tem: a.tem_nota, label: "Nota fiscal" },
+    { tipo: "boleto", tem: a.tem_boleto, label: "Boleto" },
+  ];
+  return (
+    <div className="flex gap-1.5">
+      {itens.map((i) =>
+        i.tem ? (
+          <button key={i.tipo} onClick={() => onAbrir(a.id, i.tipo)} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-primary" title={i.label}>
+            <Download className="size-3" />
+            {i.label}
+          </button>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+function AcaoAbast({ a, onComprovante }: { a: Abast; onComprovante: () => void }) {
+  if (a.baixa_solicitada) return <span className="rounded-full bg-sky/15 px-3 py-1 text-[11px] font-semibold text-sky">Em conferência</span>;
+  const aberto = !PAGO.has(String(a.status || "").toUpperCase());
+  if (!aberto) return <StatusBadge status={a.status} />;
+  return (
+    <div className="flex items-center gap-2">
+      <StatusBadge status={a.status} />
+      <button onClick={onComprovante} className="flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-primary-foreground">
+        <Paperclip className="size-3" />
+        Comprovante
+      </button>
+    </div>
+  );
+}
+
+function AbastCard({ a, onComprovante, onAbrir }: { a: Abast; onComprovante: () => void; onAbrir: (id: string, tipo: string) => void }) {
+  return (
+    <li className="panel space-y-2.5 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold">{data(a.data)} · {a.fornecedor || "Fornecedor —"}</p>
+        <AcaoAbast a={a} onComprovante={onComprovante} />
+      </div>
+      {a.voo_data ? (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Plane className="size-3.5 shrink-0 text-primary" />
+          Voo {data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}{a.voo_numero ? ` · ${a.voo_numero}` : ""}
+        </p>
+      ) : null}
+      <div className="flex items-center gap-3 text-xs">
+        <span className="text-muted-foreground">{a.tipo_combustivel || "—"}</span>
+        <span className="num text-muted-foreground">{Number(a.litros || 0).toLocaleString("pt-BR")} L</span>
+        <span className="num ml-auto text-sm font-semibold">{reais(a.valor_total)}</span>
+      </div>
+      {a.local && <p className="text-xs text-muted-foreground">Local: {a.local}</p>}
+      <Anexos a={a} onAbrir={onAbrir} />
+    </li>
+  );
+}
