@@ -25,7 +25,7 @@ export function horas(value: unknown) {
 }
 
 export function mesLabel(ym: string, long = false) {
-  const [y, m] = ym.split("-").map(Number);
+  const [y = 2000, m = 1] = ym.split("-").map(Number);
   const d = new Date(y, m - 1, 1);
   return d.toLocaleDateString("pt-BR", { month: long ? "long" : "short", year: long ? "numeric" : "2-digit" }).replace(".", "");
 }

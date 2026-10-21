@@ -19,7 +19,7 @@ async function forward(request: Request, splat: string) {
   const upstream = await fetch(target, {
     method: request.method,
     headers,
-    body: hasBody ? await request.arrayBuffer() : undefined,
+    body: hasBody ? await request.arrayBuffer() : null,
     redirect: "follow",
   });
   const out = new Headers();

@@ -96,7 +96,7 @@ export function AircraftImage({ url, alt, className = "" }: { url: unknown; alt:
 export function MonthPicker({ value, onChange, count = 24 }: { value: string[]; onChange: (v: string[]) => void; count?: number }) {
   const meses = ultimosMeses(count);
   const label =
-    value.length === 1 ? mesLabel(value[0], true) : value.length === 0 ? "Selecione" : `${value.length} meses selecionados`;
+    value.length === 1 ? mesLabel(value[0] ?? "", true) : value.length === 0 ? "Selecione" : `${value.length} meses selecionados`;
   const toggle = (m: string) => {
     if (value.includes(m)) {
       if (value.length > 1) onChange(value.filter((v) => v !== m));

@@ -11,9 +11,10 @@ import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
 type Tab = "agendar" | "historico" | "diario";
 
 export const Route = createFileRoute("/_portal/agendamento")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({
-    tab: s.tab === "historico" || s.tab === "diario" || s.tab === "agendar" ? s.tab : undefined,
-  }),
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } => {
+    const t = s["tab"];
+    return { tab: t === "historico" || t === "diario" || t === "agendar" ? t : undefined };
+  },
   head: () => ({
     meta: [
       { title: "Agendamento de voo · Portal Cliente Share Brasil" },
