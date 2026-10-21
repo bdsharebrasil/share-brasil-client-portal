@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { CalendarRange, Check, ChevronDown, type LucideIcon } from "lucide-react";
+import { CalendarRange, Check, ChevronDown, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import hero from "@/assets/hero-aircraft.jpg";
 import { imagemAeronave, mesLabel, ultimosMeses } from "@/lib/format";
@@ -93,8 +93,13 @@ export function AircraftImage({ url, alt, className = "" }: { url: unknown; alt:
   return <img src={src} alt={alt} onError={() => setSrc(hero)} className={`object-cover ${className}`} loading="lazy" />;
 }
 
+const NOMES_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
 export function MonthPicker({ value, onChange, count = 24 }: { value: string[]; onChange: (v: string[]) => void; count?: number }) {
   const meses = ultimosMeses(count);
+  const anos = [...new Set(meses.map((m) => m.slice(0, 4)))];
+  const [ano, setAno] = useState(anos[0] ?? "");
+  const idxAno = anos.indexOf(ano);
   const label =
     value.length === 1 ? mesLabel(value[0] ?? "", true) : value.length === 0 ? "Selecione" : `${value.length} meses selecionados`;
   const toggle = (m: string) => {
@@ -103,7 +108,7 @@ export function MonthPicker({ value, onChange, count = 24 }: { value: string[]; 
     } else onChange([...value, m]);
   };
   return (
-    <Popover>
+    <Popover onOpenChange={(aberto) => aberto && setAno((value[value.length - 1] ?? meses[0] ?? "").slice(0, 4))}>
       <PopoverTrigger asChild>
         <button className="flex h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3.5 text-sm font-medium capitalize hover:bg-surface-2">
           <CalendarRange className="size-4 text-muted-foreground" />
@@ -111,29 +116,53 @@ export function MonthPicker({ value, onChange, count = 24 }: { value: string[]; 
           <ChevronDown className="size-4 text-muted-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 rounded-2xl border-border bg-popover p-3">
-        <div className="mb-2 flex gap-1.5">
+      <PopoverContent align="end" className="w-[min(92vw,20rem)] rounded-2xl border-border bg-popover p-3">
+        <div className="mb-3 grid grid-cols-4 gap-1.5">
           {[
             { l: "Mês atual", n: 1 },
-            { l: "Trimestre", n: 3 },
-            { l: "Semestre", n: 6 },
+            { l: "3 meses", n: 3 },
+            { l: "6 meses", n: 6 },
             { l: "12 meses", n: 12 },
           ].map((p) => (
-            <button key={p.l} onClick={() => onChange(ultimosMeses(p.n))} className="flex-1 rounded-lg bg-surface-2 px-1 py-1.5 text-[11px] font-medium hover:text-primary">
+            <button key={p.l} onClick={() => onChange(ultimosMeses(p.n))} className="rounded-lg bg-surface-2 px-1 py-1.5 text-[11px] font-medium hover:text-primary">
               {p.l}
             </button>
           ))}
         </div>
-        <div className="grid max-h-64 grid-cols-3 gap-1.5 overflow-y-auto">
-          {meses.map((m) => {
-            const on = value.includes(m);
+        <div className="mb-2 flex items-center justify-between">
+          <button
+            aria-label="Ano anterior"
+            disabled={idxAno < 0 || idxAno >= anos.length - 1}
+            onClick={() => setAno(anos[idxAno + 1] ?? ano)}
+            className="grid size-8 place-items-center rounded-lg hover:bg-surface-2 disabled:opacity-30"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          <span className="num text-sm font-semibold">{ano}</span>
+          <button
+            aria-label="Próximo ano"
+            disabled={idxAno <= 0}
+            onClick={() => setAno(anos[idxAno - 1] ?? ano)}
+            className="grid size-8 place-items-center rounded-lg hover:bg-surface-2 disabled:opacity-30"
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {NOMES_MES.map((nome, i) => {
+            const ym = `${ano}-${String(i + 1).padStart(2, "0")}`;
+            const disponivel = meses.includes(ym);
+            const on = value.includes(ym);
             return (
               <button
-                key={m}
-                onClick={() => toggle(m)}
-                className={`relative rounded-lg px-2 py-2 text-xs font-medium capitalize transition-colors ${on ? "bg-primary/15 text-primary ring-1 ring-primary/40" : "bg-surface-2 text-muted-foreground hover:text-foreground"}`}
+                key={ym}
+                disabled={!disponivel}
+                onClick={() => toggle(ym)}
+                className={`relative rounded-lg py-2 text-xs font-medium capitalize transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
+                  on ? "bg-primary/15 text-primary ring-1 ring-primary/40" : "bg-surface-2 text-muted-foreground hover:text-foreground"
+                }`}
               >
-                {mesLabel(m)}
+                {nome}
                 {on && <Check className="absolute right-1 top-1 size-3" />}
               </button>
             );
