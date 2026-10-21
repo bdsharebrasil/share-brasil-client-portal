@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
   Abastecimento,
+  AeronaveDashboard,
   Balanco,
   Contexto,
   Disponibilidade,
@@ -45,6 +46,15 @@ export const useManutencao = () =>
   useQuery({
     queryKey: ["manutencao"],
     queryFn: () => api<Manutencao>("manutencao"),
+    retry: false,
+    staleTime: 60_000,
+  });
+export const useAeronaveDashboard = (aeronaveId: string, ano: number) =>
+  useQuery({
+    queryKey: ["aeronave-dashboard", aeronaveId, ano],
+    queryFn: () =>
+      api<AeronaveDashboard>(`aeronave/${encodeURIComponent(aeronaveId)}/dashboard?ano=${ano}`),
+    enabled: Boolean(aeronaveId),
     retry: false,
     staleTime: 60_000,
   });

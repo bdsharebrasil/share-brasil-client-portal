@@ -123,6 +123,52 @@ export type VooDiario = {
   matricula_registro: string | null;
 };
 
+export type AeronaveDashboard = {
+  aeronave: {
+    id: string;
+    cotista_id: string;
+    percentual_sociedade: number;
+    matricula_registro: string | null;
+    fabricante: string | null;
+    modelo: string | null;
+    tipo_aeronave: string | null;
+    ano: string | null;
+    base: string | null;
+    status: string | null;
+    url_imagem: string | null;
+  };
+  ano: number;
+  estatisticas: {
+    voos: number;
+    etapasRegistradas: number;
+    pousos: number;
+    horas: number;
+    tempoVooHoras: number;
+    destinoMaisVisitado: string;
+    custoHoraCentavos: number;
+    custoTotalCentavos: number;
+    vooMaisLongo: { data: string; origem: string; destino: string; horas: number } | null;
+  };
+  destinosMaisVisitados: Array<{ destino: string; quantidade: number }>;
+  usoCota: {
+    percentualSociedade: number;
+    horasCotista: number;
+    etapasCotista: number;
+    pousosCotista: number;
+    percentualUso: number;
+    diferencaPontos: number;
+  };
+  mensal: Array<{ mes: string; valorCentavos: number; horas: number; custoHoraCentavos: number }>;
+  projecaoCustos: {
+    fixoCentavos: number;
+    variavelPorVooCentavos: number;
+    variavelPorHoraCentavos: number;
+    extraCentavos: number;
+    combustivelCentavos: number;
+  };
+  categorias: Array<{ categoria: string; valorCentavos: number }>;
+};
+
 export type LancamentoBalanco = {
   id: string;
   mes: string;
