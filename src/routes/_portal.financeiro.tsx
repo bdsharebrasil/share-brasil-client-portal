@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
   BarChart,
@@ -25,7 +26,7 @@ import {
   Fuel,
   Inbox,
   ListOrdered,
-  Paperclip,
+  Loader2,
   Plane,
   Scale,
   TrendingUp,
@@ -35,7 +36,7 @@ import {
 import { toast } from "sonner";
 import { ComprovanteDialog, type AlvoComprovante } from "@/components/portal/ComprovanteDialog";
 import { Empty, MonthPicker, PageHeader, Skeleton, Stat, StatusBadge, Tabs } from "@/components/portal/ui";
-import { apiBlobUrl, mensagemErro } from "@/lib/api";
+import { api, apiBlobUrl, mensagemErro } from "@/lib/api";
 import { centavos, compactoCentavos, data, diasAte, mesAtual, mesLabel, reais, ultimosMeses } from "@/lib/format";
 import { useAbastecimentos, useBaixas, useBalanco, useFinanceiro, useOverview } from "@/lib/queries";
 import type { Despesa, LancamentoBalanco } from "@/lib/portal-types";
@@ -153,17 +154,12 @@ function Visao() {
                   <div className="flex items-center justify-between gap-3 sm:justify-end">
                     <p className="num text-sm font-semibold">{centavos(restante(d))}</p>
                     {solicitada ? (
-                      <span className="rounded-full bg-sky/15 px-3 py-1.5 text-[11px] font-semibold text-sky">Em conferência</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky/15 px-2.5 py-1 text-[11px] font-semibold text-sky">
+                        <CheckCircle2 className="size-3" />
+                        Enviado
+                      </span>
                     ) : (
-                      <button
-                        onClick={() =>
-                          setAlvo({ tipo: "rateio", id: d.id, titulo: d.descricao_despesa || d.categoria_nome || "Despesa", valor: centavos(restante(d)) })
-                        }
-                        className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground"
-                      >
-                        <Paperclip className="size-3.5" />
-                        Enviar comprovante
-                      </button>
+                      <SolicitarBaixa id={d.id} titulo={d.descricao_despesa || d.categoria_nome || "Despesa"} />
                     )}
                   </div>
                 </li>
@@ -748,6 +744,59 @@ function Anexos({ a, onAbrir }: { a: Abast; onAbrir: (id: string, tipo: string) 
         ) : null,
       )}
     </div>
+  );
+}
+
+function SolicitarBaixa({ id, titulo }: { id: string; titulo: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const qc = useQueryClient();
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviar(arquivo: File) {
+    if (arquivo.size > 10 * 1024 * 1024) {
+      toast.error("Arquivo acima de 10 MB");
+      return;
+    }
+    setEnviando(true);
+    try {
+      const fd = new FormData();
+      fd.set("tipo", "rateio");
+      fd.set("referencia_id", id);
+      fd.set("observacao", "");
+      fd.set("arquivo", arquivo);
+      await api("comprovantes", { method: "POST", body: fd });
+      toast.success("Baixa solicitada", { description: `${titulo} aguarda conferência da Share Brasil.` });
+      await qc.invalidateQueries({ queryKey: ["baixas"] });
+    } catch (e) {
+      toast.error(mensagemErro(e));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="application/pdf,image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          e.target.value = "";
+          if (arquivo) void enviar(arquivo);
+        }}
+      />
+      <button
+        type="button"
+        disabled={enviando}
+        onClick={() => input.current?.click()}
+        className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-70"
+      >
+        {enviando ? <Loader2 className="size-3 animate-spin" /> : <Upload className="size-3" />}
+        {enviando ? "Enviando…" : "Solicitar baixa"}
+      </button>
+    </>
   );
 }
 
