@@ -1,0 +1,165 @@
+export type Participacao = {
+  id: string;
+  aeronave_id: string;
+  percentual_sociedade: number;
+  modelo_aeronave: string | null;
+  matricula_registro: string | null;
+  fabricante: string | null;
+  modelo: string | null;
+  status: string | null;
+  ano: string | null;
+  base: string | null;
+  url_imagem: string | null;
+  tipo_aeronave: string | null;
+};
+
+export type Contexto = {
+  user: { nome_exibicao: string | null; login: string };
+  cliente: { razao_social: string | null; cnpj: string | null; holding: number } | null;
+  socio: { nome: string } | null;
+  participacoes: Participacao[];
+};
+
+export type Despesa = {
+  id: string;
+  aeronave_id: string;
+  data_emissao: string | null;
+  data_vencimento: string | null;
+  data_pagamento: string | null;
+  descricao_despesa: string | null;
+  categoria_nome: string | null;
+  valor_rateado_centavos: number;
+  valor_pago_real_centavos: number;
+  status: "PAGO" | "EM_ABERTO";
+  tipo: "CLIENTE" | "HOLDING";
+  matricula_registro: string | null;
+};
+
+export type Financeiro = {
+  tipo: "CLIENTE" | "HOLDING";
+  despesas: Despesa[];
+  resumo: { totalCentavos: number; pagoCentavos: number; abertoCentavos: number; abertas: number; pagas: number };
+};
+
+export type Overview = {
+  proximoVoo: {
+    id: string;
+    origem: string;
+    destino: string;
+    data_agendada: string;
+    horario_previsto_agendamento: string | null;
+    status: string;
+    matricula_registro: string | null;
+  } | null;
+  voosRecentes: Array<{
+    id: string;
+    data_registro: string;
+    aerodromo_partida: string;
+    aerodromo_chegada: string;
+    tempo_total: number;
+    tempo_voo: number;
+    matricula_registro: string | null;
+    custo_centavos: number;
+  }>;
+  resumo: { totalCentavos: number; pagoCentavos: number; abertoCentavos: number; mesCentavos: number; abertas: number };
+};
+
+export type Solicitacao = {
+  id: string;
+  aeronave_id: string;
+  origem: string;
+  destino: string;
+  data_agendada: string;
+  horario_previsto_agendamento: string | null;
+  dias_duracao: number;
+  numero_passageiros: number;
+  status: string;
+  motivo_rejeicao: string | null;
+  numero_voo: string | null;
+  matricula_registro: string | null;
+  modelo: string | null;
+  piloto_nome: string | null;
+  tempo_voo_minutos: number | null;
+  mensagem_confirmacao: string | null;
+  criado_em: string;
+};
+
+export type Disponibilidade = {
+  aeronaves: Array<{ id: string; matricula_registro: string; fabricante: string; modelo: string }>;
+  reservas: Array<{ aeronave_id: string; data_agendada: string; dias_duracao: number; status: string }>;
+};
+
+export type VooDiario = {
+  id: string;
+  numero_voo: string | null;
+  data_registro: string;
+  aerodromo_partida: string;
+  aerodromo_chegada: string;
+  pic_nome: string | null;
+  tempo_dep: string | null;
+  tempo_pou: string | null;
+  tempo_voo: number | null;
+  tempo_total: number | null;
+  pousos_total: number | null;
+  distancia_nm: number | null;
+  litros_combustivel_abastecido: number | null;
+  matricula_registro: string | null;
+};
+
+export type LancamentoBalanco = {
+  id: string;
+  mes: string;
+  data_emissao: string | null;
+  data_vencimento: string | null;
+  descricao_despesa: string | null;
+  categoria_nome: string | null;
+  tipo_rateio: string | null;
+  percentual_sociedade: number | null;
+  percentual_uso: number | null;
+  valor_total_centavos: number;
+  valor_rateado_centavos: number;
+  valor_pago_real_centavos: number;
+  pago_por: string | null;
+  pago_diretamente: number | null;
+  status: string | null;
+  matricula_registro: string | null;
+};
+
+export type CotistaBalanco = {
+  cotista_id: string;
+  nome: string;
+  percentual_sociedade: number | null;
+  matricula_registro: string | null;
+  eu: number;
+  total_centavos: number;
+  pago_centavos: number;
+  lancamentos: number;
+};
+
+export type Balanco = { tipo: string; meses: string[]; lancamentos: LancamentoBalanco[]; cotistas: CotistaBalanco[] };
+
+export type Abastecimento = {
+  id: string;
+  data: string;
+  tipo_combustivel: string | null;
+  trecho: string | null;
+  local: string | null;
+  numero_comanda: string | null;
+  numero_nf: string | null;
+  litros: number | null;
+  valor_unitario: number | null;
+  valor_total: number | null;
+  status: string | null;
+  forma_pagamento: string | null;
+  data_vencimento_boleto: string | null;
+  tem_comanda: number;
+  tem_nota: number;
+  tem_boleto: number;
+  baixa_solicitada: number;
+  fornecedor: string | null;
+  matricula_registro: string | null;
+  voo_data: string | null;
+  voo_origem: string | null;
+  voo_destino: string | null;
+  voo_numero: string | null;
+};
