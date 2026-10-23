@@ -676,7 +676,7 @@ function SimuladorVoo() {
         >
           <option value="">Selecione o aeródromo</option>
           {items?.map((x) => (
-            <option key={x.id} value={x.id}>
+            <option key={x.id} value={x.designativo_icao || x.id}>
               {x.label || `${x.designativo_icao || x.id} · ${x.nome || ""}`}
             </option>
           ))}
