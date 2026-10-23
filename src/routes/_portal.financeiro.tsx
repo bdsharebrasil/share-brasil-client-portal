@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
   BarChart,
+  Cell,
   CartesianGrid,
   Line,
   LineChart,
@@ -132,7 +133,7 @@ function Financeiro() {
 
 function Visao() {
   usePortalClock();
-  const { data: ov, isLoading } = useOverview();
+  const { isLoading } = useOverview();
   const { data: fin } = useFinanceiro();
   const { data: baixas } = useBaixas();
   const [alvo, setAlvo] = useState<AlvoComprovante | null>(null);
@@ -162,27 +163,148 @@ function Visao() {
     [fin],
   );
 
+  const meses = useMemo(() => ultimosMeses(6).reverse(), [mes]);
+  const serie = useMemo(() => {
+    const totais = new Map<string, number>(meses.map((m): [string, number] => [m, 0]));
+    for (const d of fin?.despesas ?? []) {
+      const m = String(d.data_emissao || "").slice(0, 7);
+      if (totais.has(m)) totais.set(m, (totais.get(m) ?? 0) + d.valor_rateado_centavos);
+    }
+    return meses.map((m) => ({ mes: m, rotulo: mesLabel(m), total: totais.get(m) ?? 0 }));
+  }, [fin, meses]);
+  const totalAnterior = serie[serie.length - 2]?.total ?? 0;
+  const variacao =
+    totalAnterior > 0 ? ((totalMes - totalAnterior) / totalAnterior) * 100 : null;
+  const pctPago = totalMes > 0 ? Math.min(100, (pagoMes / totalMes) * 100) : 0;
+  const categorias = useMemo(() => {
+    const porCategoria = new Map<string, number>();
+    for (const d of doMes) {
+      const nome = d.categoria_nome || "Outros";
+      porCategoria.set(nome, (porCategoria.get(nome) ?? 0) + d.valor_rateado_centavos);
+    }
+    return [...porCategoria.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  }, [doMes]);
+  const maiorCategoria = categorias[0]?.[1] ?? 0;
+
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
-        <Stat
-          label="Lançado no mês"
-          value={isLoading ? "…" : centavos(totalMes)}
-          hint={mesLabel(mes, true)}
-        />
-        <Stat
-          label="Pago no mês"
-          value={isLoading ? "…" : centavos(pagoMes)}
-          tone="success"
-          hint={`${doMes.filter((d) => estaPago(d.status)).length} lançamentos pagos`}
-        />
-        <Stat
-          label="Em aberto"
-          value={isLoading ? "…" : centavos(fin?.resumo.abertoCentavos)}
-          tone={Number(fin?.resumo.abertoCentavos) ? "warning" : "success"}
-          hint={`${fin?.resumo.abertas ?? 0} pendências`}
-        />
+    <div className="space-y-4">
+      <section className="panel relative overflow-hidden p-5 sm:p-6">
+        <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="eyebrow">Lançado em {mesLabel(mes, true)}</p>
+            <p className="num mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+              {isLoading ? "…" : centavos(totalMes)}
+            </p>
+          </div>
+          {variacao !== null && (
+            <span
+              className={`mt-1 flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${variacao <= 0 ? "bg-success/12 text-success" : "bg-destructive/15 text-destructive"}`}
+            >
+              {variacao <= 0 ? (
+                <ArrowDownRight className="size-3.5" />
+              ) : (
+                <ArrowUpRight className="size-3.5" />
+              )}
+              {Math.abs(variacao).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% vs mês
+              anterior
+            </span>
+          )}
+        </div>
+        <p className="relative mt-3 text-xs text-muted-foreground">
+          {doMes.length} lançamento(s) rateados à sua cota
+        </p>
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 lg:gap-4">
+        <div className="panel p-4 sm:p-5">
+          <p className="eyebrow">Pago no mês</p>
+          <p className="num mt-2 text-xl font-semibold text-success sm:text-2xl">
+            {isLoading ? "…" : centavos(pagoMes)}
+          </p>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2">
+            <div className="h-full rounded-full bg-success" style={{ width: `${pctPago}%` }} />
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {pctPago.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% do lançado
+          </p>
+        </div>
+        <div className="panel p-4 sm:p-5">
+          <p className="eyebrow">Em aberto</p>
+          <p
+            className={`num mt-2 text-xl font-semibold sm:text-2xl ${Number(fin?.resumo.abertoCentavos) ? "text-warning" : "text-success"}`}
+          >
+            {isLoading ? "…" : centavos(fin?.resumo.abertoCentavos)}
+          </p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            {fin?.resumo.abertas ?? 0} pendência(s)
+          </p>
+        </div>
       </div>
+
+      <section className="panel p-5">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-semibold">Lançamentos por mês</p>
+          <span className="text-xs text-muted-foreground">últimos 6 meses</span>
+        </div>
+        <div className="mt-4 h-44">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={serie} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
+              <XAxis
+                dataKey="rotulo"
+                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                cursor={{ fill: "var(--accent)" }}
+                contentStyle={{
+                  background: "var(--popover)",
+                  border: "1px solid var(--border)",
+                  borderRadius: 12,
+                  fontSize: 12,
+                  color: "var(--foreground)",
+                }}
+                formatter={(v) => centavos(v as number)}
+              />
+              <Bar dataKey="total" name="Lançado" radius={[8, 8, 8, 8]} barSize={26}>
+                {serie.map((s) => (
+                  <Cell
+                    key={s.mes}
+                    fill="var(--chart-1)"
+                    fillOpacity={s.mes === mes ? 1 : 0.25}
+                  />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      <section className="panel p-5">
+        <p className="text-sm font-semibold">Por categoria</p>
+        <p className="mt-0.5 text-xs capitalize text-muted-foreground">{mesLabel(mes, true)}</p>
+        {categorias.length === 0 ? (
+          <p className="mt-4 text-sm text-muted-foreground">Sem lançamentos neste mês.</p>
+        ) : (
+          <ul className="mt-4 space-y-4">
+            {categorias.map(([nome, valor]) => (
+              <li key={nome}>
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="truncate">{nome}</span>
+                  <span className="num shrink-0 font-semibold">{centavos(valor)}</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${(valor / maiorCategoria) * 100}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* Pendentes */}
       <section className="panel overflow-hidden">
