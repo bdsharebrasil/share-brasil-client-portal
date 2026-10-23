@@ -19,7 +19,6 @@ import {
 } from "recharts";
 import {
   ArrowDownLeft,
-  ArrowDownToLine,
   ArrowUpRight,
   BarChart3,
   Check,
@@ -155,33 +154,6 @@ function periodLabel(months: string[]) {
     ? mesLabel(months[0]!, true)
     : `${months.length} meses selecionados`;
 }
-// Protege células CSV contra fórmulas, inclusive após espaços e caracteres de controle.
-function csvCell(value: unknown) {
-  let text = String(value ?? "");
-  if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = `'${text}`;
-  return `"${text.replace(/"/g, '""')}"`;
-}
-function exportCsv(name: string, headers: string[], rows: unknown[][]) {
-  if (!rows.length) {
-    toast.info("Nenhum resultado para exportar.");
-    return;
-  }
-  const csv =
-    "\uFEFF" +
-    [headers, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n");
-  const url = URL.createObjectURL(
-    new Blob([csv], { type: "text/csv;charset=utf-8;" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${name}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast.success("Extrato exportado");
-}
-
 function Financeiro() {
   usePortalClock();
   const { tab = "visao" } = Route.useSearch();
@@ -452,64 +424,23 @@ function Financeiro() {
     setSort("recente");
   }
   function exportCurrent() {
-    const suffix = allPending ? "todos_os_meses" : [...months].sort().join("_");
-    if (tab === "abastecimentos")
-      exportCsv(
-        `abastecimentos_${suffix}`,
-        [
-          "Data",
-          "Aeronave",
-          "Fornecedor",
-          "Local",
-          "Origem",
-          "Destino",
-          "Combustível",
-          "Litros",
-          "Valor (R$)",
-          "Status",
-        ],
-        selectedFuel.map((a) => [
-          a.data,
-          a.matricula_registro,
-          a.fornecedor,
-          a.local,
-          a.voo_origem,
-          a.voo_destino,
-          a.tipo_combustivel,
-          n(a.litros),
-          (n(a.valor_total_centavos) / 100).toFixed(2).replace(".", ","),
-          a.status,
-        ]),
-      );
-    else {
-      const rows =
-        tab === "balanco"
-          ? selectedBalance
-          : tab === "graficos"
-            ? analysisRows
-            : orderedExpenses;
-      exportCsv(
-        `financeiro_${tab}_${suffix}`,
-        [
-          "Emissão",
-          "Descrição",
-          "Categoria",
-          "Rateado (R$)",
-          "Pago (R$)",
-          "Em aberto (R$)",
-          "Status",
-        ],
-        rows.map((d) => [
-          d.data_emissao,
-          titleOf(d),
-          d.categoria_nome,
-          (n(d.valor_rateado_centavos) / 100).toFixed(2).replace(".", ","),
-          (n(d.valor_pago_real_centavos) / 100).toFixed(2).replace(".", ","),
-          (restante(d) / 100).toFixed(2).replace(".", ","),
-          d.status,
-        ]),
-      );
+    const rowCount = tab === "abastecimentos"
+      ? selectedFuel.length
+      : tab === "balanco"
+        ? selectedBalance.length
+        : tab === "graficos"
+          ? analysisRows.length
+          : orderedExpenses.length;
+    if (!rowCount) {
+      toast.info("Nenhum resultado para exportar.");
+      return;
     }
+    // Inclui no PDF todos os resultados filtrados, não apenas a página visível.
+    setVisible(rowCount);
+    window.requestAnimationFrame(() => {
+      window.print();
+      window.setTimeout(() => setVisible(12), 250);
+    });
   }
   const subtitle =
     tab === "visao"
@@ -556,12 +487,12 @@ function Financeiro() {
             <button
               type="button"
               className="sf-button sf-export"
-              aria-label="Exportar CSV"
+              aria-label="Exportar PDF"
               disabled={activeQuery.isLoading || Boolean(activeQuery.error)}
               onClick={exportCurrent}
             >
-              <ArrowDownToLine size={16} />
-              <span>Exportar CSV</span>
+              <FileText size={16} />
+              <span>Exportar PDF</span>
             </button>
           </div>
         </header>
@@ -1164,7 +1095,7 @@ function Financeiro() {
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         title="Ajustar resultados"
-        description="Os filtros alteram a lista e o CSV exportado."
+        description="Os filtros alteram a lista e o PDF exportado."
       >
         <div className="sf-filter-form">
           <label>
@@ -1917,20 +1848,20 @@ function CostChart({
               </linearGradient>
             </defs>
             <CartesianGrid
-              stroke="#e9ebee"
+              stroke="#ffffff18"
               vertical={false}
               strokeDasharray="3 5"
             />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 11, fill: "#757b85" }}
+              tick={{ fontSize: 11, fill: "#99a8b5" }}
               axisLine={false}
               tickLine={false}
               minTickGap={28}
               tickMargin={12}
             />
             <YAxis
-              tick={{ fontSize: 10, fill: "#757b85" }}
+              tick={{ fontSize: 10, fill: "#99a8b5" }}
               axisLine={false}
               tickLine={false}
               tickFormatter={(v: number) =>
@@ -1940,9 +1871,9 @@ function CostChart({
             />
             <Tooltip
               contentStyle={{
-                background: "#fff",
-                color: "#202830",
-                border: "1px solid #e6e8ec",
+                background: "#182129",
+                color: "#edf1f5",
+                border: "1px solid #ffffff18",
                 borderRadius: 14,
                 boxShadow: "0 8px 30px #18283012",
                 fontSize: 12,
@@ -2000,11 +1931,11 @@ function CostChart({
 const STYLES = String.raw`
 /* CSS deliberadamente isolado: não altera a navegação nem o tema do portal. */
 .sf {
-  --sf-ink: #202832;
-  --sf-muted: #737b86;
-  --sf-line: #e9ebee;
-  --sf-green: #226a58;
-  --sf-bg: #f5f6f8;
+  --sf-ink: #edf1f5;
+  --sf-muted: #99a8b5;
+  --sf-line: #ffffff14;
+  --sf-green: #89c9ad;
+  --sf-bg: transparent;
   color: var(--sf-ink);
   font-family:
     -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
@@ -2012,7 +1943,7 @@ const STYLES = String.raw`
   line-height: 1.45;
   letter-spacing: -0.015em;
   -webkit-font-smoothing: antialiased;
-  color-scheme: light;
+  color-scheme: dark;
   container-type: inline-size;
   min-width: 0;
   background: var(--sf-bg);
@@ -4012,6 +3943,94 @@ const STYLES = String.raw`
   .sf-skeleton {
     background: #eaedf0;
   }
+}
+/* Superfícies e controles alinhados ao tema escuro do Portal Cliente. */
+.sf .sf-tabs, .sf .sf-panel, .sf .sf-owner, .sf .sf-fuel-card,
+.sf .sf-chart-data, .sf .sf-sheet, .sf .sf-sheet-inner, .sf .sf-sheet-actions,
+.sf .sf-expense-row, .sf .sf-panel-link, .sf .sf-table-heading, .sf .sf-ledger-footer {
+  background-color: #182129;
+  border-color: var(--sf-line);
+  color: var(--sf-ink);
+}
+.sf .sf-icon-button, .sf .sf-button, .sf .sf-search, .sf .sf-counter,
+.sf .sf-icon-tile, .sf .sf-payment-icon, .sf .sf-expense-icon, .sf .sf-flight,
+.sf .sf-detail-total, .sf .sf-months button {
+  background-color: #232f39;
+  border-color: var(--sf-line);
+  color: var(--sf-ink);
+}
+.sf .sf-tabs button { color: var(--sf-muted); }
+.sf .sf-tabs button.is-active, .sf .sf-months button.is-active {
+  background: #29443a;
+  border-color: #89c9ad55;
+  color: #d9f1e3;
+  box-shadow: none;
+}
+.sf .sf-tabs button:hover:not(.is-active), .sf .sf-expense-row:hover,
+.sf .sf-panel-link:hover, .sf .sf-icon-button:hover, .sf .sf-button:hover {
+  background-color: #2b3944;
+  color: var(--sf-ink);
+}
+.sf .sf-search input, .sf .sf-filter-form select {
+  background-color: #232f39;
+  color: var(--sf-ink);
+}
+.sf .sf-search input::placeholder, .sf .sf-stat > span, .sf .sf-expense-aircraft,
+.sf .sf-row-chevron, .sf .sf-category small, .sf .sf-page-footer, .sf .sf-details dt {
+  color: var(--sf-muted);
+}
+.sf .sf-payment, .sf .sf-expense-row, .sf .sf-table-heading, .sf .sf-ledger-footer,
+.sf .sf-fuel-actions, .sf .sf-details > div, .sf .sf-chart-data td, .sf .sf-chart-data th {
+  border-color: var(--sf-line);
+}
+.sf .sf-icon-tile, .sf .sf-payment-icon, .sf .sf-expense-icon {
+  background-color: #263a39;
+  color: #a5cdb8;
+}
+.sf .sf-payment-icon.is-late, .sf .sf-badge.is-pending, .sf .sf-trend {
+  background-color: #3b3328;
+  color: #e5bf87;
+}
+.sf .sf-badge.is-paid, .sf .sf-trend.is-down, .sf .sf-receipt,
+.sf .sf-filter-active, .sf .sf-detail-total {
+  background-color: #243a32;
+  color: #a8d9bc !important;
+}
+.sf .sf-badge.is-sent { background-color: #263642; color: #a9c9e3; }
+.sf .sf-you { background-color: #243a32; color: #a8d9bc; }
+.sf .sf-progress { background-color: #35424c; }
+.sf .sf-skeleton {
+  background: linear-gradient(100deg, #202b34 15%, #2a3741 40%, #202b34 65%);
+  background-size: 250% 100%;
+}
+@page { size: auto; margin: 14mm; }
+@media print {
+  body * { visibility: hidden !important; }
+  .sf, .sf * { visibility: visible !important; }
+  .sf {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    background: #fff !important;
+    color: #17212b !important;
+    color-scheme: light !important;
+  }
+  .sf-page { max-width: none !important; padding: 0 !important; }
+  .sf-header-actions, .sf-navigation, .sf-toolbar, .sf-active-filters,
+  .sf-page-footer, .sf-panel-link, .sf-sheet { display: none !important; }
+  .sf .sf-panel, .sf .sf-owner, .sf .sf-fuel-card, .sf .sf-expense-row,
+  .sf .sf-ledger-footer, .sf .sf-table-heading, .sf .sf-chart-data, .sf .sf-detail-total {
+    background: #fff !important;
+    color: #17212b !important;
+    border-color: #d7dde2 !important;
+    box-shadow: none !important;
+  }
+  .sf .sf-wallet {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .sf .sf-content { gap: 12px !important; animation: none !important; }
+  .sf .sf-panel, .sf .sf-owner, .sf .sf-fuel-card, .sf .sf-expense-row { break-inside: avoid; }
 }
 @keyframes sf-enter {
   from {
