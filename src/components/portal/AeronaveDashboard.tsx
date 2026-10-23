@@ -526,7 +526,7 @@ const DASHBOARD_STYLES = `
 .apple-nav-bar {
   position: sticky;
   top: 0;
-  background: rgba(var(--apple-bg-rgb), 0.75);
+  background: #030810;
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   border-bottom: 0.5px solid var(--apple-separator);
@@ -538,6 +538,7 @@ const DASHBOARD_STYLES = `
   display: flex;
   justify-content: space-between;
   align-items: center;
+  background: #050d17;
   padding: 16px 20px 12px;
   max-width: 900px;
   margin: 0 auto;
@@ -571,6 +572,7 @@ const DASHBOARD_STYLES = `
 
 /* Segmented Control iOS Style */
 .apple-segmented-control-wrap {
+  background: #030810;
   padding: 0 20px;
   max-width: 900px;
   margin: 0 auto;
@@ -600,6 +602,7 @@ const DASHBOARD_STYLES = `
 
 /* Main Layout */
 .apple-main-view {
+  background: #030810;
   max-width: 900px;
   margin: 0 auto;
   padding: 24px 20px 60px;
