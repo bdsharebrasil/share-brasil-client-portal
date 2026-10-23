@@ -25,6 +25,7 @@ import {
   CircleDollarSign,
   CheckCircle2,
   ClipboardList,
+  ChevronDown,
   Download,
   FileBarChart,
   FileText,
@@ -173,8 +174,7 @@ function Visao() {
     return meses.map((m) => ({ mes: m, rotulo: mesLabel(m), total: totais.get(m) ?? 0 }));
   }, [fin, meses]);
   const totalAnterior = serie[serie.length - 2]?.total ?? 0;
-  const variacao =
-    totalAnterior > 0 ? ((totalMes - totalAnterior) / totalAnterior) * 100 : null;
+  const variacao = totalAnterior > 0 ? ((totalMes - totalAnterior) / totalAnterior) * 100 : null;
   const pctPago = totalMes > 0 ? Math.min(100, (pagoMes / totalMes) * 100) : 0;
   const categorias = useMemo(() => {
     const porCategoria = new Map<string, number>();
@@ -269,11 +269,7 @@ function Visao() {
               />
               <Bar dataKey="total" name="Lançado" radius={[8, 8, 8, 8]} barSize={26}>
                 {serie.map((s) => (
-                  <Cell
-                    key={s.mes}
-                    fill="var(--chart-1)"
-                    fillOpacity={s.mes === mes ? 1 : 0.25}
-                  />
+                  <Cell key={s.mes} fill="var(--chart-1)" fillOpacity={s.mes === mes ? 1 : 0.25} />
                 ))}
               </Bar>
             </BarChart>
@@ -492,7 +488,10 @@ function Balanco() {
             {isLoading ? "…" : centavos(total)}
           </p>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full bg-success" style={{ width: `${pctPagoBalanco}%` }} />
+            <div
+              className="h-full rounded-full bg-success"
+              style={{ width: `${pctPagoBalanco}%` }}
+            />
           </div>
           <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>
@@ -796,6 +795,7 @@ function Graficos() {
   const { data: balanco, isLoading, error } = useBalanco(meses12);
   const { data: abast } = useAbastecimentos(meses12);
   const [selecionados, setSelecionados] = useState<string[]>([mesAtual()]);
+  const [mesesAbertos, setMesesAbertos] = useState(true);
 
   const lanc = useMemo(() => balanco?.lancamentos ?? [], [balanco]);
 
@@ -881,40 +881,59 @@ function Graficos() {
   return (
     <div className="space-y-5">
       <section className="panel p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setMesesAbertos((v) => !v)}
+          aria-expanded={mesesAbertos}
+          className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
+        >
           <p className="eyebrow">Meses da análise</p>
-          <p className="text-xs text-muted-foreground">
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
             {selecionados.length} selecionado(s) · últimos 12 meses da sua cota
+            <ChevronDown
+              className={`size-4 transition-transform ${mesesAbertos ? "rotate-180" : ""}`}
+            />
+          </span>
+        </button>
+        {!mesesAbertos && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {selecionados.length === 1
+              ? mesLabel(selecionados[0] ?? "")
+              : `${selecionados.length} meses somados`}
           </p>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {ATALHOS_MESES.map((a) => (
-            <button
-              key={a.l}
-              type="button"
-              onClick={() => setSelecionados(ultimosMeses(a.n))}
-              className="rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium hover:text-primary"
-            >
-              {a.l}
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-12">
-          {[...meses12].reverse().map((m) => {
-            const on = sel.has(m);
-            return (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleMes(m)}
-                className={`rounded-lg px-1 py-2 text-xs font-medium capitalize transition-colors ${on ? "bg-primary/15 text-primary ring-1 ring-primary/40" : "bg-surface-2 text-muted-foreground hover:text-foreground"}`}
-              >
-                {mesLabel(m)}
-              </button>
-            );
-          })}
-        </div>
+        )}
+        {mesesAbertos && (
+          <>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {ATALHOS_MESES.map((a) => (
+                <button
+                  key={a.l}
+                  type="button"
+                  onClick={() => setSelecionados(ultimosMeses(a.n))}
+                  className="rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium hover:text-primary"
+                >
+                  {a.l}
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-12">
+              {[...meses12].reverse().map((m) => {
+                const on = sel.has(m);
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleMes(m)}
+                    className={`rounded-lg px-1 py-2 text-xs font-medium capitalize transition-colors ${on ? "bg-primary/15 text-primary ring-1 ring-primary/40" : "bg-surface-2 text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {mesLabel(m)}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
       </section>
 
       {/* Comparação */}
