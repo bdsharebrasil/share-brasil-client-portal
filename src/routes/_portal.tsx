@@ -164,11 +164,13 @@ function PortalLayout() {
             <span className="font-display text-sm font-semibold">Portal Cliente</span>
           </div>
           <button
+            type="button"
             onClick={sair}
-            className="rounded-lg p-2 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-            aria-label="Sair"
+            className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+            aria-label="Sair da conta"
           >
             <LogOut className="size-4" />
+            <span>Sair</span>
           </button>
         </header>
         <main className="overflow-hidden rounded-[26px] border border-[#0c0f16] bg-[#050c11] pb-28 lg:pb-0">
