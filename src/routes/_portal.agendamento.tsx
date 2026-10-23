@@ -26,7 +26,13 @@ import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/por
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
-import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
+import type { AeronaveDashboard } from "@/lib/portal-types";
+import {
+  useAeronaveDashboard,
+  useDiario,
+  useDisponibilidade,
+  useSolicitacoes,
+} from "@/lib/queries";
 
 type Tab = "agendar" | "historico" | "diario" | "simulador";
 
@@ -541,6 +547,23 @@ function simulationDuration(hours: number): string {
     : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
 }
 
+function clampFlightHours(value: number) {
+  return Math.max(0.5, Math.min(45, Math.round(value * 2) / 2));
+}
+
+function formatHours(value: number) {
+  return value.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+}
+
+function variableCostPerHour(data: AeronaveDashboard): number | null {
+  const flown = data.estatisticas.horas;
+  if (flown <= 0) return null;
+  const costs = data.projecaoCustos;
+  return (
+    (costs.variavelPorVooCentavos + costs.variavelPorHoraCentavos + costs.extraCentavos) / flown
+  );
+}
+
 function useSimulationSearch(value: string) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -867,6 +890,12 @@ function SimuladorVoo() {
   });
   const distance = simulation.data?.distancia_nm ?? 0;
   const hours = (simulation.data?.tempo_voo_minutos ?? 0) / 60;
+  const routeHours = Math.max(0.5, Math.ceil(hours * 2) / 2);
+  const routeKey = `${origin?.code ?? ""}-${destination?.code ?? ""}`;
+  const [hoursPick, setHoursPick] = useState<{ route: string; hours: number } | null>(null);
+  const flightHours = hoursPick?.route === routeKey ? hoursPick.hours : routeHours;
+  const dashboard = useAeronaveDashboard(aircraft?.id ?? "", Number(hojeBrasilia().slice(0, 4)));
+  const variableHourly = dashboard.data ? variableCostPerHour(dashboard.data) : null;
   const waiting = hasRoute && (availability.isLoading || simulation.isFetching);
   const ready =
     hasRoute &&
@@ -1006,6 +1035,55 @@ function SimuladorVoo() {
                       </dd>
                     </div>
                   </dl>
+                  <div className="sv-hours">
+                    <div className="sv-hours-row">
+                      <span>Horas de voo</span>
+                      <div className="sv-hours-stepper">
+                        <button
+                          type="button"
+                          aria-label="Diminuir horas de voo"
+                          disabled={flightHours <= 0.5}
+                          onClick={() =>
+                            setHoursPick({
+                              route: routeKey,
+                              hours: clampFlightHours(flightHours - 0.5),
+                            })
+                          }
+                        >
+                          −
+                        </button>
+                        <output aria-live="polite">{formatHours(flightHours)} h</output>
+                        <button
+                          type="button"
+                          aria-label="Aumentar horas de voo"
+                          disabled={flightHours >= 45}
+                          onClick={() =>
+                            setHoursPick({
+                              route: routeKey,
+                              hours: clampFlightHours(flightHours + 0.5),
+                            })
+                          }
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    {variableHourly != null ? (
+                      <p className="sv-hours-text">
+                        Esse trecho, com {formatHours(flightHours)} h de voo, custaria
+                        aproximadamente{" "}
+                        <strong>{centavos(Math.round(variableHourly * flightHours))}</strong>
+                      </p>
+                    ) : (
+                      <p className="sv-hours-text">
+                        Sem horas registradas no ano para calcular o custo por hora.
+                      </p>
+                    )}
+                    <p className="sv-hours-note">
+                      Considera custos variáveis e extras por hora. Custos fixos não entram nesta
+                      estimativa.
+                    </p>
+                  </div>
                 </>
               ) : waiting ? (
                 <div className="sv-result-state">
@@ -1076,7 +1154,7 @@ const SIMULATOR_STYLES = `
 .sv-shell{isolation:isolate;overflow:hidden}.sv-header{display:flex;align-items:center;gap:10px}.sv-brand-mark{display:grid;place-items:center;width:38px;height:38px;background:#172638;color:#fff;border-radius:13px}.sv-brand{font-size:11px;font-weight:750;letter-spacing:.14em;line-height:1.6}.sv-brand>span{display:block;font-size:10px;font-weight:450;letter-spacing:.02em;color:var(--sv-sub)}.sv-edition{margin-left:auto;font-size:11px;font-weight:600;color:#52657e;border:1px solid #d9e2ef;background:#ffffff80;border-radius:30px;padding:6px 12px}
 .sv-kicker{text-transform:uppercase;color:var(--sv-blue);letter-spacing:.16em;font-size:10px;font-weight:700}.sv-layout{display:grid;gap:18px}.sv-route-column{min-width:0}.sv-card{border:1px solid #fff;border-radius:24px;background:#fff;box-shadow:0 8px 40px #1d355008,0 1px 3px #1d355004}.sv-route-card{padding:20px 16px 14px;background:rgba(3,8,16,.8);color:rgba(230,233,236,1);border-color:rgba(82,104,105,1);box-shadow:0 8px 17px 0 rgba(29,53,80,.03)}.sv-card-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;padding:0 2px}.sv-card-heading h3{font-size:17px;font-weight:650;letter-spacing:-.035em}.sv-card-heading>span{font-size:10px;color:#5e6979;background:#f2f4f7;padding:5px 9px;border-radius:20px}
 .sv-airport-trigger{display:flex;align-items:center;text-align:left;gap:12px;width:100%;min-height:96px;padding:14px 11px;border:1px solid var(--sv-line)!important;border-radius:18px;background:rgba(170,180,189,1);color:var(--sv-ink)}.sv-airport-trigger:hover{background:#f3f7ff;border-color:#bed4f3!important}.sv-airport-icon{display:grid;place-items:center;height:42px;width:42px;border-radius:14px;background:rgba(26,28,39,1);color:var(--sv-blue);flex-shrink:0}.sv-airport-icon>svg{transform:rotate(-22deg)}.sv-airport-icon--arrival>svg{transform:rotate(22deg)}.sv-airport-copy{display:block;min-width:0;flex:1}.sv-label{display:block;font-size:11px;color:#697687;font-weight:500;margin-bottom:2px}.sv-airport-code{display:block;font-size:24px;line-height:1.25;letter-spacing:-.045em;font-weight:650}.sv-airport-code--empty{font-size:16px;font-weight:550;letter-spacing:-.025em}.sv-airport-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--sv-sub);margin-top:3px}.sv-swap-row{display:flex;align-items:center;gap:12px;margin:6px 12px;height:44px;color:rgba(240,245,252,1)}.sv-swap-row>span{height:1px;background:#edf0f4;flex:1}.sv-swap{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(252,254,255,1);color:#59708c}.sv-swap>svg{transform:rotate(90deg);color:rgba(0,0,0,1)}.sv-swap:hover{background:#dceaff;color:var(--sv-blue)}.sv-reset{display:block;min-height:44px;margin:8px auto -5px;padding:8px 15px;color:#6c7a8d;background:transparent;font-size:12px!important}.sv-aircraft{min-height:72px;display:flex;align-items:center;gap:12px;padding:16px 9px 0;color:var(--sv-sub);font-size:12px}.sv-aircraft-symbol{color:#8b9cb1;display:grid;place-items:center;width:35px;flex-shrink:0}.sv-aircraft>div{min-width:0}.sv-aircraft>div>span{display:block;font-size:10px;color:#758295}.sv-aircraft strong{display:block;font-size:12px;font-weight:550;color:#4c5d73;overflow-wrap:anywhere}.sv-text-button{min-height:44px;background:transparent;color:var(--sv-blue);padding:6px 10px;font-size:13px!important;font-weight:600!important}
-.sv-result{position:relative;min-width:0;overflow:hidden;background:linear-gradient(145deg,#14263f,#0b182c 65%,#102540);border:1px solid #253650;border-radius:26px;color:#fff;box-shadow:0 16px 35px #091a3020;min-height:345px}.sv-result-glow{position:absolute;pointer-events:none;width:370px;height:370px;border-radius:50%;right:-190px;top:-180px;background:radial-gradient(circle,#4d92ff28,transparent 70%)}.sv-result-content{position:relative;padding:23px 21px 17px;border:1px solid rgba(140,155,154,.75);background:#030810;animation:sv-content-in .48s cubic-bezier(.2,.8,.2,1)}.sv-result-top{display:flex;align-items:center;justify-content:space-between;color:#c3d4e8}.sv-result-top>svg{color:#8caed4}.sv-result-kicker{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}.sv-route-visual{display:flex;align-items:center;gap:13px;padding:28px 0 24px}.sv-visual-code{font-size:12px;letter-spacing:.035em;font-weight:650;color:#e0eafb}.sv-flight-line{display:flex;align-items:center;flex:1;gap:7px;min-width:35px}.sv-flight-line>span{height:1px;flex:1;background:linear-gradient(90deg,#5d7da541,#799ecb);position:relative}.sv-flight-line>span:first-child:before,.sv-flight-line>span:last-child:after{content:"";position:absolute;width:4px;height:4px;border:1px solid #a0bddb;border-radius:50%;top:-1.5px;background:#162941}.sv-flight-line>span:first-child:before{left:0}.sv-flight-line>span:last-child:after{right:0}.sv-flight-line>div{color:#a0ccff}.sv-flight-line>div>svg{transform:rotate(45deg)}.sv-result-body{min-height:200px}.sv-result-label{font-size:12px;color:#a8bbd4}.sv-total{margin-top:7px!important;font-size:clamp(30px,8.5vw,45px);line-height:1.15;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.sv-result-subtitle{display:block;margin-top:7px;color:#8096b2;font-size:11px}.sv-metrics{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:24px 0 23px}.sv-metrics>div+div{border-left:1px solid #ffffff16;padding-left:21px}.sv-metrics dt{display:flex;align-items:center;gap:6px;color:#91a8c3;font-size:10px}.sv-metrics dd{margin-top:7px;font-size:19px;font-weight:550;letter-spacing:-.03em}.sv-metrics small{font-size:12px;font-weight:450;color:#91a8c3}.sv-result-footer{border-top:1px solid #ffffff12;padding-top:14px;font-size:10px;color:#8da3bf;display:flex;align-items:center;gap:7px}.sv-dot{height:5px;width:5px;border-radius:50%;background:#6381a5}.sv-dot--ready{background:#73dab5;box-shadow:0 0 9px #73dab52b}.sv-result-state{padding:0 0 24px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:200px}.sv-result-state h3{font-size:24px;line-height:1.17;font-weight:500;letter-spacing:-.035em;margin-top:13px}.sv-result-state p{font-size:12px;line-height:1.6;color:#8ea5c0;margin-top:10px}.sv-empty-orbit{display:grid;place-items:center;width:52px;height:52px;border-radius:18px;border:1px solid #ffffff1c;background:#ffffff06;color:#96bbe6}.sv-empty-orbit>svg{transform:rotate(-15deg)}.sv-retry{min-height:44px;border-radius:12px;background:#ffffff12;color:#dcecff;font-size:12px!important;margin-top:15px;padding:10px 16px}
+.sv-hours{margin-top:18px;padding-top:16px;border-top:1px solid rgba(140,155,154,.5);display:grid;gap:10px}.sv-hours-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.sv-hours-row>span{font-size:12px;color:#c3d4e8}.sv-hours-stepper{display:flex;align-items:center;gap:8px}.sv-hours-stepper button{width:36px;height:36px;border-radius:50%;background:#1b2c43;color:#e0eafb;font-size:18px;line-height:1}.sv-hours-stepper output{min-width:64px;text-align:center;font-weight:650;font-size:16px;font-variant-numeric:tabular-nums}.sv-hours-text{font-size:13px;color:#c3d4e8;line-height:1.6}.sv-hours-text strong{color:#fff;font-size:17px;font-variant-numeric:tabular-nums}.sv-hours-note{font-size:11px;color:#8ea3bd;line-height:1.5}.sv-result{position:relative;min-width:0;overflow:hidden;background:linear-gradient(145deg,#14263f,#0b182c 65%,#102540);border:1px solid #253650;border-radius:26px;color:#fff;box-shadow:0 16px 35px #091a3020;min-height:345px}.sv-result-glow{position:absolute;pointer-events:none;width:370px;height:370px;border-radius:50%;right:-190px;top:-180px;background:radial-gradient(circle,#4d92ff28,transparent 70%)}.sv-result-content{position:relative;padding:23px 21px 17px;border:1px solid rgba(140,155,154,.75);background:#030810;animation:sv-content-in .48s cubic-bezier(.2,.8,.2,1)}.sv-result-top{display:flex;align-items:center;justify-content:space-between;color:#c3d4e8}.sv-result-top>svg{color:#8caed4}.sv-result-kicker{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}.sv-route-visual{display:flex;align-items:center;gap:13px;padding:28px 0 24px}.sv-visual-code{font-size:12px;letter-spacing:.035em;font-weight:650;color:#e0eafb}.sv-flight-line{display:flex;align-items:center;flex:1;gap:7px;min-width:35px}.sv-flight-line>span{height:1px;flex:1;background:linear-gradient(90deg,#5d7da541,#799ecb);position:relative}.sv-flight-line>span:first-child:before,.sv-flight-line>span:last-child:after{content:"";position:absolute;width:4px;height:4px;border:1px solid #a0bddb;border-radius:50%;top:-1.5px;background:#162941}.sv-flight-line>span:first-child:before{left:0}.sv-flight-line>span:last-child:after{right:0}.sv-flight-line>div{color:#a0ccff}.sv-flight-line>div>svg{transform:rotate(45deg)}.sv-result-body{min-height:200px}.sv-result-label{font-size:12px;color:#a8bbd4}.sv-total{margin-top:7px!important;font-size:clamp(30px,8.5vw,45px);line-height:1.15;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.sv-result-subtitle{display:block;margin-top:7px;color:#8096b2;font-size:11px}.sv-metrics{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:24px 0 23px}.sv-metrics>div+div{border-left:1px solid #ffffff16;padding-left:21px}.sv-metrics dt{display:flex;align-items:center;gap:6px;color:#91a8c3;font-size:10px}.sv-metrics dd{margin-top:7px;font-size:19px;font-weight:550;letter-spacing:-.03em}.sv-metrics small{font-size:12px;font-weight:450;color:#91a8c3}.sv-result-footer{border-top:1px solid #ffffff12;padding-top:14px;font-size:10px;color:#8da3bf;display:flex;align-items:center;gap:7px}.sv-dot{height:5px;width:5px;border-radius:50%;background:#6381a5}.sv-dot--ready{background:#73dab5;box-shadow:0 0 9px #73dab52b}.sv-result-state{padding:0 0 24px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:200px}.sv-result-state h3{font-size:24px;line-height:1.17;font-weight:500;letter-spacing:-.035em;margin-top:13px}.sv-result-state p{font-size:12px;line-height:1.6;color:#8ea5c0;margin-top:10px}.sv-empty-orbit{display:grid;place-items:center;width:52px;height:52px;border-radius:18px;border:1px solid #ffffff1c;background:#ffffff06;color:#96bbe6}.sv-empty-orbit>svg{transform:rotate(-15deg)}.sv-retry{min-height:44px;border-radius:12px;background:#ffffff12;color:#dcecff;font-size:12px!important;margin-top:15px;padding:10px 16px}
 .sv-overlay{position:fixed;inset:0;z-index:1000;background:#0d172b66;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;animation:sv-fade-in .18s ease;padding-top:max(12px,env(safe-area-inset-top));overscroll-behavior:contain}.sv-sheet{width:100%;max-height:90vh;max-height:90dvh;display:flex;flex-direction:column;background:#dfdff6;border:1px solid #ffffffcc;border-radius:28px 28px 0 0;box-shadow:0 -20px 90px #07142b24;padding:10px 20px max(20px,env(safe-area-inset-bottom));animation:sv-sheet-in .38s cubic-bezier(.16,1,.3,1);overflow:hidden}.sv-sheet-grabber{width:36px;height:5px;border-radius:9px;background:#d3d8e0;margin:0 auto 21px;flex-shrink:0}.sv-sheet-header{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:22px}.sv-sheet-header h3{font-size:24px;font-weight:650;line-height:1.2;letter-spacing:-.045em;margin-top:5px}.sv-icon-button{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:50%;background:#eef0f5;color:#697487}.sv-icon-button[aria-label="Fechar busca"]{background:rgba(171,191,224,1)}.sv-search-box{display:flex;align-items:center;gap:11px;padding:0 13px;border-radius:15px;background:#eef1f6;color:#8995a6;min-height:54px;flex-shrink:0;border:1px solid transparent}.sv-search-box:focus-within{border-color:#89b3ff;background:#f2f6ff;box-shadow:0 0 0 3px #0069e80d}.sv-search-box input{min-width:0;width:100%;height:52px;outline:none!important;border:0;background:transparent;color:#182537;font-size:16px}.sv-search-box input::placeholder{color:#8a96a6;font-size:14px}.sv-search-clear{min-width:44px;min-height:44px;display:grid;place-items:center;color:#8792a3;background:transparent;margin-right:-10px}.sv-sheet-hint{margin:10px 2px 14px!important;font-size:11px;color:#8490a0}.sv-sheet-content{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;min-height:180px;padding-bottom:8px}.sv-search-status:has(>.sv-sr-only){height:0;padding:0}.sv-search-status:not(:has(>.sv-sr-only)){min-height:185px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px 10px;color:#9aa9bc}.sv-search-status p{color:#52647a;font-size:14px;font-weight:500;margin-top:12px}.sv-search-status>span:not(.sv-sr-only){font-size:12px;color:#8796a8;margin-top:5px}.sv-option{display:flex;align-items:center;gap:13px;min-height:78px;padding:13px 10px;border-radius:15px;cursor:pointer;-webkit-tap-highlight-color:transparent;color:var(--sv-blue);touch-action:manipulation}.sv-option--active,.sv-option:hover{background:#edf4ff}.sv-option+.sv-option{border-top:1px solid #eaeef4}.sv-option-icon{display:grid;place-items:center;height:42px;width:42px;flex-shrink:0;border-radius:14px;background:#eaf1fb;color:#6a88b1}.sv-option-copy{flex:1;min-width:0}.sv-option-copy strong{display:block;color:#1c2c43;font-size:15px;letter-spacing:.015em}.sv-option-copy>span{display:block;color:#7a8a9e;font-size:12px;line-height:1.45;margin-top:2px;overflow-wrap:anywhere}.sv-spin{animation:sv-spin 1s linear infinite}
 @keyframes sv-spin{to{transform:rotate(360deg)}}@keyframes sv-content-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}@keyframes sv-fade-in{from{opacity:0}to{opacity:1}}@keyframes sv-sheet-in{from{opacity:.5;transform:translateY(45px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:640px){.sv-route-card{padding:25px 22px 18px}.sv-airport-trigger{padding:16px}.sv-result-content{padding:28px 27px 20px}.sv-overlay{align-items:center;padding:30px}.sv-sheet{max-width:520px;border-radius:28px;padding:25px 25px 20px;max-height:80dvh}.sv-sheet-grabber{display:none}.sv-sheet-content{min-height:240px}.sv-total{font-size:45px}}
