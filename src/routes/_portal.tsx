@@ -171,7 +171,7 @@ function PortalLayout() {
             <LogOut className="size-4" />
           </button>
         </header>
-        <main className="pb-28 lg:pb-0">
+        <main className="bg-[#050c11] pb-28 lg:pb-0">
           {!identity ? (
             <section className="mx-4 my-8 flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-8 text-center sm:mx-8">
               {identityError ? (
