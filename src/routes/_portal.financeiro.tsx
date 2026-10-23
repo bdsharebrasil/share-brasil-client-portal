@@ -1087,7 +1087,7 @@ function Financeiro() {
         </main>
         <footer className="sf-page-footer">
           <span>SHARE BRASIL</span>
-          <span>Clareza em cada etapa do seu voo.</span>
+          <span>.</span>
         </footer>
       </div>
 
