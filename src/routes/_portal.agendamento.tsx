@@ -125,7 +125,7 @@ function AerodromoInput({
     descricao: a.nome,
   }));
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <label className="eyebrow mb-1.5 block">{label}</label>
       <SearchableCombobox
         items={items}
@@ -270,8 +270,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
     );
 
   return (
-    <form onSubmit={enviar} className="grid gap-4 lg:grid-cols-[1fr_340px] lg:gap-6">
-      <div className="panel space-y-5 p-4 sm:p-6">
+    <form onSubmit={enviar} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
+      <div className="panel min-w-0 space-y-5 p-4 sm:p-6">
         {disp.aeronaves.length > 1 && (
           <div>
             <label className="eyebrow mb-1.5 block">Aeronave</label>
@@ -291,7 +291,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         )}
 
-        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2 sm:gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 sm:gap-3">
           <AerodromoInput
             label="Origem"
             value={origem}
@@ -325,7 +325,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
         </div>
 
-        <div>
+        <div className="min-w-0">
           <div className="mb-2 flex items-center justify-between">
             <label className="eyebrow">Data do voo</label>
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
