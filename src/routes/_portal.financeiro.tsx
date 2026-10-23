@@ -1,56 +1,60 @@
-import { estaPago } from "@/lib/financeiro";
-import { usePortalClock } from "@/lib/clock";
-import { DocumentoDialog } from "@/components/portal/DocumentoDialog";
-import { useUploadComprovante, COMPROVANTE_ACCEPT } from "@/hooks/useUploadComprovante";
+// Substitui integralmente a rota financeira enviada. CSS isolado no próprio arquivo.
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import {
-  Bar,
-  BarChart,
-  Cell,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import {
-  AlertCircle,
-  ArrowDownRight,
+  ArrowDownLeft,
+  ArrowDownToLine,
   ArrowUpRight,
-  BookOpen,
-  CircleDollarSign,
+  BarChart3,
+  Check,
   CheckCircle2,
-  ClipboardList,
   ChevronDown,
-  Download,
-  FileBarChart,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Eye,
+  EyeOff,
   FileText,
   Fuel,
-  Inbox,
-  ListOrdered,
+  LayoutDashboard,
   Loader2,
   Plane,
-  Scale,
-  TrendingUp,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
   Upload,
   Wallet,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ComprovanteDialog, type AlvoComprovante } from "@/components/portal/ComprovanteDialog";
+import { DocumentoDialog } from "@/components/portal/DocumentoDialog";
 import {
-  Empty,
-  MonthPicker,
-  PageHeader,
-  Skeleton,
-  Stat,
-  StatusBadge,
-  Tabs,
-} from "@/components/portal/ui";
-import { api, mensagemErro } from "@/lib/api";
+  ComprovanteDialog,
+  type AlvoComprovante,
+} from "@/components/portal/ComprovanteDialog";
+import {
+  useUploadComprovante,
+  COMPROVANTE_ACCEPT,
+} from "@/hooks/useUploadComprovante";
+import { estaPago } from "@/lib/financeiro";
+import { usePortalClock } from "@/lib/clock";
+import { mensagemErro } from "@/lib/api";
 import {
   centavos,
   compactoCentavos,
@@ -65,1344 +69,3981 @@ import {
   useBaixas,
   useBalanco,
   useFinanceiro,
-  useOverview,
 } from "@/lib/queries";
-import type { Despesa, LancamentoBalanco } from "@/lib/portal-types";
+import type {
+  Abastecimento,
+  Despesa,
+  LancamentoBalanco,
+} from "@/lib/portal-types";
 
 type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
-
-export const Route = createFileRoute("/_portal/financeiro")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } => {
-    const t = s["tab"];
-    return {
-      tab:
-        t === "balanco" || t === "graficos" || t === "abastecimentos" || t === "visao"
-          ? t
-          : undefined,
-    };
+type Status = "todos" | "aberto" | "atrasado" | "pago" | "enviado";
+type Sort = "recente" | "vencimento" | "maior" | "menor";
+const TABS = [
+  {
+    value: "visao",
+    label: "Visão geral",
+    short: "Resumo",
+    icon: LayoutDashboard,
   },
+  { value: "balanco", label: "Meu balanço", short: "Balanço", icon: Wallet },
+  {
+    value: "graficos",
+    label: "Análise de custos",
+    short: "Análise",
+    icon: BarChart3,
+  },
+  {
+    value: "abastecimentos",
+    label: "Abastecimentos",
+    short: "Combustível",
+    icon: Fuel,
+  },
+] as const;
+export const Route = createFileRoute("/_portal/financeiro")({
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({
+    tab: TABS.some((t) => t.value === s.tab) ? (s.tab as Tab) : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Financeiro · Portal Cliente Share Brasil" },
-      { name: "description", content: "Despesas, balanço, gráficos e abastecimentos da sua cota." },
-      { property: "og:title", content: "Financeiro · Portal Cliente Share Brasil" },
       {
-        property: "og:description",
-        content: "Despesas, balanço, gráficos e abastecimentos da sua cota.",
+        name: "description",
+        content: "Despesas, rateios, documentos e abastecimentos da sua cota.",
       },
     ],
   }),
   component: Financeiro,
 });
 
-const restante = (d: { valor_rateado_centavos: number; valor_pago_real_centavos: number }) =>
-  Math.max(0, d.valor_rateado_centavos - d.valor_pago_real_centavos);
+const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const restante = (d: {
+  valor_rateado_centavos: number;
+  valor_pago_real_centavos: number;
+}) => Math.max(0, n(d.valor_rateado_centavos) - n(d.valor_pago_real_centavos));
+const pago = (status: unknown) =>
+  estaPago(
+    String(status || "")
+      .trim()
+      .toUpperCase(),
+  );
+const fold = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+const pct = (v: number) =>
+  `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+const qty = (v: number) =>
+  v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const monthOf = (v: unknown) => String(v || "").slice(0, 7);
+const dueOf = (d: Despesa | LancamentoBalanco): string | undefined =>
+  "data_vencimento" in d && typeof d.data_vencimento === "string"
+    ? d.data_vencimento
+    : undefined;
+const titleOf = (d: Despesa | LancamentoBalanco) =>
+  d.descricao_despesa || d.categoria_nome || "Despesa";
+const sum = <T,>(rows: T[], get: (item: T) => unknown) =>
+  rows.reduce((a, item) => a + n(get(item)), 0);
+function previousMonth(month: string, offset = 1) {
+  const [y, m] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(y!, m! - 1 - offset, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+function periodLabel(months: string[]) {
+  return months.length === 1
+    ? mesLabel(months[0]!, true)
+    : `${months.length} meses selecionados`;
+}
+// Protege células CSV contra fórmulas, inclusive após espaços e caracteres de controle.
+function csvCell(value: unknown) {
+  let text = String(value ?? "");
+  if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+function exportCsv(name: string, headers: string[], rows: unknown[][]) {
+  if (!rows.length) {
+    toast.info("Nenhum resultado para exportar.");
+    return;
+  }
+  const csv =
+    "\uFEFF" +
+    [headers, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n");
+  const url = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${name}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast.success("Extrato exportado");
+}
 
 function Financeiro() {
+  usePortalClock();
   const { tab = "visao" } = Route.useSearch();
   const navigate = Route.useNavigate();
-  return (
-    <div className="animate-rise">
-      <PageHeader
-        eyebrow="Sua cota"
-        title="Financeiro"
-        description="Despesas, balanço entre cotistas, indicadores e abastecimentos."
-      />
-      <div className="px-4 sm:px-8">
-        <Tabs
-          value={tab}
-          onChange={(v) => navigate({ search: { tab: v }, replace: true })}
-          items={[
-            { value: "visao", label: "Visão geral" },
-            { value: "balanco", label: "Meu Balanço" },
-            { value: "graficos", label: "Gráficos e médias" },
-            { value: "abastecimentos", label: "Abastecimentos" },
-          ]}
-        />
-      </div>
-      <div className="px-4 py-5 sm:px-8 sm:py-6">
-        {tab === "visao" && <Visao />}
-        {tab === "balanco" && <Balanco />}
-        {tab === "graficos" && <Graficos />}
-        {tab === "abastecimentos" && <Abastecimentos />}
-      </div>
-    </div>
+  const currentMonth = mesAtual();
+  const [months, setMonths] = useState<string[]>([currentMonth]);
+  const [hidden, setHidden] = useState(false);
+  const [query, setQuery] = useState("");
+  const [aircraft, setAircraft] = useState("");
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState<Status>("todos");
+  const [sort, setSort] = useState<Sort>("recente");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selected, setSelected] = useState<Despesa | LancamentoBalanco | null>(
+    null,
   );
-}
-
-/* ───────────────────────── Visão geral ───────────────────────── */
-
-function Visao() {
-  usePortalClock();
-  const { isLoading } = useOverview();
-  const { data: fin } = useFinanceiro();
-  const { data: baixas } = useBaixas();
-  const [alvo, setAlvo] = useState<AlvoComprovante | null>(null);
-  const solicitadas = new Set(baixas?.ids ?? []);
-
-  const mes = mesAtual();
-  const doMes = useMemo(
-    () => (fin?.despesas ?? []).filter((d) => String(d.data_emissao || "").slice(0, 7) === mes),
-    [fin, mes],
-  );
-  const totalMes = doMes.reduce((a, d) => a + d.valor_rateado_centavos, 0);
-  const pagoMes = doMes.reduce((a, d) => a + d.valor_pago_real_centavos, 0);
-  const pendentes = useMemo(
+  const [target, setTarget] = useState<AlvoComprovante | null>(null);
+  const [documentPath, setDocumentPath] = useState<string | null>(null);
+  const [allPending, setAllPending] = useState(false);
+  const [visible, setVisible] = useState(12);
+  const [refreshing, setRefreshing] = useState(false);
+  const financial = useFinanceiro();
+  const settlements = useBaixas();
+  const balance = useBalanco(months);
+  const fuel = useAbastecimentos(months);
+  // Período anterior de igual tamanho, sem sobreposição. Meses avulsos usam a mesma
+  // distância do intervalo completo; o rótulo deixa explícita a comparação.
+  const previousMonths = useMemo(() => {
+    const ordered = [...months].sort();
+    const start = ordered[0]!;
+    const end = ordered[ordered.length - 1]!;
+    const [sy, sm] = start.split("-").map(Number);
+    const [ey, em] = end.split("-").map(Number);
+    const width = (ey! - sy!) * 12 + em! - sm! + 1;
+    return months.map((m) => previousMonth(m, width));
+  }, [months]);
+  const historyMonths = useMemo(
     () =>
-      (fin?.despesas ?? [])
-        .filter((d) => !estaPago(d.status))
-        .sort((a, b) =>
-          String(a.data_vencimento || "9").localeCompare(String(b.data_vencimento || "9")),
+      [
+        ...new Set([
+          ...ultimosMeses(12, `${currentMonth}-01`),
+          ...months,
+          ...previousMonths,
+        ]),
+      ].sort(),
+    [currentMonth, months, previousMonths],
+  );
+  const history = useBalanco(historyMonths);
+  const requests = useMemo(
+    () => new Set(settlements.data?.ids ?? []),
+    [settlements.data],
+  );
+  const money = (value: unknown) => (hidden ? "••••••" : centavos(n(value)));
+  const allExpenses = financial.data?.despesas ?? [];
+  const balanceRows = balance.data?.lancamentos ?? [];
+  const fuelRows = fuel.data?.abastecimentos ?? [];
+  const allHistory = history.data?.lancamentos ?? [];
+  const normalizedQuery = fold(query.trim());
+
+  const aircraftOptions = useMemo(
+    () =>
+      [
+        ...new Set(
+          [
+            ...allExpenses.map((d) => d.matricula_registro),
+            ...fuelRows.map((d) => d.matricula_registro),
+          ].filter((v): v is string => Boolean(v)),
         ),
-    [fin],
+      ].sort(),
+    [allExpenses, fuelRows],
   );
-  const recentes = useMemo(
+  const categoryOptions = useMemo(
     () =>
-      [...(fin?.despesas ?? [])]
-        .sort((a, b) => String(b.data_emissao || "").localeCompare(String(a.data_emissao || "")))
-        .slice(0, 5),
-    [fin],
+      [
+        ...new Set(
+          allExpenses
+            .map((d) => d.categoria_nome)
+            .filter((v): v is string => Boolean(v)),
+        ),
+      ].sort(),
+    [allExpenses],
   );
-
-  const meses = useMemo(() => ultimosMeses(6).reverse(), [mes]);
-  const serie = useMemo(() => {
-    const totais = new Map<string, number>(meses.map((m): [string, number] => [m, 0]));
-    for (const d of fin?.despesas ?? []) {
-      const m = String(d.data_emissao || "").slice(0, 7);
-      if (totais.has(m)) totais.set(m, (totais.get(m) ?? 0) + d.valor_rateado_centavos);
-    }
-    return meses.map((m) => ({ mes: m, rotulo: mesLabel(m), total: totais.get(m) ?? 0 }));
-  }, [fin, meses]);
-  const totalAnterior = serie[serie.length - 2]?.total ?? 0;
-  const variacao = totalAnterior > 0 ? ((totalMes - totalAnterior) / totalAnterior) * 100 : null;
-  const pctPago = totalMes > 0 ? Math.min(100, (pagoMes / totalMes) * 100) : 0;
-  const categorias = useMemo(() => {
-    const porCategoria = new Map<string, number>();
-    for (const d of doMes) {
-      const nome = d.categoria_nome || "Outros";
-      porCategoria.set(nome, (porCategoria.get(nome) ?? 0) + d.valor_rateado_centavos);
-    }
-    return [...porCategoria.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  }, [doMes]);
-  const maiorCategoria = categorias[0]?.[1] ?? 0;
-
-  return (
-    <div className="space-y-4">
-      <section className="panel relative overflow-hidden p-5 sm:p-6">
-        <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-primary/10 blur-3xl" />
-        <div className="relative flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="eyebrow">Lançado em {mesLabel(mes, true)}</p>
-            <p className="num mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-              {isLoading ? "…" : centavos(totalMes)}
-            </p>
-          </div>
-          {variacao !== null && (
-            <span
-              className={`mt-1 flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${variacao <= 0 ? "bg-success/12 text-success" : "bg-destructive/15 text-destructive"}`}
-            >
-              {variacao <= 0 ? (
-                <ArrowDownRight className="size-3.5" />
-              ) : (
-                <ArrowUpRight className="size-3.5" />
-              )}
-              {Math.abs(variacao).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% vs mês
-              anterior
-            </span>
-          )}
-        </div>
-        <p className="relative mt-3 text-xs text-muted-foreground">
-          {doMes.length} lançamento(s) rateados à sua cota
-        </p>
-      </section>
-
-      <div className="grid grid-cols-2 gap-3 lg:gap-4">
-        <div className="panel p-4 sm:p-5">
-          <p className="eyebrow">Pago no mês</p>
-          <p className="num mt-2 text-xl font-semibold text-success sm:text-2xl">
-            {isLoading ? "…" : centavos(pagoMes)}
-          </p>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full bg-success" style={{ width: `${pctPago}%` }} />
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {pctPago.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% do lançado
-          </p>
-        </div>
-        <div className="panel p-4 sm:p-5">
-          <p className="eyebrow">Em aberto</p>
-          <p
-            className={`num mt-2 text-xl font-semibold sm:text-2xl ${Number(fin?.resumo.abertoCentavos) ? "text-warning" : "text-success"}`}
-          >
-            {isLoading ? "…" : centavos(fin?.resumo.abertoCentavos)}
-          </p>
-          <p className="mt-3 text-xs text-muted-foreground">
-            {fin?.resumo.abertas ?? 0} pendência(s)
-          </p>
-        </div>
-      </div>
-
-      <section className="panel p-5">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-semibold">Lançamentos por mês</p>
-          <span className="text-xs text-muted-foreground">últimos 6 meses</span>
-        </div>
-        <div className="mt-4 h-44">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={serie} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
-              <XAxis
-                dataKey="rotulo"
-                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                cursor={{ fill: "var(--accent)" }}
-                contentStyle={{
-                  background: "var(--popover)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 12,
-                  fontSize: 12,
-                  color: "var(--foreground)",
-                }}
-                formatter={(v) => centavos(v as number)}
-              />
-              <Bar dataKey="total" name="Lançado" radius={[8, 8, 8, 8]} barSize={26}>
-                {serie.map((s) => (
-                  <Cell key={s.mes} fill="var(--chart-1)" fillOpacity={s.mes === mes ? 1 : 0.25} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      <section className="panel p-5">
-        <p className="text-sm font-semibold">Por categoria</p>
-        <p className="mt-0.5 text-xs capitalize text-muted-foreground">{mesLabel(mes, true)}</p>
-        {categorias.length === 0 ? (
-          <p className="mt-4 text-sm text-muted-foreground">Sem lançamentos neste mês.</p>
-        ) : (
-          <ul className="mt-4 space-y-4">
-            {categorias.map(([nome, valor]) => (
-              <li key={nome}>
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="truncate">{nome}</span>
-                  <span className="num shrink-0 font-semibold">{centavos(valor)}</span>
-                </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${(valor / maiorCategoria) * 100}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* Pendentes */}
-      <section className="panel overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <AlertCircle className="size-4 text-warning" />
-            <h2 className="text-sm font-semibold">Despesas pendentes</h2>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Anexe o comprovante para solicitar a baixa
-          </p>
-        </div>
-        {isLoading ? (
-          <div className="space-y-2 px-5 pb-5">
-            <Skeleton className="h-14" />
-            <Skeleton className="h-14" />
-          </div>
-        ) : pendentes.length === 0 ? (
-          <Empty
-            icon={CircleDollarSign}
-            title="Nenhuma despesa pendente"
-            text="Tudo em dia com a Share Brasil."
-          />
-        ) : (
-          <ul className="divide-y divide-border border-t border-border">
-            {pendentes.map((d) => {
-              const dias = diasAte(d.data_vencimento);
-              const solicitada = solicitadas.has(d.id);
-              return (
-                <li
-                  key={d.id}
-                  className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {d.descricao_despesa || d.categoria_nome}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {d.categoria_nome} · {d.matricula_registro} · vencimento{" "}
-                      {data(d.data_vencimento)}
-                      {dias !== null && dias < 0 ? (
-                        <span className="ml-1 font-semibold text-destructive">
-                          · {Math.abs(dias)} dia(s) em atraso
-                        </span>
-                      ) : null}
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <p className="num text-sm font-semibold">{centavos(restante(d))}</p>
-                    {solicitada ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-sky/15 px-2.5 py-1 text-[11px] font-semibold text-sky">
-                        <CheckCircle2 className="size-3" />
-                        Enviado
-                      </span>
-                    ) : (
-                      <SolicitarBaixa
-                        id={d.id}
-                        titulo={d.descricao_despesa || d.categoria_nome || "Despesa"}
-                      />
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      {/* Movimentações recentes */}
-      <section className="panel overflow-hidden">
-        <div className="flex items-center gap-2.5 px-5 py-4">
-          <ListOrdered className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold">Movimentações recentes</h2>
-        </div>
-        <ListaLancamentos lista={recentes} vazio="Sem movimentações registradas." />
-      </section>
-
-      <ComprovanteDialog alvo={alvo} onClose={() => setAlvo(null)} />
-    </div>
-  );
-}
-
-function ListaLancamentos({ lista, vazio }: { lista: Despesa[]; vazio: string }) {
-  if (!lista.length) return <Empty icon={Inbox} title={vazio} />;
-  return (
-    <>
-      {/* Mobile */}
-      <ul className="divide-y divide-border border-t border-border lg:hidden">
-        {lista.map((d) => (
-          <li key={d.id} className="flex items-center gap-3 px-4 py-3.5">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
-                {d.descricao_despesa || d.categoria_nome}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {data(d.data_emissao)} · {d.categoria_nome}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="num text-sm font-semibold">{centavos(d.valor_rateado_centavos)}</p>
-              <StatusBadge status={d.status} />
-            </div>
-          </li>
-        ))}
-      </ul>
-      {/* Desktop */}
-      <table className="hidden w-full text-sm lg:table">
-        <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
-          <tr>
-            {["Data", "Descrição", "Categoria", "Aeronave", "Valor", "Status"].map((h) => (
-              <th key={h} className="px-5 py-3 font-medium">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {lista.map((d) => (
-            <tr key={d.id} className="hover:bg-surface-2/50">
-              <td className="num px-5 py-3">{data(d.data_emissao)}</td>
-              <td className="max-w-64 truncate px-5 py-3 font-medium">
-                {d.descricao_despesa || "—"}
-              </td>
-              <td className="px-5 py-3 text-muted-foreground">{d.categoria_nome || "—"}</td>
-              <td className="px-5 py-3">{d.matricula_registro || "—"}</td>
-              <td className="num px-5 py-3 font-semibold">{centavos(d.valor_rateado_centavos)}</td>
-              <td className="px-5 py-3">
-                <StatusBadge status={d.status} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </>
-  );
-}
-
-/* ───────────────────────── Meu Balanço ───────────────────────── */
-
-function Balanco() {
-  const [meses, setMeses] = useState<string[]>([mesAtual()]);
-  const { data: balanco, isLoading, error } = useBalanco(meses);
-
-  const lanc = useMemo(() => balanco?.lancamentos ?? [], [balanco]);
-  const cotistas = balanco?.cotistas ?? [];
-  const total = lanc.reduce((a, l) => a + l.valor_rateado_centavos, 0);
-  const pago = lanc.reduce((a, l) => a + l.valor_pago_real_centavos, 0);
-  const pctPagoBalanco = total > 0 ? Math.min(100, (pago / total) * 100) : 0;
-
-  const porMes = useMemo(() => {
-    const map = new Map<string, { mes: string; total: number; pago: number }>();
-    for (const m of meses) map.set(m, { mes: m, total: 0, pago: 0 });
-    for (const l of lanc) {
-      const it = map.get(l.mes);
-      if (it) {
-        it.total += l.valor_rateado_centavos;
-        it.pago += l.valor_pago_real_centavos;
-      }
-    }
-    return [...map.values()].sort((a, b) => a.mes.localeCompare(b.mes));
-  }, [lanc, meses]);
-
-  if (error)
-    return (
-      <div className="panel">
-        <Empty icon={Scale} title="Meu Balanço indisponível" text={mensagemErro(error)} />
-      </div>
-    );
-
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <BookOpen className="size-4 text-primary" />
-          Balanço de {meses.length} mês(es) entre cotistas da aeronave
-        </div>
-        <MonthPicker value={meses} onChange={setMeses} />
-      </div>
-
-      <section className="panel relative overflow-hidden p-5 sm:p-6">
-        <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-primary/10 blur-3xl" />
-        <div className="relative">
-          <p className="eyebrow">Total rateado · {meses.map((m) => mesLabel(m)).join(" · ")}</p>
-          <p className="num mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-            {isLoading ? "…" : centavos(total)}
-          </p>
-          <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2">
-            <div
-              className="h-full rounded-full bg-success"
-              style={{ width: `${pctPagoBalanco}%` }}
-            />
-          </div>
-          <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>
-              Pago <span className="num font-semibold text-success">{centavos(pago)}</span>
-            </span>
-            <span>
-              Em aberto{" "}
-              <span className="num font-semibold text-foreground">
-                {centavos(Math.max(0, total - pago))}
-              </span>
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <div className="grid grid-cols-2 gap-3 lg:gap-4">
-        <Stat
-          label="Saldo em aberto"
-          value={isLoading ? "…" : centavos(Math.max(0, total - pago))}
-          tone={total - pago > 0 ? "warning" : "success"}
-        />
-        <Stat
-          label="Lançamentos"
-          value={isLoading ? "…" : lanc.length}
-          hint={`${cotistas.length} cotistas na aeronave`}
-        />
-      </div>
-
-      {/* Por mês */}
-      {porMes.length > 1 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {porMes.map((m) => (
-            <div key={m.mes} className="panel p-3.5">
-              <p className="eyebrow capitalize">{mesLabel(m.mes)}</p>
-              <p className="num mt-1.5 text-base font-semibold">{centavos(m.total)}</p>
-              <p className="num mt-0.5 text-xs text-success">pago {centavos(m.pago)}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Lançamentos */}
-      <section className="panel overflow-hidden">
-        <div className="flex items-center gap-2.5 px-5 py-4">
-          <ListOrdered className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold">Lançamentos</h2>
-        </div>
-        {isLoading ? (
-          <div className="space-y-2 px-5 pb-5">
-            <Skeleton className="h-12" />
-            <Skeleton className="h-12" />
-          </div>
-        ) : lanc.length === 0 ? (
-          <Empty icon={Inbox} title="Nenhum lançamento nos meses selecionados" />
-        ) : (
-          <>
-            <ul className="divide-y divide-border border-t border-border xl:hidden">
-              {lanc.map((l) => (
-                <li key={l.id} className="px-4 py-3.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {l.descricao_despesa || l.categoria_nome}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {data(l.data_emissao)} · {l.fornecedor || l.categoria_nome || "—"}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Pago por: {l.pago_por || "—"} · uso {pctTxt(l.percentual_uso)}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="num text-sm font-semibold">
-                        {centavos(l.valor_rateado_centavos)}
-                      </p>
-                      <p className="num text-[11px] text-muted-foreground">
-                        de {centavos(l.valor_total_centavos)}
-                      </p>
-                      <StatusBadge status={l.status} />
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <div className="hidden overflow-x-auto xl:block">
-              <table className="w-full min-w-[1100px] text-sm">
-                <thead className="sticky top-0 border-t border-b border-border bg-surface-2/70 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    {[
-                      "Data",
-                      "Fornecedor",
-                      "Descrição",
-                      "Categoria",
-                      "Pago por",
-                      "% Uso",
-                      "Valor total",
-                      "Seu rateio",
-                      "Pago",
-                      "Status",
-                    ].map((h) => (
-                      <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {lanc.map((l) => (
-                    <tr key={l.id} className="hover:bg-surface-2/50">
-                      <td className="num whitespace-nowrap px-4 py-3">{data(l.data_emissao)}</td>
-                      <td className="max-w-40 truncate px-4 py-3">{l.fornecedor || "—"}</td>
-                      <td className="max-w-56 truncate px-4 py-3 font-medium">
-                        {l.descricao_despesa || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">{l.categoria_nome || "—"}</td>
-                      <td className="max-w-36 truncate px-4 py-3">
-                        {l.pago_por || (l.pago_diretamente ? "Pagamento direto" : "—")}
-                      </td>
-                      <td className="num px-4 py-3">{pctTxt(l.percentual_uso)}</td>
-                      <td className="num px-4 py-3 text-muted-foreground">
-                        {centavos(l.valor_total_centavos)}
-                      </td>
-                      <td className="num px-4 py-3 font-semibold">
-                        {centavos(l.valor_rateado_centavos)}
-                      </td>
-                      <td className="num px-4 py-3 text-success">
-                        {centavos(l.valor_pago_real_centavos)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={l.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="border-t border-border bg-surface-2/60 font-semibold">
-                  <tr>
-                    <td className="px-4 py-3" colSpan={6}>
-                      Total do período
-                    </td>
-                    <td className="num px-4 py-3 text-muted-foreground">
-                      {centavos(lanc.reduce((a, l) => a + l.valor_total_centavos, 0))}
-                    </td>
-                    <td className="num px-4 py-3">{centavos(total)}</td>
-                    <td className="num px-4 py-3">{centavos(pago)}</td>
-                    <td />
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </>
-        )}
-      </section>
-
-      {/* Resumo Financeiro */}
-      <section className="panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <Wallet className="size-4 text-primary" />
-            <h2 className="text-sm font-semibold">Resumo Financeiro</h2>
-          </div>
-          {(() => {
-            const top = [...cotistas].sort((a, b) => b.pago_centavos - a.pago_centavos)[0];
-            return top && top.pago_centavos > 0 ? (
-              <span className="rounded-full bg-primary/15 px-3 py-1 text-xs text-primary">
-                Quem mais pagou: <b>{top.nome}</b> ·{" "}
-                <span className="num">{centavos(top.pago_centavos)}</span>
-              </span>
-            ) : null;
-          })()}
-        </div>
-        {isLoading ? (
-          <div className="space-y-2 px-5 pb-5">
-            <Skeleton className="h-12" />
-            <Skeleton className="h-12" />
-          </div>
-        ) : cotistas.length === 0 ? (
-          <Empty icon={Wallet} title="Sem lançamentos nos meses selecionados" />
-        ) : (
-          <>
-            <ul className="divide-y divide-border border-t border-border xl:hidden">
-              {cotistas.map((c) => (
-                <CotistaLinha key={c.cotista_id} c={c} totalGeral={total} mobile />
-              ))}
-            </ul>
-            <table className="hidden w-full text-sm xl:table">
-              <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
-                <tr>
-                  {["Cotista", "Participação", "Lançamentos", "Rateado", "Pago", "Percentual"].map(
-                    (h) => (
-                      <th key={h} className="px-5 py-3 font-medium">
-                        {h}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {cotistas.map((c) => (
-                  <CotistaLinha key={c.cotista_id} c={c} totalGeral={total} />
-                ))}
-              </tbody>
-              <tfoot className="border-t border-border bg-surface-2/60">
-                <tr className="font-semibold">
-                  <td className="px-5 py-3">Total</td>
-                  <td />
-                  <td className="num px-5 py-3">
-                    {cotistas.reduce((a, c) => a + Number(c.lancamentos || 0), 0)}
-                  </td>
-                  <td className="num px-5 py-3">{centavos(total)}</td>
-                  <td className="num px-5 py-3">{centavos(pago)}</td>
-                  <td className="px-5 py-3">100%</td>
-                </tr>
-              </tfoot>
-            </table>
-          </>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function CotistaLinha({
-  c,
-  totalGeral,
-  mobile,
-}: {
-  c: {
-    nome: string;
-    eu: number;
-    percentual_sociedade: number | null;
-    lancamentos: number;
-    total_centavos: number;
-    pago_centavos: number;
-  };
-  totalGeral: number;
-  mobile?: boolean;
-}) {
-  const pct = totalGeral > 0 ? (c.total_centavos / totalGeral) * 100 : 0;
-  const cell = (v: ReactNode) => (mobile ? <>{v}</> : <td className="px-5 py-3">{v}</td>);
-  const body = (
-    <>
-      {cell(
-        <span className={mobile ? "text-sm font-medium" : "font-medium"}>
-          {c.nome}
-          {c.eu ? (
-            <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-              você
-            </span>
-          ) : null}
-        </span>,
-      )}
-      {cell(
-        <span className="num text-xs text-muted-foreground">
-          {c.percentual_sociedade != null
-            ? `${Number(c.percentual_sociedade).toLocaleString("pt-BR")}%`
-            : "—"}
-        </span>,
-      )}
-      {cell(<span className="num">{c.lancamentos}</span>)}
-      {cell(<span className="num font-semibold">{centavos(c.total_centavos)}</span>)}
-      {cell(<span className="num text-success">{centavos(c.pago_centavos)}</span>)}
-      {cell(
-        <div className="flex items-center gap-2">
-          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
-            <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${Math.min(100, pct)}%` }}
-            />
-          </div>
-          <span className="num text-xs text-muted-foreground">
-            {pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
-          </span>
-        </div>,
-      )}
-    </>
-  );
-  return mobile ? (
-    <li className="px-4 py-3.5">
-      <div className="grid grid-cols-2 gap-x-3 gap-y-2">{body}</div>
-    </li>
-  ) : (
-    <tr className="hover:bg-surface-2/50">{body}</tr>
-  );
-}
-
-/* ───────────────────────── Gráficos e médias ───────────────────────── */
-
-const VIAGEM = /viagem|voo|a[eé]reo|passagem|aeroportu|taxa/i;
-const COMBUSTIVEL = /combust|querosene|abastec|avgas|jeta|avgas/i;
-const ATALHOS_MESES = [
-  { l: "Mês atual", n: 1 },
-  { l: "Últimos 3", n: 3 },
-  { l: "Últimos 6", n: 6 },
-  { l: "12 meses", n: 12 },
-];
-
-function Graficos() {
-  usePortalClock();
-  const month = mesAtual();
-  const meses12 = useMemo(() => ultimosMeses(12, `${month}-01`), [month]);
-  const { data: balanco, isLoading, error } = useBalanco(meses12);
-  const { data: abast } = useAbastecimentos(meses12);
-  const [selecionados, setSelecionados] = useState<string[]>([mesAtual()]);
-  const [mesesAbertos, setMesesAbertos] = useState(true);
-
-  const lanc = useMemo(() => balanco?.lancamentos ?? [], [balanco]);
-
-  const serie = useMemo(() => {
-    const map = new Map<string, { mes: string; rateado: number; pago: number }>();
-    for (const m of [...meses12].reverse()) map.set(m, { mes: m, rateado: 0, pago: 0 });
-    for (const l of lanc) {
-      const it = map.get(l.mes);
-      if (it) {
-        it.rateado += l.valor_rateado_centavos;
-        it.pago += l.valor_pago_real_centavos;
-      }
-    }
-    return [...map.values()].map((m) => ({ ...m, rotulo: mesLabel(m.mes) }));
-  }, [lanc, meses12]);
-
-  const sel = new Set(selecionados);
-  const lancSel = lanc.filter((l) => sel.has(l.mes));
-
-  const ranking = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const l of lancSel) {
-      const k = l.categoria_nome || "Outros";
-      map.set(k, (map.get(k) || 0) + l.valor_rateado_centavos);
-    }
-    return [...map.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
-      .map(([nome, valor]) => ({ nome, valor }));
-  }, [lancSel]);
-
-  const somaLanc = (ls: typeof lanc) => ls.reduce((a, l) => a + l.valor_rateado_centavos, 0);
-  const lancViagem = lancSel.filter((l) =>
-    VIAGEM.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`),
-  );
-  const lancComb = lancSel.filter((l) =>
-    COMBUSTIVEL.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`),
-  );
-  const totalSel = somaLanc(lancSel);
-  const ticketViagem = lancViagem.length ? somaLanc(lancViagem) / lancViagem.length : 0;
-  const ticketComb = lancComb.length ? somaLanc(lancComb) / lancComb.length : 0;
-  const mediaMensal = totalSel / selecionados.length;
-
-  const anteriorDe = (m: string) => meses12[meses12.indexOf(m) + 1] ?? "";
-  const mesesAnt = selecionados.map(anteriorDe).filter(Boolean);
-  const lancAnt = lanc.filter((l) => mesesAnt.includes(l.mes));
-  const totalAnt = somaLanc(lancAnt);
-  const variacao = totalAnt > 0 ? ((totalSel - totalAnt) / totalAnt) * 100 : null;
-  const rotuloSel =
-    selecionados.length === 1
-      ? mesLabel(selecionados[0] ?? "")
-      : `${selecionados.length} meses somados`;
-  const rotuloAnt =
-    selecionados.length === 1
-      ? mesesAnt[0]
-        ? mesLabel(mesesAnt[0])
-        : "mês anterior"
-      : "meses anteriores";
-  const abastSel = (abast?.abastecimentos ?? []).filter((a) =>
-    sel.has(String(a.data || "").slice(0, 7)),
-  );
-
-  const toggleMes = (m: string) =>
-    setSelecionados((v) =>
-      v.includes(m) ? (v.length > 1 ? v.filter((x) => x !== m) : v) : [...v, m],
-    );
-
-  const tooltipStyle = {
-    background: "var(--popover)",
-    border: "1px solid var(--border)",
-    borderRadius: 12,
-    fontSize: 12,
-    color: "var(--foreground)",
-  };
-
-  if (error)
-    return (
-      <div className="panel">
-        <Empty icon={FileBarChart} title="Gráficos indisponíveis" text={mensagemErro(error)} />
-      </div>
-    );
-
-  return (
-    <div className="space-y-5">
-      <section className="panel p-5">
-        <button
-          type="button"
-          onClick={() => setMesesAbertos((v) => !v)}
-          aria-expanded={mesesAbertos}
-          className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
-        >
-          <p className="eyebrow">Meses da análise</p>
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            {selecionados.length} selecionado(s) · últimos 12 meses da sua cota
-            <ChevronDown
-              className={`size-4 transition-transform ${mesesAbertos ? "rotate-180" : ""}`}
-            />
-          </span>
-        </button>
-        {!mesesAbertos && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {selecionados.length === 1
-              ? mesLabel(selecionados[0] ?? "")
-              : `${selecionados.length} meses somados`}
-          </p>
-        )}
-        {mesesAbertos && (
-          <>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {ATALHOS_MESES.map((a) => (
-                <button
-                  key={a.l}
-                  type="button"
-                  onClick={() => setSelecionados(ultimosMeses(a.n))}
-                  className="rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium hover:text-primary"
-                >
-                  {a.l}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-12">
-              {[...meses12].reverse().map((m) => {
-                const on = sel.has(m);
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggleMes(m)}
-                    className={`rounded-lg px-1 py-2 text-xs font-medium capitalize transition-colors ${on ? "bg-primary/15 text-primary ring-1 ring-primary/40" : "bg-surface-2 text-muted-foreground hover:text-foreground"}`}
-                  >
-                    {mesLabel(m)}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </section>
-
-      {/* Comparação */}
-      <section className="panel p-5">
-        <div className="flex items-center justify-between">
-          <p className="eyebrow">Comparativo mensal</p>
-          {variacao !== null && (
-            <span
-              className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${variacao <= 0 ? "bg-success/12 text-success" : "bg-destructive/15 text-destructive"}`}
-            >
-              {variacao <= 0 ? (
-                <ArrowDownRight className="size-3.5" />
-              ) : (
-                <ArrowUpRight className="size-3.5" />
-              )}
-              {Math.abs(variacao).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%{" "}
-              {variacao <= 0 ? "mais barato" : "mais caro"} que {rotuloAnt}
-            </span>
-          )}
-        </div>
-        <div className="mt-4 grid grid-cols-3 items-end gap-4">
-          <div>
-            <p className="eyebrow capitalize">{rotuloSel}</p>
-            <p className="num mt-1 text-xl font-semibold sm:text-2xl">{centavos(totalSel)}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{lancSel.length} lançamentos</p>
-          </div>
-          <div className="hidden sm:block">
-            <p className="eyebrow capitalize">
-              {selecionados.length === 1
-                ? mesesAnt[0]
-                  ? mesLabel(mesesAnt[0])
-                  : "—"
-                : "Meses anteriores"}
-            </p>
-            <p className="num mt-1 text-xl font-semibold text-muted-foreground sm:text-2xl">
-              {centavos(totalAnt)}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{lancAnt.length} lançamentos</p>
-          </div>
-          <div className="justify-self-end text-right">
-            <p className="eyebrow">Abastecimentos</p>
-            <p className="num mt-1 text-xl font-semibold sm:text-2xl">{abastSel.length}</p>
-            <p className="num mt-0.5 text-xs text-muted-foreground">
-              {centavos(abastSel.reduce((a, b) => a + (b.valor_total_centavos ?? 0), 0))}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Indicadores */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Stat
-          label="Ticket médio · viagem"
-          value={isLoading ? "…" : centavos(ticketViagem)}
-          hint={`${lancViagem.length} lançamentos de viagem`}
-        />
-        <Stat
-          label="Ticket médio · combustível"
-          value={isLoading ? "…" : centavos(ticketComb)}
-          hint={`${lancComb.length} lançamentos`}
-        />
-        <Stat
-          label="Total do período"
-          value={isLoading ? "…" : centavos(totalSel)}
-          hint={`${selecionados.length} ${selecionados.length === 1 ? "mês" : "meses"} somados`}
-        />
-        <Stat
-          label="Média mensal"
-          value={isLoading ? "…" : centavos(mediaMensal)}
-          hint="Rateado por mês selecionado"
-        />
-      </div>
-
-      {/* Evolução */}
-      <section className="panel p-5">
-        <div className="mb-4 flex items-center gap-2.5">
-          <TrendingUp className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold">Evolução de custos</h2>
-        </div>
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={serie} margin={{ top: 5, right: 8, bottom: 0, left: -8 }}>
-              <CartesianGrid stroke="var(--border)" vertical={false} />
-              <XAxis
-                dataKey="rotulo"
-                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-                tickFormatter={(v: number) => compactoCentavos(v).replace("R$", "")}
-                width={52}
-              />
-              <Tooltip contentStyle={tooltipStyle} formatter={(v) => centavos(v as number)} />
-              <Line
-                type="monotone"
-                dataKey="rateado"
-                name="Rateado"
-                stroke="var(--chart-1)"
-                strokeWidth={2.5}
-                dot={false}
-                activeDot={{ r: 4 }}
-              />
-              <Line
-                type="monotone"
-                dataKey="pago"
-                name="Pago"
-                stroke="var(--chart-2)"
-                strokeWidth={2}
-                dot={false}
-                strokeDasharray="5 4"
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      {/* Ranking */}
-      <section className="panel p-5">
-        <div className="mb-4 flex items-center gap-2.5">
-          <ListOrdered className="size-4 text-gold" />
-          <h2 className="text-sm font-semibold">Ranking de custos por categoria</h2>
-        </div>
-        {ranking.length === 0 ? (
-          <Empty icon={ListOrdered} title="Sem lançamentos nos últimos 12 meses" />
-        ) : (
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={ranking}
-                layout="vertical"
-                margin={{ top: 0, right: 16, bottom: 0, left: 8 }}
-              >
-                <CartesianGrid stroke="var(--border)" horizontal={false} />
-                <XAxis
-                  type="number"
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v: number) => compactoCentavos(v).replace("R$", "")}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="nome"
-                  tick={{ fill: "var(--foreground)", fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={130}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(v) => centavos(v as number)}
-                  cursor={{ fill: "var(--accent)" }}
-                />
-                <Bar
-                  dataKey="valor"
-                  name="Total"
-                  fill="var(--chart-1)"
-                  radius={[0, 8, 8, 0]}
-                  barSize={22}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-/* ───────────────────────── Abastecimentos ───────────────────────── */
-
-function Abastecimentos() {
-  const [documento, setDocumento] = useState<string | null>(null);
-  const [meses, setMeses] = useState<string[]>([mesAtual()]);
-  const { data: res, isLoading, error } = useAbastecimentos(meses);
-  const [alvo, setAlvo] = useState<AlvoComprovante | null>(null);
-  const lista = res?.abastecimentos ?? [];
-
-  function abrir(id: string, tipo: string) {
-    setDocumento(`abastecimentos/${encodeURIComponent(id)}/arquivo/${encodeURIComponent(tipo)}`);
+  const filterCount =
+    Number(Boolean(aircraft)) +
+    Number(Boolean(category)) +
+    Number(status !== "todos") +
+    Number(sort !== "recente");
+  function matchesText(text: string) {
+    return !normalizedQuery || fold(text).includes(normalizedQuery);
   }
-
-  if (error)
+  function matchesStatus(s: string, sent: boolean, due?: string | null) {
+    const paid = pago(s);
+    const days = due ? diasAte(due) : null;
     return (
-      <div className="panel">
-        <Empty icon={Fuel} title="Abastecimentos indisponíveis" text={mensagemErro(error)} />
-      </div>
+      status === "todos" ||
+      (status === "pago" && paid) ||
+      (status === "aberto" && !paid) ||
+      (status === "enviado" && !paid && sent) ||
+      (status === "atrasado" && !paid && days !== null && days < 0)
     );
+  }
+  const periodExpenses = allExpenses.filter(
+    (d) =>
+      months.includes(monthOf(d.data_emissao)) &&
+      (!aircraft || d.matricula_registro === aircraft),
+  );
+  const listBase = allPending
+    ? allExpenses.filter((d) => !aircraft || d.matricula_registro === aircraft)
+    : periodExpenses;
+  const expenses = listBase.filter(
+    (d) =>
+      (!category || d.categoria_nome === category) &&
+      matchesText(
+        `${titleOf(d)} ${d.categoria_nome} ${d.matricula_registro}`,
+      ) &&
+      matchesStatus(d.status, requests.has(d.id), dueOf(d)),
+  );
+  const orderedExpenses = [...expenses].sort((a, b) => {
+    if (sort === "maior" || sort === "menor")
+      return (
+        (n(a.valor_rateado_centavos) - n(b.valor_rateado_centavos)) *
+        (sort === "maior" ? -1 : 1)
+      );
+    const primary =
+      sort === "vencimento"
+        ? String(a.data_vencimento || "9999").localeCompare(
+            String(b.data_vencimento || "9999"),
+          )
+        : String(b.data_emissao || "").localeCompare(
+            String(a.data_emissao || ""),
+          );
+    return primary || String(a.id).localeCompare(String(b.id));
+  });
+  // Saldo global não é o saldo do período: mantém dívidas antigas visíveis.
+  const pending = allExpenses
+    .filter(
+      (d) =>
+        !pago(d.status) && (!aircraft || d.matricula_registro === aircraft),
+    )
+    .sort((a, b) =>
+      String(a.data_vencimento || "9999").localeCompare(
+        String(b.data_vencimento || "9999"),
+      ),
+    );
+  const overdue = pending.filter((d) => {
+    const days = diasAte(d.data_vencimento);
+    return days !== null && days < 0;
+  });
+  const selectedTotal = sum(periodExpenses, (d) => d.valor_rateado_centavos);
+  const selectedPaid = sum(periodExpenses, (d) => d.valor_pago_real_centavos);
+  const open = sum(pending, restante);
+  const paidPercent =
+    selectedTotal > 0
+      ? Math.min(100, Math.max(0, (selectedPaid / selectedTotal) * 100))
+      : 0;
+  const selectedBalance = balanceRows.filter(
+    (d) =>
+      (!category || d.categoria_nome === category) &&
+      matchesText(`${titleOf(d)} ${d.fornecedor} ${d.pago_por}`) &&
+      matchesStatus(d.status, requests.has(d.id), dueOf(d)),
+  );
+  const selectedFuel = fuelRows.filter(
+    (a) =>
+      (!aircraft || a.matricula_registro === aircraft) &&
+      matchesText(
+        `${a.fornecedor} ${a.local} ${a.matricula_registro} ${a.voo_origem} ${a.voo_destino} ${a.tipo_combustivel}`,
+      ) &&
+      (status === "todos" ||
+        (status === "pago" && pago(a.status)) ||
+        (status === "aberto" && !pago(a.status)) ||
+        (status === "enviado" &&
+          !pago(a.status) &&
+          Boolean(a.baixa_solicitada))),
+  );
+  const fuelTotal = sum(selectedFuel, (a) => a.valor_total_centavos);
+  const liters = sum(selectedFuel, (a) => a.litros);
+  const analysisRows = allHistory.filter((d) => months.includes(d.mes));
+  const priorRows = allHistory.filter((d) => previousMonths.includes(d.mes));
+  const analysisTotal = sum(analysisRows, (d) => d.valor_rateado_centavos);
+  const priorTotal = sum(priorRows, (d) => d.valor_rateado_centavos);
+  const travelRows = analysisRows.filter((d) =>
+    /viagem|voo|a[eé]reo|passagem|aeroportu|taxa/i.test(
+      `${d.categoria_nome || ""} ${d.descricao_despesa || ""}`,
+    ),
+  );
+  const combustionRows = analysisRows.filter((d) =>
+    /combust|querosene|abastec|avgas|jeta/i.test(
+      `${d.categoria_nome || ""} ${d.descricao_despesa || ""}`,
+    ),
+  );
+  const variation =
+    priorTotal > 0 ? ((analysisTotal - priorTotal) / priorTotal) * 100 : null;
+  const series = useMemo(
+    () =>
+      [...historyMonths].map((m) => ({
+        month: m,
+        label: mesLabel(m),
+        total: sum(
+          allHistory.filter((d) => d.mes === m),
+          (d) => d.valor_rateado_centavos,
+        ),
+        paid: sum(
+          allHistory.filter((d) => d.mes === m),
+          (d) => d.valor_pago_real_centavos,
+        ),
+      })),
+    [allHistory, historyMonths],
+  );
+  const categories = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of analysisRows)
+      map.set(
+        row.categoria_nome || "Outros",
+        (map.get(row.categoria_nome || "Outros") || 0) +
+          n(row.valor_rateado_centavos),
+      );
+    return [...map].sort((a, b) => b[1] - a[1]);
+  }, [analysisRows]);
+  const activeQuery =
+    tab === "balanco"
+      ? balance
+      : tab === "graficos"
+        ? history
+        : tab === "abastecimentos"
+          ? fuel
+          : financial;
+  useEffect(() => {
+    setVisible(12);
+  }, [tab, months, query, aircraft, category, status, sort, allPending]);
+  useEffect(() => {
+    setAllPending(false);
+  }, [months, tab]);
+  // Evita filtros invisíveis ao alternar entre conjuntos com campos diferentes.
+  useEffect(() => {
+    setQuery("");
+    setAircraft("");
+    setCategory("");
+    setStatus("todos");
+    setSort("recente");
+  }, [tab]);
 
-  const total = lista.reduce((a, b) => a + (b.valor_total_centavos ?? 0), 0);
-  const litros = lista.reduce((a, b) => a + Number(b.litros || 0), 0);
-
+  async function refresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const result = await Promise.all([
+        financial.refetch(),
+        settlements.refetch(),
+        balance.refetch(),
+        fuel.refetch(),
+        history.refetch(),
+      ]);
+      if (result.some((r) => r.isError))
+        toast.error("Alguns dados não foram atualizados. Tente novamente.");
+      else toast.success("Dados atualizados");
+    } catch (error) {
+      toast.error(mensagemErro(error));
+    } finally {
+      setRefreshing(false);
+    }
+  }
+  function resetFilters() {
+    setAllPending(false);
+    setQuery("");
+    setAircraft("");
+    setCategory("");
+    setStatus("todos");
+    setSort("recente");
+  }
+  function exportCurrent() {
+    const suffix = allPending ? "todos_os_meses" : [...months].sort().join("_");
+    if (tab === "abastecimentos")
+      exportCsv(
+        `abastecimentos_${suffix}`,
+        [
+          "Data",
+          "Aeronave",
+          "Fornecedor",
+          "Local",
+          "Origem",
+          "Destino",
+          "Combustível",
+          "Litros",
+          "Valor (R$)",
+          "Status",
+        ],
+        selectedFuel.map((a) => [
+          a.data,
+          a.matricula_registro,
+          a.fornecedor,
+          a.local,
+          a.voo_origem,
+          a.voo_destino,
+          a.tipo_combustivel,
+          n(a.litros),
+          (n(a.valor_total_centavos) / 100).toFixed(2).replace(".", ","),
+          a.status,
+        ]),
+      );
+    else {
+      const rows =
+        tab === "balanco"
+          ? selectedBalance
+          : tab === "graficos"
+            ? analysisRows
+            : orderedExpenses;
+      exportCsv(
+        `financeiro_${tab}_${suffix}`,
+        [
+          "Emissão",
+          "Descrição",
+          "Categoria",
+          "Rateado (R$)",
+          "Pago (R$)",
+          "Em aberto (R$)",
+          "Status",
+        ],
+        rows.map((d) => [
+          d.data_emissao,
+          titleOf(d),
+          d.categoria_nome,
+          (n(d.valor_rateado_centavos) / 100).toFixed(2).replace(".", ","),
+          (n(d.valor_pago_real_centavos) / 100).toFixed(2).replace(".", ","),
+          (restante(d) / 100).toFixed(2).replace(".", ","),
+          d.status,
+        ]),
+      );
+    }
+  }
+  const subtitle =
+    tab === "visao"
+      ? "Uma visão clara da sua cota."
+      : tab === "balanco"
+        ? "Cada rateio, com transparência."
+        : tab === "graficos"
+          ? "Entenda para onde vão os seus custos."
+          : "Da pista ao seu extrato.";
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Lançamentos de abastecimento da sua cota</p>
-        <MonthPicker value={meses} onChange={setMeses} count={18} />
-      </div>
+    <div className="sf" data-private={hidden || undefined}>
+      <style>{STYLES}</style>
+      <div className="sf-page">
+        <header className="sf-header">
+          <div>
+            <div className="sf-eyebrow">
+              <Plane size={13} aria-hidden="true" /> SHARE BRASIL <span>/</span>{" "}
+              SUA COTA
+            </div>
+            <h1>
+              Financeiro<span>.</span>
+            </h1>
+            <p>{subtitle}</p>
+          </div>
+          <div className="sf-header-actions">
+            <button
+              type="button"
+              className="sf-icon-button"
+              aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
+              aria-pressed={hidden}
+              onClick={() => setHidden((v) => !v)}
+            >
+              {hidden ? <EyeOff size={19} /> : <Eye size={19} />}
+            </button>
+            <button
+              type="button"
+              className="sf-icon-button"
+              aria-label="Atualizar dados"
+              disabled={refreshing}
+              onClick={() => void refresh()}
+            >
+              <RefreshCw size={18} className={refreshing ? "sf-spin" : ""} />
+            </button>
+            <button
+              type="button"
+              className="sf-button sf-export"
+              aria-label="Exportar CSV"
+              disabled={activeQuery.isLoading || Boolean(activeQuery.error)}
+              onClick={exportCurrent}
+            >
+              <ArrowDownToLine size={16} />
+              <span>Exportar CSV</span>
+            </button>
+          </div>
+        </header>
 
-      <div className="grid grid-cols-3 gap-3 lg:gap-4">
-        <Stat label="Abastecimentos" value={isLoading ? "…" : lista.length} />
-        <Stat
-          label="Litros"
-          value={isLoading ? "…" : litros.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}
-        />
-        <Stat label="Total" value={isLoading ? "…" : centavos(total)} />
-      </div>
-
-      {isLoading ? (
-        <div className="panel space-y-2 p-5">
-          <Skeleton className="h-12" />
-          <Skeleton className="h-12" />
-          <Skeleton className="h-12" />
-        </div>
-      ) : lista.length === 0 ? (
-        <div className="panel">
-          <Empty icon={Fuel} title="Nenhum abastecimento no período" />
-        </div>
-      ) : (
-        <>
-          {/* Mobile */}
-          <ul className="space-y-2 2xl:hidden">
-            {lista.map((a) => (
-              <AbastCard
-                key={a.id}
-                a={a}
-                onComprovante={() =>
-                  setAlvo({
-                    tipo: "abastecimento",
-                    id: a.id,
-                    titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(),
-                    valor: centavos(a.valor_total_centavos),
-                  })
-                }
-                onAbrir={abrir}
-              />
+        <div className="sf-navigation">
+          <nav className="sf-tabs" aria-label="Seções do financeiro">
+            {TABS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                aria-current={tab === item.value ? "page" : undefined}
+                className={tab === item.value ? "is-active" : ""}
+                onClick={() => {
+                  void navigate({
+                    search: (prev) => ({ ...prev, tab: item.value }),
+                    replace: true,
+                  });
+                }}
+              >
+                <item.icon size={17} aria-hidden="true" />
+                <span className="sf-label-desktop">{item.label}</span>
+                <span className="sf-label-mobile">{item.short}</span>
+              </button>
             ))}
-          </ul>
-          {/* Desktop */}
-          <div className="panel hidden 2xl:block">
-            <table className="w-full table-fixed text-[11px]">
-              <thead className="border-b border-border text-left text-[10px] uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="w-[8%] px-2 py-2.5 font-medium">Data</th>
-                  <th className="w-[17%] px-2 py-2.5 font-medium">Fornecedor / aeronave</th>
-                  <th className="w-[22%] px-2 py-2.5 font-medium">Voo de referência</th>
-                  <th className="w-[10%] px-2 py-2.5 font-medium">Combustível</th>
-                  <th className="w-[7%] px-2 py-2.5 font-medium">Litros</th>
-                  <th className="w-[9%] px-2 py-2.5 font-medium">Valor</th>
-                  <th className="w-[15%] px-2 py-2.5 font-medium">Documentos</th>
-                  <th className="w-[12%] px-2 py-2.5 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {lista.map((a) => (
-                  <tr key={a.id} className="hover:bg-surface-2/50">
-                    <td className="num whitespace-nowrap px-2 py-2.5">{data(a.data)}</td>
-                    <td className="px-2 py-2.5">
-                      <p
-                        className="truncate font-medium"
-                        title={a.fornecedor || "Fornecedor não informado"}
-                      >
-                        {a.fornecedor || "—"}
-                      </p>
-                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                        {a.matricula_registro || "Aeronave —"}
-                      </p>
-                    </td>
-                    <td className="break-words px-2 py-2.5 leading-4">
-                      {a.voo_data ? (
-                        <span>
-                          {data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}
-                          {a.voo_numero ? ` · ${a.voo_numero}` : ""}
+          </nav>
+          <PeriodPicker
+            months={months}
+            currentMonth={currentMonth}
+            onChange={setMonths}
+          />
+        </div>
+
+        <main
+          key={tab}
+          className="sf-content"
+          aria-label={TABS.find((t) => t.value === tab)?.label}
+          aria-busy={activeQuery.isLoading || refreshing}
+        >
+          {activeQuery.error ? (
+            <ErrorState
+              error={activeQuery.error}
+              retry={() => void activeQuery.refetch()}
+            />
+          ) : activeQuery.isLoading ? (
+            <LoadingState />
+          ) : (
+            <>
+              {tab === "visao" && (
+                <>
+                  <div className="sf-overview-grid">
+                    <section className="sf-wallet">
+                      <div className="sf-wallet-top">
+                        <span className="sf-caption">DESPESAS DA SUA COTA</span>
+                        <CreditCard size={22} strokeWidth={1.5} />
+                      </div>
+                      <div className="sf-wallet-period">
+                        {periodLabel(months)}
+                      </div>
+                      <div className="sf-big-money">{money(selectedTotal)}</div>
+                      <div className="sf-wallet-footer">
+                        <div>
+                          <span>Pago no período</span>
+                          <strong>{money(selectedPaid)}</strong>
+                        </div>
+                        <div className="sf-wallet-percent">
+                          <span>{pct(paidPercent)} quitado</span>
+                          <div className="sf-progress">
+                            <i style={{ width: `${paidPercent}%` }} />
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                    <section className="sf-panel sf-open-card">
+                      <div className="sf-card-label">
+                        <span className="sf-icon-tile">
+                          <Wallet size={20} />
                         </span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="break-words px-2 py-2.5">{a.tipo_combustivel || "—"}</td>
-                    <td className="num whitespace-nowrap px-2 py-2.5">
-                      {Number(a.litros || 0).toLocaleString("pt-BR")}
-                    </td>
-                    <td className="num whitespace-nowrap px-2 py-2.5 font-semibold">
-                      {centavos(a.valor_total_centavos)}
-                    </td>
-                    <td className="px-2 py-2.5">
-                      <Anexos a={a} onAbrir={abrir} />
-                    </td>
-                    <td className="px-2 py-2.5">
-                      <AcaoAbast
-                        a={a}
-                        onComprovante={() =>
-                          setAlvo({
-                            tipo: "abastecimento",
-                            id: a.id,
-                            titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(),
-                            valor: centavos(a.valor_total_centavos),
-                          })
+                        <span>Saldo em aberto</span>
+                      </div>
+                      <strong className="sf-metric">{money(open)}</strong>
+                      <p>
+                        Todos os meses · {pending.length}{" "}
+                        {pending.length === 1 ? "pendência" : "pendências"}
+                      </p>
+                      <div
+                        className={`sf-health ${overdue.length ? "is-warning" : ""}`}
+                      >
+                        <span className="sf-dot" />
+                        {overdue.length
+                          ? `${overdue.length} ${overdue.length === 1 ? "despesa vencida" : "despesas vencidas"}`
+                          : pending.length
+                            ? "Sem despesas vencidas"
+                            : "Tudo em dia"}
+                      </div>
+                    </section>
+                  </div>
+                  {pending.length > 0 && (
+                    <section className="sf-panel">
+                      <SectionTitle
+                        title="Próximos pagamentos"
+                        caption="Pendências de todos os meses"
+                        aside={
+                          <span className="sf-counter">{pending.length}</span>
                         }
                       />
-                    </td>
-                  </tr>
+                      <div className="sf-upcoming">
+                        {pending.slice(0, 3).map((d) => {
+                          const days = diasAte(d.data_vencimento);
+                          return (
+                            <div className="sf-payment" key={d.id}>
+                              <div
+                                className={`sf-payment-icon ${days !== null && days < 0 ? "is-late" : ""}`}
+                              >
+                                <ArrowUpRight size={20} />
+                              </div>
+                              <div className="sf-payment-info">
+                                <button
+                                  className="sf-text-button"
+                                  type="button"
+                                  onClick={() => setSelected(d)}
+                                >
+                                  {titleOf(d)}
+                                </button>
+                                <span>
+                                  {d.matricula_registro || "Sua cota"} ·{" "}
+                                  {days !== null && days < 0
+                                    ? `${Math.abs(days)} dias em atraso`
+                                    : `Vence ${data(d.data_vencimento)}`}
+                                </span>
+                              </div>
+                              <strong>{money(restante(d))}</strong>
+                              {requests.has(d.id) ? (
+                                <Badge sent />
+                              ) : settlements.isLoading || settlements.error ? (
+                                <span className="sf-muted">
+                                  {settlements.error
+                                    ? "Consulta indisponível"
+                                    : "Consultando…"}
+                                </span>
+                              ) : (
+                                <UploadReceipt
+                                  id={d.id}
+                                  title={titleOf(d)}
+                                  onUploaded={() => {
+                                    void financial.refetch();
+                                    void settlements.refetch();
+                                    void balance.refetch();
+                                  }}
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {pending.length > 3 && (
+                        <button
+                          type="button"
+                          className="sf-panel-link"
+                          onClick={() => {
+                            setAllPending(true);
+                            setStatus("aberto");
+                            setQuery("");
+                            setCategory("");
+                          }}
+                        >
+                          Ver todas as pendências <ChevronRight size={15} />
+                        </button>
+                      )}
+                    </section>
+                  )}
+                </>
+              )}
+
+              {tab === "balanco" && (
+                <>
+                  <div className="sf-stat-grid">
+                    <Metric
+                      label="Seu rateio no período"
+                      value={money(
+                        sum(balanceRows, (l) => l.valor_rateado_centavos),
+                      )}
+                      hint={`${balanceRows.length} lançamentos`}
+                    />
+                    <Metric
+                      label="Seu total pago"
+                      value={money(
+                        sum(balanceRows, (l) => l.valor_pago_real_centavos),
+                      )}
+                      hint="Pagamentos registrados"
+                      positive
+                    />
+                    <Metric
+                      label="Seu saldo em aberto"
+                      value={money(sum(balanceRows, restante))}
+                      hint="Soma dos saldos individuais"
+                    />
+                  </div>
+                  <section className="sf-panel">
+                    <SectionTitle
+                      title="Entre cotistas"
+                      caption="Participação e pagamentos do período"
+                    />
+                    <div className="sf-owners">
+                      {(balance.data?.cotistas ?? []).length ? (
+                        balance.data!.cotistas.map((c) => {
+                          const percent =
+                            n(c.total_centavos) > 0
+                              ? Math.min(
+                                  100,
+                                  Math.max(
+                                    0,
+                                    (n(c.pago_centavos) / n(c.total_centavos)) *
+                                      100,
+                                  ),
+                                )
+                              : 0;
+                          return (
+                            <div className="sf-owner" key={c.cotista_id}>
+                              <div className="sf-owner-heading">
+                                <div className="sf-avatar">
+                                  {c.nome.trim().slice(0, 1).toUpperCase()}
+                                </div>
+                                <div>
+                                  <strong>
+                                    {c.nome}{" "}
+                                    {Boolean(c.eu) && (
+                                      <span className="sf-you">Você</span>
+                                    )}
+                                  </strong>
+                                  <span>
+                                    {c.percentual_sociedade == null
+                                      ? "Participação não informada"
+                                      : `${pct(n(c.percentual_sociedade))} de participação`}{" "}
+                                    · {c.lancamentos} lançamentos
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="sf-owner-values">
+                                <div>
+                                  <span>Rateado</span>
+                                  <strong>{money(c.total_centavos)}</strong>
+                                </div>
+                                <div>
+                                  <span>Pago</span>
+                                  <strong className="sf-positive">
+                                    {money(c.pago_centavos)}
+                                  </strong>
+                                </div>
+                              </div>
+                              <div className="sf-progress">
+                                <i style={{ width: `${percent}%` }} />
+                              </div>
+                              <div className="sf-owner-foot">
+                                <span>{pct(percent)} quitado</span>
+                                <span>
+                                  Em aberto{" "}
+                                  {money(
+                                    Math.max(
+                                      0,
+                                      n(c.total_centavos) - n(c.pago_centavos),
+                                    ),
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <EmptyState
+                          title="Nenhum cotista neste período"
+                          text="Selecione outros meses para consultar o balanço."
+                        />
+                      )}
+                    </div>
+                  </section>
+                </>
+              )}
+
+              {tab === "graficos" && (
+                <>
+                  <div className="sf-analysis-summary">
+                    <div>
+                      <span className="sf-caption">
+                        CUSTO RATEADO NO PERÍODO
+                      </span>
+                      <strong className="sf-analysis-value">
+                        {money(analysisTotal)}
+                      </strong>
+                      <p>
+                        {periodLabel(months)} · {analysisRows.length}{" "}
+                        lançamentos
+                      </p>
+                    </div>
+                    <div className="sf-comparison">
+                      {variation !== null ? (
+                        <span
+                          className={`sf-trend ${variation <= 0 ? "is-down" : ""}`}
+                        >
+                          {variation <= 0 ? (
+                            <ArrowDownLeft size={17} />
+                          ) : (
+                            <ArrowUpRight size={17} />
+                          )}
+                          {pct(Math.abs(variation))}{" "}
+                          {variation <= 0 ? "menor" : "maior"}
+                        </span>
+                      ) : (
+                        <span className="sf-muted">Sem base para variação</span>
+                      )}
+                      <small>
+                        vs. {previousMonths.map((m) => mesLabel(m)).join(", ")}
+                      </small>
+                      <span className="sf-muted">
+                        {money(priorTotal)} no período anterior
+                      </span>
+                    </div>
+                  </div>
+                  <div className="sf-stat-grid sf-analysis-stats">
+                    <Metric
+                      label="Média por mês"
+                      value={money(analysisTotal / months.length)}
+                      hint="Inclui meses sem lançamentos"
+                    />
+                    <Metric
+                      label="Média por lançamento"
+                      value={money(
+                        analysisRows.length
+                          ? analysisTotal / analysisRows.length
+                          : 0,
+                      )}
+                      hint="Sua parcela nas despesas"
+                    />
+                    <Metric
+                      label="Ticket médio · viagem"
+                      value={money(
+                        travelRows.length
+                          ? sum(travelRows, (d) => d.valor_rateado_centavos) /
+                              travelRows.length
+                          : 0,
+                      )}
+                      hint={`${travelRows.length} lançamentos classificados por descrição`}
+                    />
+                    <Metric
+                      label="Ticket médio · combustível"
+                      value={money(
+                        combustionRows.length
+                          ? sum(
+                              combustionRows,
+                              (d) => d.valor_rateado_centavos,
+                            ) / combustionRows.length
+                          : 0,
+                      )}
+                      hint={`${combustionRows.length} lançamentos classificados por descrição`}
+                    />
+                  </div>
+                  <div className="sf-analysis-grid">
+                    <section className="sf-panel">
+                      <SectionTitle
+                        title="Evolução de custos"
+                        caption="Histórico e períodos comparados"
+                        aside={
+                          <div className="sf-chart-legend">
+                            <span>
+                              <i />
+                              Rateado
+                            </span>
+                            <span>
+                              <i />
+                              Pago
+                            </span>
+                          </div>
+                        }
+                      />
+                      <CostChart series={series} hidden={hidden} />
+                    </section>
+                    <section className="sf-panel">
+                      <SectionTitle
+                        title="Por categoria"
+                        caption={periodLabel(months)}
+                      />
+                      <div className="sf-category-list">
+                        {categories.length ? (
+                          categories.map(([name, value], index) => (
+                            <div className="sf-category" key={name}>
+                              <div>
+                                <span>
+                                  <small>
+                                    {String(index + 1).padStart(2, "0")}
+                                  </small>
+                                  {name}
+                                </span>
+                                <strong>{money(value)}</strong>
+                              </div>
+                              <div className="sf-progress">
+                                <i
+                                  style={{
+                                    width: `${analysisTotal > 0 ? Math.max(0, Math.min(100, (value / analysisTotal) * 100)) : 0}%`,
+                                  }}
+                                />
+                              </div>
+                              <small>
+                                {pct(
+                                  analysisTotal > 0
+                                    ? (value / analysisTotal) * 100
+                                    : 0,
+                                )}{" "}
+                                do total
+                              </small>
+                            </div>
+                          ))
+                        ) : (
+                          <EmptyState
+                            title="Sem custos no período"
+                            text="Experimente selecionar outros meses."
+                          />
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                </>
+              )}
+
+              {tab === "abastecimentos" && (
+                <div className="sf-stat-grid">
+                  <Metric
+                    label="Total abastecido"
+                    value={`${qty(liters)} L`}
+                    hint={`${selectedFuel.length} abastecimentos encontrados`}
+                  />
+                  <Metric
+                    label="Valor total"
+                    value={money(fuelTotal)}
+                    hint="Valor integral dos abastecimentos"
+                  />
+                  <Metric
+                    label="Preço médio por litro"
+                    value={money(liters > 0 ? fuelTotal / liters : 0)}
+                    hint="Média ponderada por volume"
+                  />
+                </div>
+              )}
+
+              {tab !== "graficos" && (
+                <section className="sf-panel sf-ledger">
+                  <SectionTitle
+                    title={
+                      tab === "abastecimentos"
+                        ? "Abastecimentos"
+                        : tab === "balanco"
+                          ? "Detalhamento dos rateios"
+                          : "Seus lançamentos"
+                    }
+                    caption={
+                      allPending
+                        ? "Pendências de todos os meses"
+                        : periodLabel(months)
+                    }
+                    aside={
+                      <span className="sf-counter">
+                        {tab === "abastecimentos"
+                          ? selectedFuel.length
+                          : tab === "balanco"
+                            ? selectedBalance.length
+                            : expenses.length}
+                      </span>
+                    }
+                  />
+                  <div className="sf-toolbar">
+                    <label className="sf-search">
+                      <Search size={17} />
+                      <input
+                        aria-label="Buscar lançamentos"
+                        placeholder={
+                          tab === "abastecimentos"
+                            ? "Fornecedor, aeronave ou voo"
+                            : "Buscar nos lançamentos"
+                        }
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                      />
+                      {query && (
+                        <button
+                          type="button"
+                          aria-label="Limpar busca"
+                          onClick={() => setQuery("")}
+                        >
+                          <X size={15} />
+                        </button>
+                      )}
+                    </label>
+                    <button
+                      type="button"
+                      className={`sf-button ${filterCount ? "sf-filter-active" : ""}`}
+                      onClick={() => setFiltersOpen(true)}
+                    >
+                      <SlidersHorizontal size={16} />
+                      Filtros
+                      {filterCount > 0 && (
+                        <span className="sf-filter-count">{filterCount}</span>
+                      )}
+                    </button>
+                  </div>
+                  {(query || filterCount > 0) && (
+                    <div className="sf-active-filters">
+                      <span>
+                        Resultados filtrados{aircraft ? ` · ${aircraft}` : ""}
+                        {category ? ` · ${category}` : ""}
+                        {status !== "todos"
+                          ? ` · ${STATUS_OPTIONS.find((s) => s.value === status)?.label}`
+                          : ""}
+                      </span>
+                      <button
+                        type="button"
+                        className="sf-text-button"
+                        onClick={resetFilters}
+                      >
+                        Limpar
+                      </button>
+                    </div>
+                  )}
+                  {tab === "abastecimentos" ? (
+                    <div className="sf-fuel-list">
+                      {selectedFuel.length ? (
+                        selectedFuel.slice(0, visible).map((a) => (
+                          <FuelCard
+                            key={a.id}
+                            item={a}
+                            money={money}
+                            onDocument={(type) =>
+                              setDocumentPath(
+                                `abastecimentos/${encodeURIComponent(a.id)}/arquivo/${encodeURIComponent(type)}`,
+                              )
+                            }
+                            onReceipt={() =>
+                              setTarget({
+                                tipo: "abastecimento",
+                                id: a.id,
+                                titulo:
+                                  `Abastecimento ${a.fornecedor || a.local || ""} ${data(a.data)}`.trim(),
+                                valor: money(a.valor_total_centavos),
+                              })
+                            }
+                          />
+                        ))
+                      ) : (
+                        <EmptyState
+                          title="Nenhum abastecimento encontrado"
+                          text="Altere o período ou limpe os filtros."
+                          clear={
+                            query || filterCount ? resetFilters : undefined
+                          }
+                        />
+                      )}
+                    </div>
+                  ) : (
+                    <ExpenseList
+                      rows={(tab === "balanco"
+                        ? selectedBalance
+                        : orderedExpenses
+                      ).slice(0, visible)}
+                      money={money}
+                      onSelect={setSelected}
+                      requests={
+                        tab === "balanco" ? new Set<string>() : requests
+                      }
+                      balance={tab === "balanco"}
+                    />
+                  )}
+                  {(tab === "abastecimentos"
+                    ? selectedFuel.length
+                    : tab === "balanco"
+                      ? selectedBalance.length
+                      : expenses.length) > visible && (
+                    <button
+                      type="button"
+                      className="sf-panel-link"
+                      onClick={() => setVisible((v) => v + 12)}
+                    >
+                      Carregar mais <ChevronDown size={16} />
+                    </button>
+                  )}
+                  <footer className="sf-ledger-footer">
+                    <CheckCircle2 size={13} />
+                    {tab === "abastecimentos"
+                      ? "Valores integrais de abastecimento; consulte seu rateio no balanço."
+                      : "Valores correspondem à sua cota."}
+                  </footer>
+                </section>
+              )}
+            </>
+          )}
+        </main>
+        <footer className="sf-page-footer">
+          <span>SHARE BRASIL</span>
+          <span>Clareza em cada etapa do seu voo.</span>
+        </footer>
+      </div>
+
+      <Sheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Ajustar resultados"
+        description="Os filtros alteram a lista e o CSV exportado."
+      >
+        <div className="sf-filter-form">
+          <label>
+            Status
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as Status)}
+            >
+              {STATUS_OPTIONS.filter(
+                (s) =>
+                  (tab !== "abastecimentos" || s.value !== "atrasado") &&
+                  (tab !== "balanco" ||
+                    (s.value !== "atrasado" && s.value !== "enviado")),
+              ).map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {tab !== "balanco" && (
+            <label>
+              Aeronave
+              <select
+                value={aircraft}
+                onChange={(e) => setAircraft(e.target.value)}
+              >
+                <option value="">Todas as aeronaves</option>
+                {aircraftOptions.map((a) => (
+                  <option key={a}>{a}</option>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-
-      <DocumentoDialog path={documento} onClose={() => setDocumento(null)} />
-      <ComprovanteDialog alvo={alvo} onClose={() => setAlvo(null)} />
-    </div>
-  );
-}
-
-type Abast = import("@/lib/portal-types").Abastecimento;
-
-function Anexos({ a, onAbrir }: { a: Abast; onAbrir: (id: string, tipo: string) => void }) {
-  const itens = [
-    { tipo: "comanda", tem: a.tem_comanda, label: "Comanda" },
-    { tipo: "nota", tem: a.tem_nota, label: "Nota fiscal" },
-    { tipo: "boleto", tem: a.tem_boleto, label: "Boleto" },
-  ];
-  return (
-    <div className="flex flex-wrap gap-1">
-      {itens.map((i) =>
-        i.tem ? (
-          <button
-            key={i.tipo}
-            type="button"
-            onClick={() => onAbrir(a.id, i.tipo)}
-            className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-background px-1.5 py-1 text-[10px] font-medium leading-none text-foreground/80 hover:bg-surface-2"
-            title={`Abrir ${i.label}`}
-            aria-label={`Abrir ${i.label}`}
-          >
-            {i.tipo === "comanda" ? <ClipboardList className="size-3 shrink-0 text-sky" /> : null}
-            {i.tipo === "nota" ? <FileText className="size-3 shrink-0 text-destructive" /> : null}
-            {i.tipo === "boleto" ? <Download className="size-3 shrink-0 text-warning" /> : null}
-            {i.label}
+              </select>
+            </label>
+          )}
+          {tab !== "abastecimentos" && (
+            <label>
+              Categoria
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                <option value="">Todas as categorias</option>
+                {categoryOptions.map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {tab === "visao" && (
+            <label>
+              Ordenar por
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as Sort)}
+              >
+                <option value="recente">Mais recentes</option>
+                <option value="vencimento">Próximo vencimento</option>
+                <option value="maior">Maior valor</option>
+                <option value="menor">Menor valor</option>
+              </select>
+            </label>
+          )}
+        </div>
+        <div className="sf-sheet-actions">
+          <button type="button" className="sf-button" onClick={resetFilters}>
+            Limpar filtros
           </button>
-        ) : null,
-      )}
+          <button
+            type="button"
+            className="sf-button sf-primary"
+            onClick={() => setFiltersOpen(false)}
+          >
+            Ver resultados
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </Sheet>
+      <Sheet
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title="Detalhes do lançamento"
+        description={selected ? titleOf(selected) : undefined}
+      >
+        {selected && (
+          <>
+            <div className="sf-detail-total">
+              <span>Sua parcela</span>
+              <strong>{money(selected.valor_rateado_centavos)}</strong>
+              <Badge
+                status={selected.status}
+                sent={
+                  tab === "visao" &&
+                  !pago(selected.status) &&
+                  requests.has(selected.id)
+                }
+              />
+            </div>
+            <dl className="sf-details">
+              <Detail
+                label="Categoria"
+                value={selected.categoria_nome || "—"}
+              />
+              <Detail label="Emissão" value={data(selected.data_emissao)} />
+              <Detail label="Vencimento" value={data(dueOf(selected))} />
+              <Detail
+                label="Pago"
+                value={money(selected.valor_pago_real_centavos)}
+              />
+              <Detail
+                label="Saldo deste lançamento"
+                value={money(restante(selected))}
+              />
+              {"matricula_registro" in selected && (
+                <Detail
+                  label="Aeronave"
+                  value={String(selected.matricula_registro || "—")}
+                />
+              )}
+              {"fornecedor" in selected && (
+                <Detail
+                  label="Fornecedor"
+                  value={String(selected.fornecedor || "—")}
+                />
+              )}
+              {"pago_por" in selected && (
+                <Detail
+                  label="Pago por"
+                  value={String(
+                    selected.pago_por ||
+                      (selected.pago_diretamente ? "Pagamento direto" : "—"),
+                  )}
+                />
+              )}
+              {"valor_total_centavos" in selected && (
+                <Detail
+                  label="Valor integral"
+                  value={money(selected.valor_total_centavos)}
+                />
+              )}
+              {"percentual_uso" in selected && (
+                <Detail
+                  label="Percentual de uso"
+                  value={
+                    selected.percentual_uso == null
+                      ? "—"
+                      : pct(n(selected.percentual_uso))
+                  }
+                />
+              )}
+            </dl>
+            {tab === "visao" &&
+              !pago(selected.status) &&
+              !requests.has(selected.id) &&
+              !settlements.isLoading &&
+              !settlements.error && (
+                <div className="sf-detail-action">
+                  <UploadReceipt
+                    id={selected.id}
+                    title={titleOf(selected)}
+                    onUploaded={() => {
+                      void financial.refetch();
+                      void settlements.refetch();
+                      void balance.refetch();
+                    }}
+                  />
+                  <p>
+                    Anexe o comprovante. A quitação depende da conferência da
+                    Share Brasil.
+                  </p>
+                </div>
+              )}
+          </>
+        )}
+      </Sheet>
+      <DocumentoDialog
+        path={documentPath}
+        onClose={() => setDocumentPath(null)}
+      />
+      <ComprovanteDialog alvo={target} onClose={() => setTarget(null)} />
     </div>
   );
 }
 
-function SolicitarBaixa({ id, titulo }: { id: string; titulo: string }) {
+const STATUS_OPTIONS: { value: Status; label: string }[] = [
+  { value: "todos", label: "Todos os status" },
+  { value: "aberto", label: "Em aberto" },
+  { value: "atrasado", label: "Vencidos" },
+  { value: "pago", label: "Pagos" },
+  { value: "enviado", label: "Aguardando conferência" },
+];
+function Metric({
+  label,
+  value,
+  hint,
+  positive,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  positive?: boolean;
+}) {
+  return (
+    <section className="sf-panel sf-stat">
+      <span>{label}</span>
+      <strong className={positive ? "sf-positive" : ""}>{value}</strong>
+      <small>{hint}</small>
+    </section>
+  );
+}
+function SectionTitle({
+  title,
+  caption,
+  aside,
+}: {
+  title: string;
+  caption?: string;
+  aside?: ReactNode;
+}) {
+  return (
+    <div className="sf-section-heading">
+      <div>
+        <h2>{title}</h2>
+        {caption && <p>{caption}</p>}
+      </div>
+      {aside}
+    </div>
+  );
+}
+function Detail({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+function Badge({
+  status = "PENDENTE",
+  sent,
+}: {
+  status?: unknown;
+  sent?: boolean;
+}) {
+  const isPaid = pago(status);
+  return (
+    <span
+      className={`sf-badge ${isPaid ? "is-paid" : sent ? "is-sent" : "is-pending"}`}
+    >
+      {isPaid ? <Check size={11} /> : <span className="sf-dot" />}
+      {isPaid ? "Pago" : sent ? "Em análise" : "Em aberto"}
+    </span>
+  );
+}
+function EmptyState({
+  title,
+  text = "Altere o período ou os filtros para consultar outros resultados.",
+  clear,
+}: {
+  title: string;
+  text?: string;
+  clear?: () => void;
+}) {
+  return (
+    <div className="sf-empty">
+      <span className="sf-icon-tile">
+        <Search size={23} />
+      </span>
+      <h3>{title}</h3>
+      <p>{text}</p>
+      {clear && (
+        <button type="button" className="sf-button" onClick={clear}>
+          Limpar filtros
+        </button>
+      )}
+    </div>
+  );
+}
+function LoadingState() {
+  return (
+    <div
+      className="sf-loading"
+      role="status"
+      aria-label="Carregando dados financeiros"
+    >
+      <div className="sf-skeleton sf-skeleton-hero" />
+      <div className="sf-skeleton sf-skeleton-list" />
+      <span className="sf-sr-only">Carregando dados financeiros…</span>
+    </div>
+  );
+}
+function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
+  return (
+    <div className="sf-panel sf-error" role="alert">
+      <RefreshCw size={25} />
+      <h2>Não foi possível carregar os dados</h2>
+      <p>{mensagemErro(error)}</p>
+      <button type="button" className="sf-button sf-primary" onClick={retry}>
+        Tentar novamente
+      </button>
+    </div>
+  );
+}
+
+function Sheet({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    if (!open) {
+      if (node.open) node.close();
+      return;
+    }
+    if (!node.open) node.showModal();
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = oldOverflow;
+      if (node.open) node.close();
+    };
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      className="sf-sheet"
+      aria-labelledby={`${id}-title`}
+      aria-describedby={description ? `${id}-description` : undefined}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom
+          )
+            onClose();
+        }
+      }}
+    >
+      <div className="sf sf-sheet-inner">
+        <div className="sf-sheet-handle" />
+        <header className="sf-sheet-header">
+          <div>
+            <h2 id={`${id}-title`}>{title}</h2>
+            {description && <p id={`${id}-description`}>{description}</p>}
+          </div>
+          <button
+            type="button"
+            className="sf-icon-button"
+            aria-label="Fechar painel"
+            onClick={onClose}
+          >
+            <X size={19} />
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+function PeriodPicker({
+  months,
+  currentMonth,
+  onChange,
+}: {
+  months: string[];
+  currentMonth: string;
+  onChange: (value: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(months);
+  const options = [
+    ...new Set([...ultimosMeses(18, `${currentMonth}-01`), ...months]),
+  ]
+    .sort()
+    .reverse();
+  const first = [...months].sort()[0]!;
+  return (
+    <>
+      <button
+        type="button"
+        className="sf-button sf-period"
+        onClick={() => {
+          setDraft(months);
+          setOpen(true);
+        }}
+      >
+        <span>{periodLabel(months)}</span>
+        <ChevronDown size={15} />
+      </button>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Período de consulta"
+        description="Escolha um ou mais meses. A seleção vale para todas as seções."
+      >
+        <div className="sf-period-shortcuts">
+          {[
+            { label: "Este mês", count: 1 },
+            { label: "3 meses", count: 3 },
+            { label: "6 meses", count: 6 },
+            { label: "12 meses", count: 12 },
+          ].map((item) => (
+            <button
+              type="button"
+              className="sf-button"
+              key={item.count}
+              onClick={() =>
+                setDraft(ultimosMeses(item.count, `${currentMonth}-01`))
+              }
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="sf-months">
+          {options.map((m) => (
+            <button
+              type="button"
+              key={m}
+              aria-pressed={draft.includes(m)}
+              className={draft.includes(m) ? "is-active" : ""}
+              onClick={() =>
+                setDraft((prev) =>
+                  prev.includes(m)
+                    ? prev.length > 1
+                      ? prev.filter((v) => v !== m)
+                      : prev
+                    : [...prev, m],
+                )
+              }
+            >
+              <span>{mesLabel(m)}</span>
+              {draft.includes(m) && <Check size={14} />}
+            </button>
+          ))}
+        </div>
+        <div className="sf-sheet-actions">
+          <button
+            type="button"
+            className="sf-button"
+            onClick={() => setDraft([previousMonth(first)])}
+          >
+            <ChevronLeft size={15} />
+            Mês anterior
+          </button>
+          <button
+            type="button"
+            className="sf-button sf-primary"
+            onClick={() => {
+              onChange([...draft].sort());
+              setOpen(false);
+            }}
+          >
+            Aplicar período
+            <Check size={15} />
+          </button>
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+function ExpenseList({
+  rows,
+  money,
+  onSelect,
+  requests,
+  balance,
+}: {
+  rows: (Despesa | LancamentoBalanco)[];
+  money: (value: unknown) => string;
+  onSelect: (row: Despesa | LancamentoBalanco) => void;
+  requests: Set<string>;
+  balance?: boolean;
+}) {
+  if (!rows.length) return <EmptyState title="Nenhum lançamento encontrado" />;
+  return (
+    <div className="sf-expenses">
+      <div className="sf-table-heading">
+        <span>Descrição / emissão</span>
+        <span>{balance ? "Fornecedor / responsável" : "Aeronave"}</span>
+        <span>Seu rateio</span>
+        <span>Status</span>
+        <span />
+      </div>
+      {rows.map((d) => (
+        <button
+          type="button"
+          key={d.id}
+          className="sf-expense-row"
+          onClick={() => onSelect(d)}
+          aria-label={`Ver detalhes de ${titleOf(d)}`}
+        >
+          <span className="sf-expense-name">
+            <span
+              className={`sf-expense-icon ${pago(d.status) ? "is-paid" : ""}`}
+            >
+              {pago(d.status) ? (
+                <ArrowDownLeft size={18} />
+              ) : (
+                <ArrowUpRight size={18} />
+              )}
+            </span>
+            <span>
+              <strong>{titleOf(d)}</strong>
+              <small>
+                {data(d.data_emissao)} · {d.categoria_nome || "Outros"}
+              </small>
+            </span>
+          </span>
+          <span className="sf-expense-aircraft">
+            {balance && "fornecedor" in d ? (
+              <>
+                {d.fornecedor || "—"}
+                <small>{d.pago_por || "Responsável não informado"}</small>
+              </>
+            ) : "matricula_registro" in d ? (
+              String(d.matricula_registro || "—")
+            ) : (
+              "—"
+            )}
+          </span>
+          <span className="sf-expense-value">
+            <strong>{money(d.valor_rateado_centavos)}</strong>
+            <small>
+              {restante(d) > 0 ? `Aberto ${money(restante(d))}` : "Quitado"}
+            </small>
+          </span>
+          <span className="sf-expense-status">
+            <Badge
+              status={d.status}
+              sent={!pago(d.status) && requests.has(d.id)}
+            />
+          </span>
+          <ChevronRight size={15} className="sf-row-chevron" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function UploadReceipt({
+  id,
+  title,
+  onUploaded,
+}: {
+  id: string;
+  title: string;
+  onUploaded: () => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
+  const lock = useRef(false);
   const { upload, enviando } = useUploadComprovante();
-  async function enviar(arquivo: File) {
+  async function send(file: File) {
+    if (lock.current) return;
+    lock.current = true;
     try {
-      await upload({ arquivo, tipo: "rateio", id });
-      toast.success("Baixa solicitada", {
-        description: `${titulo} aguarda conferência da Share Brasil.`,
+      await upload({ arquivo: file, tipo: "rateio", id });
+      onUploaded();
+      toast.success("Comprovante enviado", {
+        description: `${title} aguarda conferência da Share Brasil.`,
       });
-    } catch (e) {
-      toast.error(e instanceof Error && !("code" in e) ? e.message : mensagemErro(e));
+    } catch (error) {
+      toast.error(
+        error instanceof Error && !("code" in error)
+          ? error.message
+          : mensagemErro(error),
+      );
+    } finally {
+      lock.current = false;
     }
   }
-
   return (
     <>
       <input
         ref={input}
         type="file"
         accept={COMPROVANTE_ACCEPT}
-        className="hidden"
+        className="sf-sr-only"
+        tabIndex={-1}
+        aria-label={`Selecionar comprovante de ${title}`}
         onChange={(e) => {
-          const arquivo = e.target.files?.[0];
+          const file = e.target.files?.[0];
           e.target.value = "";
-          if (arquivo) void enviar(arquivo);
+          if (file) void send(file);
         }}
       />
       <button
         type="button"
+        className="sf-button sf-receipt"
         disabled={enviando}
         onClick={() => input.current?.click()}
-        className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-70"
       >
-        {enviando ? <Loader2 className="size-3 animate-spin" /> : <Upload className="size-3" />}
-        {enviando ? "Enviando…" : "Solicitar baixa"}
+        {enviando ? (
+          <Loader2 size={15} className="sf-spin" />
+        ) : (
+          <Upload size={15} />
+        )}
+        <span>{enviando ? "Enviando…" : "Enviar comprovante"}</span>
       </button>
     </>
   );
 }
 
-function AcaoAbast({ a, onComprovante }: { a: Abast; onComprovante: () => void }) {
-  const status = estaPago(
-    String(a.status || "")
-      .trim()
-      .toUpperCase(),
-  )
-    ? "PAGO"
-    : "PENDENTE";
+function FuelCard({
+  item: a,
+  money,
+  onDocument,
+  onReceipt,
+}: {
+  item: Abastecimento;
+  money: (value: unknown) => string;
+  onDocument: (type: string) => void;
+  onReceipt: () => void;
+}) {
+  const documents = [
+    { type: "comanda", present: a.tem_comanda, label: "Comanda" },
+    { type: "nota", present: a.tem_nota, label: "Nota fiscal" },
+    { type: "boleto", present: a.tem_boleto, label: "Boleto" },
+  ];
   return (
-    <div className="flex items-center gap-1.5 whitespace-nowrap">
-      <StatusBadge status={status} />
-      {status === "PENDENTE" &&
-        (a.baixa_solicitada ? (
-          <span
-            className="grid size-7 shrink-0 place-items-center rounded-lg bg-success/10 text-success"
-            title="Comprovante enviado; aguardando baixa"
-            aria-label="Comprovante enviado; aguardando baixa"
-          >
-            <CheckCircle2 className="size-3.5" />
+    <article className="sf-fuel-card">
+      <div className="sf-fuel-heading">
+        <span className="sf-icon-tile">
+          <Fuel size={20} />
+        </span>
+        <div>
+          <h3>{a.fornecedor || "Fornecedor não informado"}</h3>
+          <p>
+            {data(a.data)} · {a.matricula_registro || "Aeronave não informada"}
+          </p>
+        </div>
+        <Badge
+          status={a.status}
+          sent={!pago(a.status) && Boolean(a.baixa_solicitada)}
+        />
+      </div>
+      {a.voo_data && (
+        <div className="sf-flight">
+          <Plane size={15} />
+          <span>
+            {a.voo_origem || "—"}
+            <span className="sf-flight-line" />
+            {a.voo_destino || "—"}
           </span>
-        ) : (
+          <small>
+            {data(a.voo_data)}
+            {a.voo_numero ? ` · ${a.voo_numero}` : ""}
+          </small>
+        </div>
+      )}
+      <div className="sf-fuel-metrics">
+        <div>
+          <span>Volume · {a.tipo_combustivel || "Combustível"}</span>
+          <strong>{qty(n(a.litros))} L</strong>
+        </div>
+        <div>
+          <span>Valor integral</span>
+          <strong>{money(a.valor_total_centavos)}</strong>
+        </div>
+      </div>
+      {a.local && <p className="sf-fuel-location">{a.local}</p>}
+      <div className="sf-fuel-actions">
+        <div className="sf-documents">
+          {documents.some((d) => d.present) ? (
+            documents
+              .filter((d) => d.present)
+              .map((d) => (
+                <button
+                  type="button"
+                  className="sf-button"
+                  key={d.type}
+                  onClick={() => onDocument(d.type)}
+                >
+                  <FileText size={14} />
+                  {d.label}
+                </button>
+              ))
+          ) : (
+            <span className="sf-muted">Sem documentos anexados</span>
+          )}
+        </div>
+        {!pago(a.status) && !a.baixa_solicitada && (
           <button
             type="button"
-            onClick={onComprovante}
-            className="grid size-7 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary transition hover:bg-primary/20"
-            title="Enviar comprovante e solicitar baixa"
-            aria-label="Enviar comprovante e solicitar baixa"
+            className="sf-button sf-receipt"
+            onClick={onReceipt}
           >
-            <Upload className="size-3.5" />
+            <Upload size={14} />
+            Enviar comprovante
           </button>
-        ))}
+        )}
+      </div>
+    </article>
+  );
+}
+
+function CostChart({
+  series,
+  hidden,
+}: {
+  series: { month: string; label: string; total: number; paid: number }[];
+  hidden: boolean;
+}) {
+  const id = useId().replace(/:/g, "");
+  if (hidden)
+    return (
+      <div className="sf-chart-hidden">
+        <EyeOff size={24} />
+        <p>Os valores do gráfico estão ocultos.</p>
+      </div>
+    );
+  if (!series.some((s) => s.total || s.paid))
+    return <EmptyState title="Sem dados para o gráfico" />;
+  return (
+    <div className="sf-chart">
+      <div
+        className="sf-chart-canvas"
+        role="img"
+        aria-label="Evolução dos valores rateados e pagos por mês"
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart
+            data={series}
+            margin={{ top: 12, right: 18, bottom: 0, left: -8 }}
+          >
+            <defs>
+              <linearGradient id={`sf-area-${id}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#297b68" stopOpacity={0.14} />
+                <stop offset="100%" stopColor="#297b68" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid
+              stroke="#e9ebee"
+              vertical={false}
+              strokeDasharray="3 5"
+            />
+            <XAxis
+              dataKey="label"
+              tick={{ fontSize: 11, fill: "#757b85" }}
+              axisLine={false}
+              tickLine={false}
+              minTickGap={28}
+              tickMargin={12}
+            />
+            <YAxis
+              tick={{ fontSize: 10, fill: "#757b85" }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={(v: number) =>
+                compactoCentavos(v).replace("R$", "")
+              }
+              width={57}
+            />
+            <Tooltip
+              contentStyle={{
+                background: "#fff",
+                color: "#202830",
+                border: "1px solid #e6e8ec",
+                borderRadius: 14,
+                boxShadow: "0 8px 30px #18283012",
+                fontSize: 12,
+              }}
+              formatter={(value) => centavos(n(value))}
+            />
+            <Area
+              type="monotone"
+              dataKey="total"
+              name="Rateado"
+              stroke="#297b68"
+              strokeWidth={2.5}
+              fill={`url(#sf-area-${id})`}
+              isAnimationActive={false}
+            />
+            <Area
+              type="monotone"
+              dataKey="paid"
+              name="Pago"
+              stroke="#9ca9bc"
+              strokeWidth={1.8}
+              strokeDasharray="4 4"
+              fill="transparent"
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      <details className="sf-chart-data">
+        <summary>Consultar valores do gráfico</summary>
+        <table>
+          <caption>Histórico mensal</caption>
+          <thead>
+            <tr>
+              <th>Mês</th>
+              <th>Rateado</th>
+              <th>Pago</th>
+            </tr>
+          </thead>
+          <tbody>
+            {series.map((s) => (
+              <tr key={s.month}>
+                <td>{s.label}</td>
+                <td>{centavos(s.total)}</td>
+                <td>{centavos(s.paid)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </div>
   );
 }
 
-function AbastCard({
-  a,
-  onComprovante,
-  onAbrir,
-}: {
-  a: Abast;
-  onComprovante: () => void;
-  onAbrir: (id: string, tipo: string) => void;
-}) {
-  return (
-    <li className="panel space-y-2 p-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">
-            {data(a.data)} · {a.fornecedor || "Fornecedor —"}
-          </p>
-          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-            {a.matricula_registro || "Aeronave —"}
-          </p>
-        </div>
-        <AcaoAbast a={a} onComprovante={onComprovante} />
-      </div>
-      {a.voo_data ? (
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Plane className="size-3.5 shrink-0 text-primary" />
-          Voo {data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}
-          {a.voo_numero ? ` · ${a.voo_numero}` : ""}
-        </p>
-      ) : null}
-      <div className="flex items-center gap-2 text-xs">
-        <span className="text-muted-foreground">{a.tipo_combustivel || "—"}</span>
-        <span className="num text-muted-foreground">
-          {Number(a.litros || 0).toLocaleString("pt-BR")} L
-        </span>
-        <span className="num ml-auto text-sm font-semibold">
-          {centavos(a.valor_total_centavos)}
-        </span>
-      </div>
-      {a.local && <p className="text-xs text-muted-foreground">Local: {a.local}</p>}
-      <Anexos a={a} onAbrir={onAbrir} />
-    </li>
-  );
+const STYLES = String.raw`
+/* CSS deliberadamente isolado: não altera a navegação nem o tema do portal. */
+.sf {
+  --sf-ink: #202832;
+  --sf-muted: #737b86;
+  --sf-line: #e9ebee;
+  --sf-green: #226a58;
+  --sf-bg: #f5f6f8;
+  color: var(--sf-ink);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+  container-type: inline-size;
+  min-width: 0;
+  background: var(--sf-bg);
+  isolation: isolate;
 }
-
-function pctTxt(v: number | null | undefined) {
-  return v == null ? "—" : `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+.sf * {
+  box-sizing: border-box;
 }
+.sf button,
+.sf input,
+.sf select {
+  font: inherit;
+  color: inherit;
+}
+.sf button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.sf button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.sf button:focus-visible,
+.sf input:focus-visible,
+.sf select:focus-visible,
+.sf summary:focus-visible {
+  outline: 3px solid #4d917c;
+  outline-offset: 3px;
+}
+.sf h1,
+.sf h2,
+.sf h3,
+.sf p {
+  margin: 0;
+}
+.sf button {
+  transition:
+    background 0.18s,
+    color 0.18s,
+    transform 0.18s,
+    box-shadow 0.18s;
+}
+.sf button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.sf-page {
+  max-width: 1440px;
+  padding: 42px clamp(20px, 4.2%, 64px) 28px;
+  margin: auto;
+}
+.sf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 32px;
+}
+.sf-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  font-weight: 650;
+  color: var(--sf-muted);
+}
+.sf-eyebrow span {
+  color: #bac0c7;
+  margin: 0 3px;
+}
+.sf-header h1 {
+  font-size: 40px;
+  letter-spacing: -0.055em;
+  font-weight: 650;
+  line-height: 1.15;
+  margin: 13px 0 8px;
+}
+.sf-header h1 > span {
+  color: var(--sf-green);
+}
+.sf-header p {
+  font-size: 13px;
+  color: var(--sf-muted);
+}
+.sf-header > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.sf-eyebrow {
+  flex-wrap: wrap;
+}
+.sf-header-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sf-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 1px solid var(--sf-line);
+  border-radius: 14px;
+  background: #fff;
+}
+.sf-icon-button:hover {
+  background: #edf0f2;
+}
+.sf-button {
+  border: 1px solid #e1e5e9;
+  background: #fff;
+  border-radius: 11px;
+  min-height: 44px;
+  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12px !important;
+  font-weight: 550;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.sf-button:hover {
+  background: #f3f5f6;
+  border-color: #d2d8dc;
+}
+.sf-primary {
+  background: #243b35 !important;
+  color: #fff !important;
+  border-color: #243b35 !important;
+}
+.sf-primary:hover {
+  background: #315046 !important;
+}
+.sf-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 26px;
+}
+.sf-tabs {
+  display: flex;
+  gap: 3px;
+  background: #e9ecef;
+  border: 1px solid #e4e7eb;
+  padding: 4px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.sf-tabs button {
+  border: 0;
+  background: transparent;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 10px 17px;
+  border-radius: 10px;
+  color: #747c86;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.sf-tabs button.is-active {
+  background: #fff;
+  color: #253b34;
+  box-shadow: 0 1px 5px #202d3a12;
+}
+.sf-tabs button:hover:not(.is-active) {
+  color: #243b35;
+  background: #ffffff60;
+}
+.sf-label-mobile {
+  display: none;
+}
+.sf-period {
+  background: transparent;
+  text-transform: capitalize;
+  max-width: 100%;
+}
+.sf-period span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sf-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: sf-enter 0.32s ease-out;
+}
+.sf-overview-grid {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 22px;
+}
+.sf-panel {
+  background: #fff;
+  border: 1px solid var(--sf-line);
+  border-radius: 21px;
+  box-shadow: 0 2px 3px #19263102;
+  min-width: 0;
+  overflow: hidden;
+}
+.sf-wallet {
+  border-radius: 21px;
+  background: #233b35;
+  color: #fff;
+  padding: 27px 30px;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+.sf-wallet:after {
+  content: "";
+  position: absolute;
+  width: 245px;
+  height: 245px;
+  border: 1px solid #ffffff0b;
+  border-radius: 50%;
+  right: -90px;
+  top: -92px;
+  box-shadow:
+    0 0 0 37px #ffffff03,
+    0 0 0 74px #ffffff03;
+  pointer-events: none;
+}
+.sf-wallet-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #a9c3b9;
+}
+.sf-caption {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  font-weight: 600;
+}
+.sf-wallet-period {
+  text-transform: capitalize;
+  color: #d1ded9;
+  font-size: 12px;
+  margin-top: 20px;
+}
+.sf-big-money {
+  font-size: clamp(30px, 3.2vw, 43px);
+  line-height: 1.15;
+  font-weight: 550;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.sf-wallet-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 20px;
+  margin-top: 25px;
+}
+.sf-wallet-footer > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sf-wallet-footer span {
+  font-size: 11px;
+  color: #b4c8c0;
+}
+.sf-wallet-footer strong {
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sf-wallet-percent {
+  width: 35%;
+  min-width: 90px;
+  text-align: right;
+}
+.sf-progress {
+  height: 4px;
+  background: #edf0f2;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.sf-progress i {
+  display: block;
+  height: 100%;
+  background: #377e69;
+  border-radius: 8px;
+  transition: width 0.6s cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+.sf-wallet .sf-progress {
+  background: #ffffff15;
+  margin-top: 9px;
+}
+.sf-wallet .sf-progress i {
+  background: #b9d7bf;
+}
+.sf-open-card {
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.sf-card-label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--sf-muted);
+}
+.sf-icon-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #f1f4f3;
+  color: #426858;
+  border-radius: 13px;
+  width: 42px;
+  height: 42px;
+}
+.sf-metric {
+  font-size: 34px;
+  letter-spacing: -0.05em;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  margin: 17px 0 6px;
+  overflow-wrap: anywhere;
+}
+.sf-open-card > p {
+  font-size: 11px;
+  color: var(--sf-muted);
+}
+.sf-health {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 20px;
+  color: #39775d;
+  font-size: 11px;
+}
+.sf-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 100%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.sf-health.is-warning {
+  color: #9b692c;
+}
+.sf-section-heading {
+  padding: 24px 25px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sf-section-heading h2 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.sf-section-heading p {
+  color: var(--sf-muted);
+  font-size: 11px;
+  margin-top: 5px;
+  text-transform: none;
+}
+.sf-counter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 25px;
+  background: #f0f2f4;
+  color: #737e8a;
+  border-radius: 8px;
+  font-size: 11px;
+  padding: 0 7px;
+  font-variant-numeric: tabular-nums;
+}
+.sf-payment {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 25px;
+  border-top: 1px solid #f0f1f3;
+}
+.sf-payment-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 37px;
+  height: 37px;
+  background: #f2f4f6;
+  color: #778895;
+  border-radius: 12px;
+}
+.sf-payment-icon.is-late {
+  background: #fcf3e9;
+  color: #a67537;
+}
+.sf-payment-info {
+  flex: 1;
+  min-width: 0;
+}
+.sf-text-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 12px !important;
+  font-weight: 550;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sf-text-button:hover {
+  color: var(--sf-green);
+  text-decoration: underline;
+}
+.sf-payment-info > span {
+  display: block;
+  font-size: 10px;
+  color: var(--sf-muted);
+  margin-top: 4px;
+}
+.sf-payment > strong {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sf-receipt {
+  background: #edf4f0;
+  color: #346652 !important;
+  border-color: transparent;
+  font-size: 11px !important;
+}
+.sf-receipt:hover {
+  background: #e0eee6;
+  border-color: transparent;
+}
+.sf-panel-link {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--sf-line);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  color: #4e6a60 !important;
+  font-size: 11px !important;
+  font-weight: 550;
+}
+.sf-panel-link:hover {
+  background: #f5f8f6;
+}
+.sf-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.sf-stat {
+  padding: 23px 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.sf-stat > span {
+  font-size: 12px;
+  color: #727d87;
+}
+.sf-stat strong {
+  font-size: 27px;
+  font-weight: 550;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sf-stat small {
+  font-size: 10px;
+  color: var(--sf-muted);
+}
+.sf-positive {
+  color: #29745b !important;
+}
+.sf-toolbar {
+  display: flex;
+  gap: 12px;
+  padding: 0 25px 20px;
+}
+.sf-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  background: #f6f7f9;
+  border: 1px solid #eceef1;
+  border-radius: 11px;
+  min-width: 0;
+  padding: 0 13px;
+  color: #8a929a;
+  min-height: 44px;
+}
+.sf-search input {
+  width: 100%;
+  min-width: 0;
+  outline: 0;
+  background: transparent;
+  border: 0;
+  font-size: 12px;
+  color: var(--sf-ink);
+  padding: 11px 0;
+}
+.sf-search input::placeholder {
+  color: #9198a1;
+}
+.sf-search:focus-within {
+  outline: 2px solid #659d88;
+  outline-offset: 1px;
+}
+.sf-search input:focus-visible {
+  outline: 0;
+}
+.sf-search button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  width: 24px;
+  height: 30px;
+  padding: 0;
+}
+.sf-filter-active {
+  border-color: #95b7a6;
+  background: #f2f8f4;
+}
+.sf-filter-count {
+  background: #2f6351;
+  color: #fff;
+  font-size: 10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+}
+.sf-active-filters {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 0 25px 16px;
+  color: var(--sf-muted);
+  font-size: 11px;
+}
+.sf-active-filters button {
+  color: var(--sf-green);
+  font-size: 11px !important;
+}
+.sf-table-heading,
+.sf-expense-row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr)
+    100px 15px;
+  gap: 18px;
+  align-items: center;
+  padding: 17px 25px;
+}
+.sf-table-heading {
+  background: #fafbfc;
+  border-top: 1px solid #eff1f3;
+  border-bottom: 1px solid #eff1f3;
+  color: #87909a;
+  font-size: 10px;
+}
+.sf-table-heading > span:nth-child(3) {
+  text-align: right;
+}
+.sf-expense-row {
+  background: #fff;
+  border: 0;
+  border-bottom: 1px solid #f0f1f3;
+  width: 100%;
+  text-align: left;
+  min-height: 86px;
+}
+.sf-expense-row:last-child {
+  border-bottom: 0;
+}
+.sf-expense-row:hover {
+  background: #f9fbfa;
+}
+.sf-expense-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.sf-expense-name > span:last-child {
+  min-width: 0;
+}
+.sf-expense-name strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-expense-name small,
+.sf-expense-value small,
+.sf-expense-aircraft small {
+  display: block;
+  color: var(--sf-muted);
+  font-size: 10px;
+  margin-top: 4px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.sf-expense-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  background: #f3f4f6;
+  border-radius: 11px;
+  color: #7c8794;
+}
+.sf-expense-icon.is-paid {
+  color: #4d7c69;
+  background: #f0f6f2;
+}
+.sf-expense-aircraft {
+  font-size: 11px;
+  color: #667481;
+  overflow-wrap: anywhere;
+}
+.sf-expense-value {
+  text-align: right;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.sf-expense-value strong {
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sf-row-chevron {
+  color: #a5adb4;
+}
+.sf-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 9px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.sf-badge.is-paid {
+  color: #528067;
+  background: #f0f6f1;
+}
+.sf-badge.is-pending {
+  color: #957544;
+  background: #faf5ed;
+}
+.sf-badge.is-sent {
+  color: #5b7795;
+  background: #eff4f9;
+}
+.sf-ledger-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 17px 20px;
+  color: #9098a1;
+  font-size: 10px;
+  background: #fcfcfd;
+  border-top: 1px solid #f0f1f3;
+  text-align: center;
+}
+.sf-owners {
+  padding: 0 25px 25px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.sf-owner {
+  padding: 19px;
+  border: 1px solid #e9ecee;
+  border-radius: 16px;
+  min-width: 0;
+}
+.sf-owner-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.sf-avatar {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  background: #eef1ef;
+  color: #40644f;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.sf-owner-heading > div:last-child {
+  min-width: 0;
+}
+.sf-owner-heading strong {
+  font-size: 12px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.sf-owner-heading span:not(.sf-you) {
+  display: block;
+  color: var(--sf-muted);
+  font-size: 10px;
+  margin-top: 3px;
+}
+.sf-you {
+  font-size: 9px;
+  font-weight: 500;
+  color: #4f7865;
+  background: #edf4ef;
+  border-radius: 4px;
+  padding: 2px 5px;
+  display: inline-block;
+}
+.sf-owner-values {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 20px 0 15px;
+}
+.sf-owner-values > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.sf-owner-values > div:last-child {
+  text-align: right;
+}
+.sf-owner-values span {
+  font-size: 10px;
+  color: var(--sf-muted);
+}
+.sf-owner-values strong {
+  font-size: 16px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.sf-owner-foot {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--sf-muted);
+  margin-top: 7px;
+}
+.sf-analysis-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 3px 5px;
+}
+.sf-analysis-summary .sf-caption {
+  color: var(--sf-muted);
+}
+.sf-analysis-value {
+  display: block;
+  font-size: 45px;
+  font-weight: 550;
+  letter-spacing: -0.055em;
+  line-height: 1.2;
+  margin: 12px 0 9px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sf-analysis-summary p {
+  font-size: 11px;
+  color: var(--sf-muted);
+  text-transform: capitalize;
+}
+.sf-comparison {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  max-width: 45%;
+  text-align: right;
+}
+.sf-comparison > small {
+  font-size: 10px;
+  color: var(--sf-muted);
+}
+.sf-comparison .sf-muted {
+  font-size: 11px;
+}
+.sf-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #9b6c39;
+  background: #fbf1e6;
+  border-radius: 7px;
+  padding: 5px 8px;
+}
+.sf-trend.is-down {
+  color: #397a59;
+  background: #eaf3ed;
+}
+.sf-analysis-grid {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 22px;
+}
+.sf-chart-legend {
+  display: flex;
+  gap: 12px;
+  color: var(--sf-muted);
+  font-size: 9px;
+}
+.sf-chart-legend span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sf-chart-legend i {
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: #297b68;
+}
+.sf-chart-legend span:last-child i {
+  background: #9ca9bc;
+}
+.sf-chart {
+  padding: 0 10px 18px;
+  min-width: 0;
+}
+.sf-chart-canvas {
+  height: 270px;
+  min-width: 0;
+}
+.sf-chart-data {
+  margin: 10px 15px 0;
+  font-size: 10px;
+  background: #fff;
+}
+.sf-chart-data[open] {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--sf-line);
+  padding: 10px;
+  border-radius: 10px;
+}
+.sf-chart-data summary {
+  cursor: pointer;
+  color: #577767;
+  min-height: 28px;
+}
+.sf-chart-data table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 10px;
+}
+.sf-chart-data td,
+.sf-chart-data th {
+  padding: 7px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+.sf-chart-data caption {
+  text-align: left;
+  padding: 8px;
+}
+.sf-chart-hidden {
+  height: 300px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: var(--sf-muted);
+  font-size: 12px;
+}
+.sf-category-list {
+  padding: 0 25px 25px;
+}
+.sf-category {
+  margin-bottom: 20px;
+}
+.sf-category:last-child {
+  margin-bottom: 0;
+}
+.sf-category > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 11px;
+  margin-bottom: 10px;
+}
+.sf-category > div:first-child > span {
+  overflow-wrap: anywhere;
+}
+.sf-category strong {
+  font-weight: 550;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sf-category small {
+  font-size: 9px;
+  color: #9098a1;
+}
+.sf-category > small {
+  display: block;
+  margin-top: 5px;
+}
+.sf-category span small {
+  display: inline-block;
+  width: 24px;
+  color: #99a1aa;
+}
+.sf-category .sf-progress {
+  height: 3px;
+}
+.sf-fuel-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0 25px 25px;
+}
+.sf-fuel-card {
+  border: 1px solid #e8ecee;
+  border-radius: 16px;
+  padding: 19px;
+  min-width: 0;
+}
+.sf-fuel-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sf-fuel-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+.sf-fuel-heading h3 {
+  font-size: 12px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.sf-fuel-heading p {
+  font-size: 10px;
+  color: var(--sf-muted);
+  margin-top: 4px;
+}
+.sf-fuel-heading .sf-icon-tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+.sf-flight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f7f8fa;
+  border-radius: 9px;
+  padding: 12px;
+  margin-top: 18px;
+  font-size: 11px;
+}
+.sf-flight > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.sf-flight small {
+  margin-left: auto;
+  font-size: 9px;
+  color: var(--sf-muted);
+}
+.sf-flight-line {
+  width: 26px;
+  height: 1px;
+  background: #b7c2c9;
+  position: relative;
+}
+.sf-flight-line:after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  border-top: 1px solid #b7c2c9;
+  border-right: 1px solid #b7c2c9;
+  transform: rotate(45deg);
+}
+.sf-fuel-metrics {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  margin: 20px 0;
+}
+.sf-fuel-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.sf-fuel-metrics > div:last-child {
+  text-align: right;
+}
+.sf-fuel-metrics span {
+  font-size: 10px;
+  color: var(--sf-muted);
+}
+.sf-fuel-metrics strong {
+  font-size: 20px;
+  font-weight: 550;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sf-fuel-location {
+  font-size: 10px;
+  color: var(--sf-muted);
+  margin-bottom: 13px !important;
+}
+.sf-fuel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 15px;
+  border-top: 1px solid #eef0f2;
+}
+.sf-documents {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sf-documents .sf-button {
+  font-size: 10px !important;
+  padding: 8px;
+  min-height: 40px;
+  border-radius: 8px;
+}
+.sf-muted {
+  color: var(--sf-muted);
+  font-size: 10px;
+}
+.sf-empty {
+  padding: 40px 20px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 10px;
+  grid-column: 1/-1;
+}
+.sf-empty h3 {
+  font-size: 14px;
+  font-weight: 550;
+  margin-top: 6px;
+}
+.sf-empty p {
+  max-width: 300px;
+  font-size: 12px;
+  color: var(--sf-muted);
+}
+.sf-empty .sf-button {
+  margin-top: 8px;
+}
+.sf-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.sf-skeleton {
+  background: linear-gradient(100deg, #eaedf0 15%, #f7f8fa 40%, #eaedf0 65%);
+  background-size: 250% 100%;
+  border-radius: 21px;
+  animation: sf-shimmer 1.7s ease-in-out infinite;
+}
+.sf-skeleton-hero {
+  height: 250px;
+}
+.sf-skeleton-list {
+  height: 420px;
+}
+.sf-error {
+  padding: 50px 25px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 15px;
+  text-align: center;
+}
+.sf-error h2 {
+  font-size: 18px;
+}
+.sf-error p {
+  font-size: 12px;
+  color: var(--sf-muted);
+  max-width: 480px;
+  overflow-wrap: anywhere;
+}
+.sf-page-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font-size: 9px;
+  color: #a0a7af;
+  padding: 25px 2px 4px;
+}
+.sf-page-footer > span:first-child {
+  font-size: 8px;
+  letter-spacing: 0.15em;
+  font-weight: 600;
+}
+.sf-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.sf-sheet {
+  border: 1px solid #e5e8eb;
+  border-radius: 24px;
+  padding: 0;
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(90dvh, 850px);
+  background: #fff;
+  box-shadow: 0 30px 100px #16231f25;
+  color: #202832;
+  overflow: auto;
+  margin: auto;
+}
+.sf-sheet::backdrop {
+  background: #15221e55;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+.sf-sheet[open] {
+  animation: sf-sheet-enter 0.25s cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+.sf-sheet-inner {
+  background: #fff;
+  padding: 27px;
+  container-type: normal;
+}
+.sf-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 24px;
+}
+.sf-sheet-header h2 {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.sf-sheet-header p {
+  font-size: 12px;
+  color: #77818a;
+  line-height: 1.6;
+  margin-top: 7px;
+  overflow-wrap: anywhere;
+}
+.sf-sheet-header .sf-icon-button {
+  background: #f5f6f7;
+  border: 0;
+  width: 36px;
+  height: 36px;
+}
+.sf-sheet-handle {
+  display: none;
+}
+.sf-filter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+}
+.sf-filter-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.sf-filter-form select {
+  width: 100%;
+  border: 1px solid #e1e5e9;
+  border-radius: 11px;
+  min-height: 48px;
+  padding: 12px;
+  background: #f7f8fa;
+  font-size: 14px;
+}
+.sf-sheet-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 25px;
+  margin-top: 25px;
+  border-top: 1px solid #edf0f2;
+}
+.sf-period-shortcuts {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.sf-period-shortcuts .sf-button {
+  flex: 1;
+  min-height: 40px;
+  font-size: 11px !important;
+  padding: 8px 10px;
+}
+.sf-months {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 310px;
+  overflow: auto;
+  padding: 4px;
+}
+.sf-months button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 48px;
+  border: 1px solid #e7ebee;
+  border-radius: 11px;
+  background: #f8f9fa;
+  font-size: 11px;
+  color: #6d7781;
+  text-transform: capitalize;
+}
+.sf-months button.is-active {
+  color: #38644d;
+  border-color: #96b7a0;
+  background: #eef5ef;
+}
+.sf-detail-total {
+  padding: 22px;
+  border-radius: 16px;
+  background: #f5f8f6;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 9px;
+}
+.sf-detail-total > span {
+  font-size: 11px;
+  color: #77837a;
+}
+.sf-detail-total > strong {
+  font-size: 32px;
+  font-weight: 550;
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.sf-details {
+  margin: 20px 0 0;
+}
+.sf-details > div {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #edf0f2;
+  padding: 13px 0;
+  font-size: 12px;
+}
+.sf-details dt {
+  color: #7a848d;
+  flex-shrink: 0;
+}
+.sf-details dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.sf-detail-action {
+  margin-top: 25px;
+}
+.sf-detail-action .sf-button {
+  width: 100%;
+}
+.sf-detail-action p {
+  font-size: 11px;
+  color: #7b858e;
+  line-height: 1.6;
+  text-align: center;
+  margin-top: 12px;
+}
+.sf-spin {
+  animation: sf-spin 0.8s linear infinite;
+}
+.sf-analysis-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width:1000px) {
+  .sf-analysis-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sf-tabs button {
+    padding: 10px 12px;
+    font-size: 11px;
+  }
+  .sf-tabs button svg {
+    display: none;
+  }
+  .sf-analysis-grid {
+    grid-template-columns: 1fr;
+  }
+  .sf-overview-grid {
+    gap: 16px;
+    grid-template-columns: 1.4fr 1fr;
+  }
+  .sf-wallet {
+    padding: 25px;
+  }
+  .sf-open-card {
+    padding: 24px;
+  }
+  .sf-expense-row,
+  .sf-table-heading {
+    grid-template-columns:
+      minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)
+      85px 10px;
+    gap: 10px;
+  }
+  .sf-payment {
+    flex-wrap: wrap;
+  }
+  .sf-payment .sf-receipt {
+    margin-left: 51px;
+  }
+  .sf-stat {
+    padding: 20px;
+  }
+  .sf-stat strong {
+    font-size: 23px;
+  }
+  .sf-fuel-list {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width:720px) {
+  .sf-page {
+    padding: 28px 20px 20px;
+  }
+  .sf-header {
+    align-items: flex-start;
+    margin-bottom: 24px;
+  }
+  .sf-header h1 {
+    font-size: 33px;
+    margin-top: 12px;
+  }
+  .sf-eyebrow {
+    font-size: 8px;
+    letter-spacing: 0.11em;
+  }
+  .sf-header p {
+    font-size: 11px;
+  }
+  .sf-header-actions {
+    gap: 5px;
+    padding-top: 25px;
+  }
+  .sf-header-actions .sf-icon-button {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .sf-export {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .sf-export span {
+    display: none;
+  }
+  .sf-navigation {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .sf-tabs {
+    width: 100%;
+    justify-content: stretch;
+    border-radius: 13px;
+  }
+  .sf-tabs button {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 5px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .sf-tabs button svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+  }
+  .sf-label-desktop {
+    display: none;
+  }
+  .sf-label-mobile {
+    display: inline;
+  }
+  .sf-period {
+    align-self: flex-start;
+    background: transparent;
+    border: 0;
+    padding: 3px 0;
+    min-height: 36px;
+    font-size: 12px !important;
+  }
+  .sf-content {
+    gap: 18px;
+  }
+  .sf-overview-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .sf-wallet {
+    padding: 24px;
+    border-radius: 20px;
+  }
+  .sf-big-money {
+    font-size: 37px;
+  }
+  .sf-wallet-period {
+    margin-top: 21px;
+  }
+  .sf-open-card {
+    padding: 21px 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 15px;
+    align-items: center;
+  }
+  .sf-card-label {
+    gap: 8px;
+    font-size: 11px;
+  }
+  .sf-card-label .sf-icon-tile {
+    width: 31px;
+    height: 31px;
+    border-radius: 10px;
+  }
+  .sf-metric {
+    font-size: 25px;
+    text-align: right;
+    margin: 0;
+  }
+  .sf-open-card > p {
+    font-size: 10px;
+    margin-top: 13px;
+  }
+  .sf-health {
+    margin-top: 13px;
+    justify-content: end;
+    font-size: 10px;
+  }
+  .sf-section-heading {
+    padding: 21px 19px 17px;
+  }
+  .sf-section-heading h2 {
+    font-size: 14px;
+  }
+  .sf-section-heading p {
+    font-size: 10px;
+  }
+  .sf-payment {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 16px 19px;
+  }
+  .sf-payment-icon {
+    width: 33px;
+    height: 33px;
+    border-radius: 11px;
+  }
+  .sf-payment-info .sf-text-button {
+    font-size: 11px !important;
+  }
+  .sf-payment-info > span {
+    font-size: 9px;
+  }
+  .sf-payment > strong {
+    font-size: 11px;
+  }
+  .sf-payment .sf-receipt {
+    grid-column: 2/-1;
+    margin: 0;
+    justify-self: start;
+    min-height: 40px;
+    font-size: 10px !important;
+  }
+  .sf-payment > .sf-badge,
+  .sf-payment > .sf-muted {
+    grid-column: 2/-1;
+    justify-self: start;
+  }
+  .sf-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .sf-stat {
+    padding: 19px;
+    border-radius: 17px;
+    gap: 10px;
+  }
+  .sf-stat:last-child {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .sf-stat:last-child strong {
+    grid-column: 2;
+    grid-row: 1/3;
+    text-align: right;
+  }
+  .sf-stat > span {
+    font-size: 11px;
+  }
+  .sf-stat strong {
+    font-size: 23px;
+  }
+  .sf-stat small {
+    font-size: 9px;
+  }
+  .sf-toolbar {
+    padding: 0 19px 17px;
+    gap: 8px;
+  }
+  .sf-toolbar > .sf-button {
+    padding: 10px 12px;
+    font-size: 11px !important;
+  }
+  .sf-search {
+    padding: 0 11px;
+  }
+  .sf-search input {
+    font-size: 16px;
+    letter-spacing: -0.03em;
+  }
+  .sf-search input::placeholder {
+    font-size: 11px;
+  }
+  .sf-active-filters {
+    padding: 0 19px 13px;
+    font-size: 10px;
+  }
+  .sf-table-heading {
+    display: none;
+  }
+  .sf-expense-row {
+    padding: 17px 19px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    min-height: 91px;
+    position: relative;
+  }
+  .sf-expense-name {
+    grid-column: 1;
+    gap: 10px;
+  }
+  .sf-expense-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .sf-expense-name strong {
+    font-size: 11px;
+  }
+  .sf-expense-name small {
+    font-size: 9px;
+    margin-top: 4px;
+    white-space: normal;
+  }
+  .sf-expense-aircraft {
+    display: none;
+  }
+  .sf-expense-value {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    padding-top: 1px;
+  }
+  .sf-expense-value strong {
+    font-size: 12px;
+  }
+  .sf-expense-value small {
+    font-size: 9px;
+    margin-top: 5px;
+  }
+  .sf-expense-status {
+    grid-column: 1/3;
+    padding-left: 42px;
+  }
+  .sf-expense-status .sf-badge {
+    font-size: 8px;
+    padding: 3px 6px;
+  }
+  .sf-row-chevron {
+    display: none;
+  }
+  .sf-ledger-footer {
+    font-size: 9px;
+    padding: 15px;
+  }
+  .sf-owners {
+    grid-template-columns: 1fr;
+    padding: 0 19px 19px;
+    gap: 12px;
+  }
+  .sf-owner {
+    padding: 17px;
+  }
+  .sf-analysis-summary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+    padding: 0 2px;
+  }
+  .sf-analysis-value {
+    font-size: 38px;
+  }
+  .sf-comparison {
+    align-items: flex-start;
+    text-align: left;
+    max-width: 100%;
+    gap: 5px;
+  }
+  .sf-comparison small {
+    font-size: 9px;
+  }
+  .sf-analysis-grid {
+    gap: 18px;
+  }
+  .sf-chart {
+    padding-right: 5px;
+    padding-left: 0;
+  }
+  .sf-chart-canvas {
+    height: 230px;
+  }
+  .sf-chart-legend {
+    gap: 8px;
+  }
+  .sf-category-list {
+    padding: 0 19px 22px;
+  }
+  .sf-fuel-list {
+    padding: 0 19px 19px;
+    gap: 12px;
+  }
+  .sf-fuel-card {
+    padding: 17px;
+  }
+  .sf-fuel-heading {
+    gap: 8px;
+  }
+  .sf-fuel-heading h3 {
+    font-size: 11px;
+  }
+  .sf-fuel-heading p {
+    font-size: 9px;
+  }
+  .sf-fuel-heading .sf-icon-tile {
+    width: 30px;
+    height: 30px;
+  }
+  .sf-fuel-heading .sf-badge {
+    font-size: 8px;
+  }
+  .sf-fuel-metrics strong {
+    font-size: 20px;
+  }
+  .sf-flight {
+    flex-wrap: wrap;
+    font-size: 10px;
+    gap: 6px;
+  }
+  .sf-flight small {
+    font-size: 9px;
+  }
+  .sf-documents {
+    gap: 5px;
+  }
+  .sf-documents .sf-button {
+    font-size: 9px !important;
+  }
+  .sf-fuel-actions > .sf-receipt {
+    width: 100%;
+    margin-top: 4px;
+    min-height: 44px;
+  }
+  .sf-page-footer {
+    flex-direction: column;
+    gap: 6px;
+    padding: 25px 2px 10px;
+  }
+}
+@container (max-width:370px) {
+  .sf-page {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .sf-header-actions {
+    gap: 3px;
+  }
+  .sf-header-actions .sf-icon-button,
+  .sf-export {
+    width: 34px;
+    height: 40px;
+  }
+  .sf-tabs button {
+    flex-direction: column;
+    gap: 5px;
+    font-size: 10px;
+    min-height: 53px;
+  }
+  .sf-wallet {
+    padding: 22px;
+  }
+  .sf-big-money {
+    font-size: 32px;
+  }
+  .sf-open-card {
+    padding: 18px;
+  }
+  .sf-metric {
+    font-size: 22px;
+  }
+  .sf-card-label {
+    font-size: 10px;
+  }
+  .sf-card-label .sf-icon-tile {
+    display: none;
+  }
+  .sf-stat {
+    padding: 16px;
+  }
+  .sf-stat strong {
+    font-size: 20px;
+  }
+  .sf-expense-row {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+  .sf-expense-icon {
+    display: none;
+  }
+  .sf-expense-status {
+    padding-left: 0;
+  }
+  .sf-fuel-heading {
+    flex-wrap: wrap;
+  }
+  .sf-fuel-heading .sf-badge {
+    margin-left: 38px;
+  }
+  .sf-flight small {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+@container (max-width:720px) {
+  .sf-open-card {
+    display: block;
+  }
+  .sf-open-card .sf-metric {
+    display: block;
+    text-align: left;
+    font-size: 29px;
+    margin: 13px 0 0;
+  }
+  .sf-open-card .sf-health {
+    justify-content: start;
+    margin-top: 10px;
+  }
+  .sf-analysis-stats .sf-stat:last-child {
+    grid-column: auto;
+    display: flex;
+  }
+  .sf-analysis-stats .sf-stat:last-child strong {
+    text-align: left;
+  }
+  .sf-header p {
+    font-size: 12px;
+  }
+  .sf-tabs button {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  .sf-section-heading h2 {
+    font-size: 16px;
+  }
+  .sf-section-heading p {
+    font-size: 11px;
+  }
+  .sf-payment-info .sf-text-button {
+    font-size: 13px !important;
+  }
+  .sf-payment-info > span {
+    font-size: 11px;
+  }
+  .sf-payment > strong {
+    font-size: 13px;
+  }
+  .sf-payment .sf-receipt {
+    min-height: 44px;
+    font-size: 11px !important;
+  }
+  .sf-expense-name strong {
+    font-size: 13px;
+  }
+  .sf-expense-name small {
+    font-size: 11px;
+  }
+  .sf-expense-value strong {
+    font-size: 14px;
+  }
+  .sf-expense-value small {
+    font-size: 10px;
+  }
+  .sf-badge {
+    font-size: 10px;
+  }
+  .sf-expense-status .sf-badge {
+    font-size: 10px;
+  }
+  .sf-stat > span {
+    font-size: 12px;
+  }
+  .sf-stat small {
+    font-size: 10px;
+  }
+  .sf-fuel-heading h3 {
+    font-size: 13px;
+  }
+  .sf-fuel-heading p {
+    font-size: 11px;
+  }
+  .sf-fuel-heading .sf-badge {
+    font-size: 10px;
+  }
+  .sf-documents .sf-button {
+    min-height: 44px;
+    font-size: 11px !important;
+  }
+  .sf-owner-heading strong {
+    font-size: 14px;
+  }
+  .sf-owner-heading span:not(.sf-you) {
+    font-size: 11px;
+  }
+  .sf-owner-foot {
+    font-size: 10px;
+  }
+  .sf-health {
+    font-size: 11px;
+  }
+  .sf-open-card > p {
+    font-size: 11px;
+  }
+  .sf-category > div:first-child {
+    font-size: 12px;
+  }
+  .sf-category small {
+    font-size: 10px;
+  }
+}
+@container (max-width:720px) {
+  .sf-tabs button {
+    flex-direction: column;
+    gap: 5px;
+    min-height: 58px;
+    font-size: 11px;
+  }
+}
+@container (max-width:370px) {
+  .sf-tabs button {
+    font-size: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .sf-sheet {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    max-height: 92dvh;
+    border-radius: 25px 25px 0 0;
+    border-bottom: 0;
+    overscroll-behavior: contain;
+  }
+  .sf-sheet-inner {
+    padding: 11px 23px calc(23px + env(safe-area-inset-bottom));
+  }
+  .sf-sheet-handle {
+    display: block;
+    width: 34px;
+    height: 4px;
+    border-radius: 5px;
+    background: #dce0e3;
+    margin: 0 auto 24px;
+  }
+  .sf-sheet-header h2 {
+    font-size: 22px;
+  }
+  .sf-sheet-header p {
+    font-size: 12px;
+  }
+  .sf-filter-form select {
+    font-size: 16px;
+  }
+  .sf-sheet-actions {
+    position: sticky;
+    bottom: 0;
+    background: #fff;
+    padding-bottom: 5px;
+    gap: 8px;
+  }
+  .sf-sheet-actions .sf-button {
+    font-size: 11px !important;
+    padding: 12px;
+    min-height: 48px;
+    flex: 1;
+  }
+  .sf-months button {
+    font-size: 11px;
+  }
+  .sf-detail-total > strong {
+    font-size: 31px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf *,
+  .sf-sheet[open] {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .sf-skeleton {
+    background: #eaedf0;
+  }
+}
+@keyframes sf-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes sf-sheet-enter {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes sf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes sf-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+`;
