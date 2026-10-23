@@ -242,12 +242,6 @@ portalClienteExtrasRoutes.get('/api/portal/diario-bordo', async c => {
        WHERE (
            l.cliente_id = ?1 OR l.socio_id = ?2
            OR l.cliente_tomador_emprestimo_id = ?1 OR l.socio_tomador_emprestimo_id = ?2
-           OR EXISTS (
-             SELECT 1 FROM cotista_aeronave ca
-              WHERE ca.aeronave_id = l.aeronave_id
-                AND lower(trim(COALESCE(ca.status, ''))) = 'ativo'
-                AND (ca.cliente_id = ?1 OR ca.socio_id = ?2)
-           )
          )
          AND date(l.data_registro) BETWEEN date(?3) AND date(?4)
        ORDER BY date(l.data_registro) DESC, l.tempo_dep DESC

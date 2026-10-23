@@ -1092,7 +1092,6 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
                   },
                   { label: "Pousos", value: String(v.pousos_total ?? 0) },
                   { label: "Comandante", value: v.pic_nome || "—" },
-                  { label: "Aeronave", value: v.matricula_registro || "—" },
                 ]}
               />
             ))}
@@ -1111,7 +1110,6 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
                     "Tempo",
                     "Pousos",
                     "Comandante",
-                    "Aeronave",
                   ].map((h) => (
                     <th key={h} className="px-4 py-3 font-medium">
                       {h}
@@ -1132,7 +1130,6 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
                     <td className="num px-4 py-3">{horas(v.tempo_voo || v.tempo_total)}</td>
                     <td className="num px-4 py-3">{v.pousos_total ?? 0}</td>
                     <td className="px-4 py-3 text-muted-foreground">{v.pic_nome || "—"}</td>
-                    <td className="px-4 py-3">{v.matricula_registro}</td>
                   </tr>
                 ))}
               </tbody>
