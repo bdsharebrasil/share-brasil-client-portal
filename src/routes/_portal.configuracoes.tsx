@@ -71,6 +71,14 @@ const acessoVazio = (): AcessoForm => ({
 const inputClass =
   "mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
 const labelClass = "block text-xs font-semibold text-muted-foreground";
+const perfilDoCadastro = (perfil: PortalConfiguracoes["perfil"]): PerfilForm => ({
+  endereco: perfil.endereco || "",
+  cidade: perfil.cidade || "",
+  uf: perfil.uf || "",
+  telefone_financeiro: perfil.telefone_financeiro || "",
+  contato_financeiro: perfil.contato_financeiro || "",
+  emails: [...(perfil.emails || [])],
+});
 
 function Configuracoes() {
   const queryClient = useQueryClient();
@@ -81,17 +89,11 @@ function Configuracoes() {
   const [acesso, setAcesso] = useState<AcessoForm>(acessoVazio());
   const [salvandoAcesso, setSalvandoAcesso] = useState(false);
   const [excluindo, setExcluindo] = useState<string | null>(null);
+  const [editandoPerfil, setEditandoPerfil] = useState(false);
 
   useEffect(() => {
     if (!data) return;
-    setPerfil({
-      endereco: data.perfil.endereco || "",
-      cidade: data.perfil.cidade || "",
-      uf: data.perfil.uf || "",
-      telefone_financeiro: data.perfil.telefone_financeiro || "",
-      contato_financeiro: data.perfil.contato_financeiro || "",
-      emails: [...(data.perfil.emails || [])],
-    });
+    setPerfil(perfilDoCadastro(data.perfil));
   }, [data]);
 
   async function salvarPerfil(event: FormEvent) {
@@ -105,6 +107,7 @@ function Configuracoes() {
       });
       await queryClient.invalidateQueries({ queryKey: ["portal-configuracoes"] });
       await queryClient.invalidateQueries({ queryKey: ["contexto"] });
+      setEditandoPerfil(false);
       toast.success("Perfil atualizado.");
     } catch (err) {
       toast.error(mensagemErro(err));
@@ -217,139 +220,161 @@ function Configuracoes() {
         ) : (
           <>
             <form onSubmit={salvarPerfil} className="panel overflow-hidden">
-              <div className="flex items-start gap-3 border-b border-border px-5 py-4 sm:px-6">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                  <UserRound className="size-5" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold">
-                    Perfil do {data.tipo === "cliente" ? "cliente" : "sócio"}
-                  </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    A razão social ou o nome estão vinculados ao cadastro e não podem ser alterados
-                    aqui.
-                  </p>
-                </div>
-              </div>
-              <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
-                <label className={labelClass}>
-                  Razão social / nome
-                  <input
-                    value={data.perfil.nome || "Não informado"}
-                    readOnly
-                    className={`${inputClass} cursor-not-allowed bg-surface text-muted-foreground`}
-                  />
-                </label>
-                <label className={labelClass}>
-                  Endereço
-                  <input
-                    value={perfil.endereco}
-                    onChange={(e) => setPerfil({ ...perfil, endereco: e.target.value })}
-                    className={inputClass}
-                    autoComplete="street-address"
-                  />
-                </label>
-                <label className={labelClass}>
-                  Cidade
-                  <input
-                    value={perfil.cidade}
-                    onChange={(e) => setPerfil({ ...perfil, cidade: e.target.value })}
-                    className={inputClass}
-                    autoComplete="address-level2"
-                  />
-                </label>
-                <label className={labelClass}>
-                  UF
-                  <input
-                    value={perfil.uf}
-                    onChange={(e) =>
-                      setPerfil({ ...perfil, uf: e.target.value.toUpperCase().slice(0, 2) })
-                    }
-                    className={inputClass}
-                    maxLength={2}
-                    autoComplete="address-level1"
-                  />
-                </label>
-                <label className={labelClass}>
-                  Telefone financeiro
-                  <input
-                    value={perfil.telefone_financeiro}
-                    onChange={(e) => setPerfil({ ...perfil, telefone_financeiro: e.target.value })}
-                    className={inputClass}
-                    type="tel"
-                    autoComplete="tel"
-                  />
-                </label>
-                <label className={labelClass}>
-                  Contato financeiro
-                  <input
-                    value={perfil.contato_financeiro}
-                    onChange={(e) => setPerfil({ ...perfil, contato_financeiro: e.target.value })}
-                    className={inputClass}
-                  />
-                </label>
-                <div className="sm:col-span-2">
-                  <p className={labelClass}>E-mails</p>
-                  <div className="mt-1.5 space-y-2">
-                    {perfil.emails.map((email, index) => (
-                      <div key={index} className="flex items-center gap-2">
-                        <input
-                          value={email}
-                          type="email"
-                          aria-label={`E-mail ${index + 1}`}
-                          onChange={(e) =>
-                            setPerfil({
-                              ...perfil,
-                              emails: perfil.emails.map((item, i) =>
-                                i === index ? e.target.value : item,
-                              ),
-                            })
-                          }
-                          className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                          placeholder="financeiro@empresa.com"
-                        />
-                        <button
-                          type="button"
-                          aria-label={`Remover e-mail ${index + 1}`}
-                          onClick={() =>
-                            setPerfil({
-                              ...perfil,
-                              emails: perfil.emails.filter((_, i) => i !== index),
-                            })
-                          }
-                          className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:text-destructive"
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPerfil({ ...perfil, emails: [...perfil.emails, ""] })}
-                    className="mt-2 inline-flex h-9 items-center gap-2 rounded-xl border border-dashed border-border px-3 text-xs font-semibold text-primary hover:bg-primary/5"
-                  >
-                    <Plus className="size-3.5" /> Adicionar e-mail
-                  </button>
-                  <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
-                    Adicione um campo para cada e-mail.
+              <div
+                className={`flex items-start justify-between gap-3 px-5 py-4 sm:px-6 ${editandoPerfil ? "border-b border-border" : ""}`}
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <UserRound className="size-5" />
                   </span>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold">
+                      Perfil do {data.tipo === "cliente" ? "cliente" : "sócio"}
+                    </h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      A razão social ou o nome estão vinculados ao cadastro e não podem ser
+                      alterados aqui.
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex justify-end border-t border-border px-5 py-4 sm:px-6">
                 <button
-                  type="submit"
-                  disabled={salvandoPerfil}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                  type="button"
+                  onClick={() => {
+                    if (editandoPerfil) setPerfil(perfilDoCadastro(data.perfil));
+                    setEditandoPerfil(!editandoPerfil);
+                  }}
+                  className="inline-flex h-9 shrink-0 items-center rounded-xl border border-border px-3 text-xs font-semibold hover:bg-surface-2"
                 >
-                  {salvandoPerfil ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Save className="size-4" />
-                  )}{" "}
-                  Salvar perfil
+                  {editandoPerfil ? "Cancelar" : "Editar"}
                 </button>
               </div>
+              {editandoPerfil && (
+                <>
+                  <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
+                    <label className={labelClass}>
+                      Razão social / nome
+                      <input
+                        value={data.perfil.nome || "Não informado"}
+                        readOnly
+                        className={`${inputClass} cursor-not-allowed bg-surface text-muted-foreground`}
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Endereço
+                      <input
+                        value={perfil.endereco}
+                        onChange={(e) => setPerfil({ ...perfil, endereco: e.target.value })}
+                        className={inputClass}
+                        autoComplete="street-address"
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Cidade
+                      <input
+                        value={perfil.cidade}
+                        onChange={(e) => setPerfil({ ...perfil, cidade: e.target.value })}
+                        className={inputClass}
+                        autoComplete="address-level2"
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      UF
+                      <input
+                        value={perfil.uf}
+                        onChange={(e) =>
+                          setPerfil({ ...perfil, uf: e.target.value.toUpperCase().slice(0, 2) })
+                        }
+                        className={inputClass}
+                        maxLength={2}
+                        autoComplete="address-level1"
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Telefone financeiro
+                      <input
+                        value={perfil.telefone_financeiro}
+                        onChange={(e) =>
+                          setPerfil({ ...perfil, telefone_financeiro: e.target.value })
+                        }
+                        className={inputClass}
+                        type="tel"
+                        autoComplete="tel"
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Contato financeiro
+                      <input
+                        value={perfil.contato_financeiro}
+                        onChange={(e) =>
+                          setPerfil({ ...perfil, contato_financeiro: e.target.value })
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                    <div className="sm:col-span-2">
+                      <p className={labelClass}>E-mails</p>
+                      <div className="mt-1.5 space-y-2">
+                        {perfil.emails.map((email, index) => (
+                          <div key={index} className="flex items-center gap-2">
+                            <input
+                              value={email}
+                              type="email"
+                              aria-label={`E-mail ${index + 1}`}
+                              onChange={(e) =>
+                                setPerfil({
+                                  ...perfil,
+                                  emails: perfil.emails.map((item, i) =>
+                                    i === index ? e.target.value : item,
+                                  ),
+                                })
+                              }
+                              className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                              placeholder="financeiro@empresa.com"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Remover e-mail ${index + 1}`}
+                              onClick={() =>
+                                setPerfil({
+                                  ...perfil,
+                                  emails: perfil.emails.filter((_, i) => i !== index),
+                                })
+                              }
+                              className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:text-destructive"
+                            >
+                              <Trash2 className="size-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPerfil({ ...perfil, emails: [...perfil.emails, ""] })}
+                        className="mt-2 inline-flex h-9 items-center gap-2 rounded-xl border border-dashed border-border px-3 text-xs font-semibold text-primary hover:bg-primary/5"
+                      >
+                        <Plus className="size-3.5" /> Adicionar e-mail
+                      </button>
+                      <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+                        Adicione um campo para cada e-mail.
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex justify-end border-t border-border px-5 py-4 sm:px-6">
+                    <button
+                      type="submit"
+                      disabled={salvandoPerfil}
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                    >
+                      {salvandoPerfil ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <Save className="size-4" />
+                      )}{" "}
+                      Salvar perfil
+                    </button>
+                  </div>
+                </>
+              )}
             </form>
 
             <section className="panel overflow-hidden">
