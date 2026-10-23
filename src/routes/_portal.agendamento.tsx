@@ -1,8 +1,7 @@
 import { adicionarDias, hojeBrasilia, usePortalClock, TIME_ZONE } from "@/lib/clock";
 import { centavos } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { createPortal } from "react-dom";
+import { useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRightLeft,
@@ -18,15 +17,20 @@ import {
   Plane,
   Plus,
   Users,
-  Search,
-  X,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/portal/ui";
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
-import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
+import type { AeronaveDashboard } from "@/lib/portal-types";
+import {
+  useAeronaveDashboard,
+  useDiario,
+  useDisponibilidade,
+  useSolicitacoes,
+} from "@/lib/queries";
 
 type Tab = "agendar" | "historico" | "diario" | "simulador";
 
@@ -65,14 +69,12 @@ function Agendamento() {
   const navigate = Route.useNavigate();
   return (
     <div className="animate-rise">
-      {tab !== "simulador" && (
-        <PageHeader
-          eyebrow="Operações"
-          title="Agendamento de voo"
-          description="Solicite um voo, acompanhe o status e consulte seu diário de bordo."
-        />
-      )}
-      <div className={`px-4 sm:px-8 ${tab === "simulador" ? "pt-5 sm:pt-7" : ""}`}>
+      <PageHeader
+        eyebrow="Operações"
+        title="Agendamento de voo"
+        description="Solicite um voo, acompanhe o status e consulte seu diário de bordo."
+      />
+      <div className="px-4 sm:px-8">
         <Tabs
           value={tab}
           onChange={(v) => navigate({ search: { tab: v }, replace: true })}
@@ -123,7 +125,7 @@ function AerodromoInput({
     descricao: a.nome,
   }));
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <label className="eyebrow mb-1.5 block">{label}</label>
       <SearchableCombobox
         items={items}
@@ -268,8 +270,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
     );
 
   return (
-    <form onSubmit={enviar} className="grid gap-4 lg:grid-cols-[1fr_340px] lg:gap-6">
-      <div className="panel space-y-5 p-4 sm:p-6">
+    <form onSubmit={enviar} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
+      <div className="panel min-w-0 space-y-5 p-4 sm:p-6">
         {disp.aeronaves.length > 1 && (
           <div>
             <label className="eyebrow mb-1.5 block">Aeronave</label>
@@ -289,7 +291,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         )}
 
-        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2 sm:gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 sm:gap-3">
           <AerodromoInput
             label="Origem"
             value={origem}
@@ -323,7 +325,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
         </div>
 
-        <div>
+        <div className="min-w-0">
           <div className="mb-2 flex items-center justify-between">
             <label className="eyebrow">Data do voo</label>
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
@@ -526,16 +528,6 @@ function MobileDatePicker({
   );
 }
 
-type Airport = {
-  id: string;
-  label?: string;
-  nome?: string;
-  designativo_icao?: string;
-  coordenadas?: string | null;
-};
-
-type AirportChoice = Airport & { code: string; name: string };
-
 function simulationDuration(hours: number): string {
   const minutes = Math.max(1, Math.round(hours * 60));
   return minutes < 60
@@ -543,299 +535,75 @@ function simulationDuration(hours: number): string {
     : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
 }
 
-function useSimulationSearch(value: string) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(value.trim()), 280);
-    return () => window.clearTimeout(timer);
-  }, [value]);
-  return debounced;
+function clampFlightHours(value: number) {
+  return Math.max(0.5, Math.min(45, Math.round(value * 2) / 2));
 }
 
-function AirportCombobox({
+function formatHours(value: number) {
+  return value.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+}
+
+function variableCostPerHour(data: AeronaveDashboard): number | null {
+  const flown = data.estatisticas.horas;
+  if (flown <= 0) return null;
+  const costs = data.projecaoCustos;
+  return (
+    (costs.variavelPorVooCentavos + costs.variavelPorHoraCentavos + costs.extraCentavos) / flown
+  );
+}
+
+type RouteAirport = { code: string; label: string };
+
+function AerodromoRota({
   label,
   value,
   onChange,
-  excludedCode,
+  excluded,
 }: {
   label: string;
-  value: AirportChoice | null;
-  onChange: (value: AirportChoice) => void;
-  excludedCode?: string | undefined;
+  value: RouteAirport | null;
+  onChange: (value: RouteAirport | null) => void;
+  excluded?: string | undefined;
 }) {
-  const id = useId();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const debounced = useSimulationSearch(search);
-  const query = useQuery({
-    queryKey: ["simulador-aerodromos", debounced],
-    queryFn: () => api<{ aerodromos: Airport[] }>(`aerodromos?q=${encodeURIComponent(debounced)}`),
-    enabled: open && debounced.length >= 2,
+  const [q, setQ] = useState("");
+  const { data: res, isLoading } = useQuery({
+    queryKey: ["aerodromos", q],
+    queryFn: () =>
+      api<{ aerodromos: { id: string; nome: string; designativo_icao: string }[] }>(
+        `aerodromos?q=${encodeURIComponent(q)}`,
+      ),
+    enabled: q.trim().length >= 2,
     staleTime: 60_000,
-    retry: 1,
   });
-  const pendingSearch = search.trim() !== debounced;
-  const choices = useMemo(() => {
-    const unique = new Map<string, AirportChoice>();
-    for (const airport of query.data?.aerodromos ?? []) {
-      const code = (airport.designativo_icao || airport.id).trim().toUpperCase();
-      if (code && code !== excludedCode && !unique.has(code)) {
-        unique.set(code, {
-          ...airport,
-          code,
-          name: airport.nome || airport.label || code,
-        });
-      }
-    }
-    return [...unique.values()];
-  }, [query.data, excludedCode]);
-  const loading = search.trim().length >= 2 && (pendingSearch || query.isFetching);
-  const visibleChoices = search.trim().length >= 2 && !loading && !query.isError ? choices : [];
-  const activeChoice = visibleChoices[activeIndex];
-
-  useEffect(() => {
-    setActiveIndex(-1);
-  }, [search, query.data, excludedCode]);
-  useEffect(() => {
-    if (activeIndex >= 0)
-      document.getElementById(`${id}-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, id]);
-
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    const trigger = triggerRef.current;
-    document.body.style.overflow = "hidden";
-    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
-    return () => {
-      window.cancelAnimationFrame(frame);
-      document.body.style.overflow = previousOverflow;
-      trigger?.focus({ preventScroll: true });
-    };
-  }, [open]);
-
-  function choose(airport: AirportChoice) {
-    onChange(airport);
-    setOpen(false);
-  }
-
+  const items: ComboboxItem[] = (res?.aerodromos ?? [])
+    .filter((a) => a.designativo_icao !== excluded)
+    .map((a) => ({
+      id: a.designativo_icao,
+      label: `${a.designativo_icao} · ${a.nome}`,
+      descricao: a.nome,
+    }));
   return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="sv-airport-trigger"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? `${id}-dialog` : undefined}
-        aria-label={`${label}: ${value ? `${value.code}, ${value.name}` : "selecionar aeroporto"}`}
-        onClick={() => {
-          setSearch("");
-          setActiveIndex(-1);
-          setOpen(true);
-        }}
-      >
-        <span
-          className={`sv-airport-icon ${label === "Destino" ? "sv-airport-icon--arrival" : ""}`}
-        >
-          <Plane size={20} aria-hidden="true" />
-        </span>
-        <span className="sv-airport-copy">
-          <span className="sv-label">{label}</span>
-          <span className={`sv-airport-code ${!value ? "sv-airport-code--empty" : ""}`}>
-            {value?.code || "Selecionar aeroporto"}
-          </span>
-          <span className="sv-airport-name">{value?.name || "Busque pelo nome ou código"}</span>
-        </span>
-        <ChevronRight size={18} className="sv-muted" aria-hidden="true" />
-      </button>
-
-      {open &&
-        createPortal(
-          <div
-            className="sv-root sv-overlay"
-            onClick={(event) => {
-              if (event.target === event.currentTarget) setOpen(false);
-            }}
-          >
-            <div
-              ref={dialogRef}
-              id={`${id}-dialog`}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={`${id}-title`}
-              className="sv-sheet"
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setOpen(false);
-                }
-                if (event.key === "Tab") {
-                  const elements = [
-                    ...(dialogRef.current?.querySelectorAll<HTMLElement>(
-                      'button:not([disabled]), input:not([disabled]), [tabindex="0"]',
-                    ) ?? []),
-                  ];
-                  const first = elements[0];
-                  const last = elements[elements.length - 1];
-                  if (event.shiftKey && document.activeElement === first) {
-                    event.preventDefault();
-                    last?.focus();
-                  } else if (!event.shiftKey && document.activeElement === last) {
-                    event.preventDefault();
-                    first?.focus();
-                  }
-                }
-              }}
-            >
-              <div className="sv-sheet-grabber" aria-hidden="true" />
-              <div className="sv-sheet-header">
-                <div>
-                  <p className="sv-kicker">Sua próxima rota</p>
-                  <h3 id={`${id}-title`}>
-                    {label === "Origem" ? "De onde vamos sair?" : "Para onde vamos?"}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  className="sv-icon-button"
-                  aria-label="Fechar busca"
-                  onClick={() => setOpen(false)}
-                >
-                  <X size={20} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="sv-search-box">
-                <Search size={20} aria-hidden="true" />
-                <input
-                  ref={inputRef}
-                  id={`${id}-input`}
-                  role="combobox"
-                  aria-label={`Buscar aeroporto de ${label.toLowerCase()}`}
-                  aria-autocomplete="list"
-                  aria-expanded={true}
-                  aria-controls={`${id}-list`}
-                  aria-activedescendant={activeChoice ? `${id}-option-${activeIndex}` : undefined}
-                  aria-describedby={`${id}-hint`}
-                  autoComplete="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="search"
-                  placeholder="Nome ou código do aeroporto"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                      event.preventDefault();
-                      if (!visibleChoices.length) return;
-                      setActiveIndex((current) =>
-                        event.key === "ArrowDown"
-                          ? (current + 1) % visibleChoices.length
-                          : (current <= 0 ? visibleChoices.length : current) - 1,
-                      );
-                    }
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      if (activeChoice) choose(activeChoice);
-                    }
-                  }}
-                />
-                {search && (
-                  <button
-                    type="button"
-                    className="sv-search-clear"
-                    aria-label="Limpar busca"
-                    onClick={() => {
-                      setSearch("");
-                      inputRef.current?.focus();
-                    }}
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-              <p className="sv-sheet-hint" id={`${id}-hint`}>
-                Busque por nome ou código ICAO.
-              </p>
-              <div className="sv-sheet-content">
-                <div role="status" className="sv-search-status">
-                  {search.trim().length < 2 ? (
-                    <>
-                      <MapPin size={28} aria-hidden="true" />
-                      <p>Seu próximo destino começa aqui.</p>
-                      <span>Digite pelo menos 2 caracteres.</span>
-                    </>
-                  ) : loading ? (
-                    <>
-                      <Loader2 className="sv-spin" size={24} aria-hidden="true" />
-                      <p>Buscando aeroportos…</p>
-                    </>
-                  ) : query.isError ? (
-                    <>
-                      <p>Não foi possível buscar agora.</p>
-                      <button
-                        type="button"
-                        className="sv-text-button"
-                        onClick={() => {
-                          void query.refetch();
-                        }}
-                      >
-                        Tentar novamente
-                      </button>
-                    </>
-                  ) : !choices.length ? (
-                    <>
-                      <MapPin size={28} aria-hidden="true" />
-                      <p>Nenhum aeroporto encontrado.</p>
-                      <span>Tente outro nome ou código.</span>
-                    </>
-                  ) : (
-                    <span className="sv-sr-only">{choices.length} aeroportos encontrados.</span>
-                  )}
-                </div>
-                <div
-                  id={`${id}-list`}
-                  role="listbox"
-                  aria-label={`Aeroportos de ${label.toLowerCase()}`}
-                  aria-busy={loading}
-                >
-                  {visibleChoices.map((airport, index) => (
-                    <div
-                      key={airport.code}
-                      id={`${id}-option-${index}`}
-                      role="option"
-                      aria-selected={value?.code === airport.code}
-                      className={`sv-option ${activeIndex === index ? "sv-option--active" : ""}`}
-                      onPointerMove={() => setActiveIndex(index)}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => choose(airport)}
-                    >
-                      <span className="sv-option-icon">
-                        <MapPin size={19} aria-hidden="true" />
-                      </span>
-                      <span className="sv-option-copy">
-                        <strong>{airport.code}</strong>
-                        <span>{airport.name}</span>
-                      </span>
-                      {value?.code === airport.code ? (
-                        <Check size={20} aria-hidden="true" />
-                      ) : (
-                        <ChevronRight size={17} className="sv-muted" aria-hidden="true" />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
-    </>
+    <div className="relative">
+      <label className="eyebrow mb-1.5 block">{label}</label>
+      <SearchableCombobox
+        items={items}
+        value={value?.code ?? ""}
+        selectedLabel={value?.label ?? ""}
+        onChange={(code, text) => onChange(code ? { code, label: text } : null)}
+        onSearchChange={setQ}
+        isLoading={isLoading && q.trim().length >= 2}
+        placeholder="Selecione o aeródromo"
+        searchPlaceholder="Buscar por ICAO ou nome..."
+        emptyMessage={
+          q.trim().length < 2
+            ? "Digite ao menos 2 caracteres para buscar."
+            : "Nenhum aeródromo encontrado."
+        }
+        loadingMessage="Buscando aeródromos na base..."
+        icon={<MapPin className="size-4" />}
+        clearable
+      />
+    </div>
   );
 }
 
@@ -846,8 +614,8 @@ function SimuladorVoo() {
   }));
   const availability = useDisponibilidade(period.de, period.ate);
   const aircraft = availability.data?.aeronaves[0];
-  const [origin, setOrigin] = useState<AirportChoice | null>(null);
-  const [destination, setDestination] = useState<AirportChoice | null>(null);
+  const [origin, setOrigin] = useState<RouteAirport | null>(null);
+  const [destination, setDestination] = useState<RouteAirport | null>(null);
   const hasRoute = Boolean(origin && destination && origin.code !== destination.code);
   const simulation = useQuery({
     queryKey: ["simulador-voo", aircraft?.id, origin?.code, destination?.code],
@@ -869,6 +637,12 @@ function SimuladorVoo() {
   });
   const distance = simulation.data?.distancia_nm ?? 0;
   const hours = (simulation.data?.tempo_voo_minutos ?? 0) / 60;
+  const routeHours = Math.max(0.5, Math.ceil(hours * 2) / 2);
+  const routeKey = `${origin?.code ?? ""}-${destination?.code ?? ""}`;
+  const [hoursPick, setHoursPick] = useState<{ route: string; hours: number } | null>(null);
+  const flightHours = hoursPick?.route === routeKey ? hoursPick.hours : routeHours;
+  const dashboard = useAeronaveDashboard(aircraft?.id ?? "", Number(hojeBrasilia().slice(0, 4)));
+  const variableHourly = dashboard.data ? variableCostPerHour(dashboard.data) : null;
   const waiting = hasRoute && (availability.isLoading || simulation.isFetching);
   const ready =
     hasRoute &&
@@ -877,223 +651,209 @@ function SimuladorVoo() {
     !waiting &&
     Boolean(simulation.data);
   const total = simulation.data?.total_centavos ?? 0;
-  const resultKey = `${origin?.code ?? ""}-${destination?.code ?? ""}-${ready ? total : waiting ? "loading" : "idle"}`;
 
   return (
-    <section className="sv-root sv-shell" aria-labelledby="sv-title">
-      <style>{SIMULATOR_STYLES}</style>
-      <div className="sv-intro">
-        <h2 id="sv-title">
-          Cada destino.
-          <br />
-          <span>Uma possibilidade.</span>
-        </h2>
-        <p>Escolha sua rota. Descubra o valor do seu voo.</p>
-      </div>
-      <div className="sv-layout">
-        <div className="sv-route-column">
-          <div className="sv-card sv-route-card">
-            <div className="sv-card-heading">
-              <h3>Sua rota</h3>
-              <span>Somente ida</span>
-            </div>
-            <AirportCombobox
-              label="Origem"
-              value={origin}
-              onChange={setOrigin}
-              excludedCode={destination?.code}
-            />
-            <div className="sv-swap-row">
-              <span />
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <div className="panel space-y-4 p-5">
+        <div className="flex items-center justify-between">
+          <h3 className="font-display text-lg font-semibold">Sua rota</h3>
+          <span className="rounded-full bg-surface px-2.5 py-1 text-xs text-muted-foreground">
+            Somente ida
+          </span>
+        </div>
+        <AerodromoRota
+          label="Origem"
+          value={origin}
+          onChange={setOrigin}
+          excluded={destination?.code}
+        />
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-border" />
+          <button
+            type="button"
+            aria-label="Inverter origem e destino"
+            disabled={!origin && !destination}
+            onClick={() => {
+              setOrigin(destination);
+              setDestination(origin);
+            }}
+            className="grid size-9 place-items-center rounded-full border border-border bg-background text-muted-foreground hover:bg-surface-2 disabled:opacity-40"
+          >
+            <ArrowRightLeft className="size-4" />
+          </button>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+        <AerodromoRota
+          label="Destino"
+          value={destination}
+          onChange={setDestination}
+          excluded={origin?.code}
+        />
+        {(origin || destination) && (
+          <button
+            type="button"
+            onClick={() => {
+              setOrigin(null);
+              setDestination(null);
+            }}
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Limpar rota
+          </button>
+        )}
+        <div role="status" className="flex items-center gap-3 rounded-xl bg-surface p-3.5 text-sm">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-background text-muted-foreground">
+            <Plane className="size-4" />
+          </span>
+          {availability.isLoading ? (
+            <span className="text-muted-foreground">Carregando sua aeronave…</span>
+          ) : availability.isError ? (
+            <span>
+              Não foi possível carregar sua aeronave.{" "}
               <button
                 type="button"
-                className="sv-swap"
-                aria-label="Inverter origem e destino"
-                disabled={!origin && !destination}
+                className="font-semibold text-primary hover:underline"
                 onClick={() => {
-                  setOrigin(destination);
-                  setDestination(origin);
+                  void availability.refetch();
                 }}
               >
-                <ArrowRightLeft size={17} aria-hidden="true" />
+                Tentar novamente
               </button>
-              <span />
-            </div>
-            <AirportCombobox
-              label="Destino"
-              value={destination}
-              onChange={setDestination}
-              excludedCode={origin?.code}
-            />
-            {(origin || destination) && (
-              <button
-                type="button"
-                className="sv-reset"
-                onClick={() => {
-                  setOrigin(null);
-                  setDestination(null);
-                }}
-              >
-                Limpar rota
-              </button>
-            )}
-          </div>
-          <div className="sv-aircraft" role="status">
-            <span className="sv-aircraft-symbol">
-              <Plane size={21} aria-hidden="true" />
             </span>
-            {availability.isLoading ? (
-              <span>Preparando sua experiência…</span>
-            ) : availability.isError ? (
-              <span>
-                Não foi possível carregar sua aeronave.{" "}
-                <button
-                  type="button"
-                  className="sv-text-button"
-                  onClick={() => {
-                    void availability.refetch();
-                  }}
-                >
-                  Tentar novamente
-                </button>
-              </span>
-            ) : aircraft ? (
-              <div>
-                <span>Sua aeronave</span>
-                <strong>
-                  {aircraft.modelo || aircraft.matricula_registro}
-                  {aircraft.modelo && aircraft.matricula_registro
-                    ? ` · ${aircraft.matricula_registro}`
-                    : ""}
-                </strong>
-              </div>
-            ) : (
-              <span>Nenhuma aeronave disponível para simular.</span>
-            )}
-          </div>
-        </div>
-        <div className={`sv-result ${ready ? "sv-result--ready" : ""}`} aria-busy={waiting}>
-          <div className="sv-result-glow" aria-hidden="true" />
-          <div className="sv-result-content" key={resultKey}>
-            <div className="sv-result-top">
-              <span className="sv-result-kicker">
-                {ready ? "Seu voo, em um olhar" : "Sua próxima experiência"}
-              </span>
-              <Plane size={21} aria-hidden="true" />
+          ) : aircraft ? (
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">Sua aeronave</p>
+              <p className="truncate font-semibold">
+                {aircraft.modelo || aircraft.matricula_registro}
+                {aircraft.modelo && aircraft.matricula_registro
+                  ? ` · ${aircraft.matricula_registro}`
+                  : ""}
+              </p>
             </div>
-            <div className="sv-route-visual" aria-hidden="true">
-              <span className="sv-visual-code">{origin?.code || "ORIGEM"}</span>
-              <div className="sv-flight-line">
-                <span />
-                <div>
-                  <Plane size={21} />
-                </div>
-                <span />
-              </div>
-              <span className="sv-visual-code">{destination?.code || "DESTINO"}</span>
-            </div>
-            <div className="sv-result-body" role="status" aria-live="polite" aria-atomic="true">
-              {ready ? (
-                <>
-                  <p className="sv-result-label">Total estimado</p>
-                  <p className="sv-total">{centavos(total)}</p>
-                  <span className="sv-result-subtitle">Seu voo de ida</span>
-                  <dl className="sv-metrics">
-                    <div>
-                      <dt>
-                        <Clock size={15} aria-hidden="true" />
-                        Tempo de voo
-                      </dt>
-                      <dd>{simulationDuration(hours)}</dd>
-                    </div>
-                    <div>
-                      <dt>
-                        <MapPin size={15} aria-hidden="true" />
-                        Distância
-                      </dt>
-                      <dd>
-                        {Math.max(1, Math.round(distance))} <small>NM</small>
-                      </dd>
-                    </div>
-                  </dl>
-                </>
-              ) : waiting ? (
-                <div className="sv-result-state">
-                  <Loader2 className="sv-spin" size={28} aria-hidden="true" />
-                  <h3>Preparando seu voo.</h3>
-                  <p>Sua simulação está a caminho.</p>
-                </div>
-              ) : hasRoute ? (
-                <div className="sv-result-state">
-                  <h3>Vamos tentar novamente?</h3>
-                  <p>
-                    {simulation.error
-                      ? mensagemErro(simulation.error)
-                      : "Não foi possível concluir esta simulação."}
-                  </p>
-                  {simulation.isError && (
-                    <button
-                      type="button"
-                      className="sv-retry"
-                      onClick={() => {
-                        void simulation.refetch();
-                      }}
-                    >
-                      Tentar novamente
-                    </button>
-                  )}
-                  {!simulation.isError && !availability.isError && (
-                    <p>Escolha outra rota ou fale com a coordenação.</p>
-                  )}
-                </div>
-              ) : (
-                <div className="sv-result-state">
-                  <span className="sv-empty-orbit" aria-hidden="true">
-                    <Plane size={30} />
-                  </span>
-                  <h3>
-                    O próximo destino
-                    <br />é você quem escolhe.
-                  </h3>
-                  <p>
-                    {origin
-                      ? "Agora, escolha seu destino."
-                      : destination
-                        ? "Agora, escolha sua origem."
-                        : "Selecione origem e destino para simular."}
-                  </p>
-                </div>
-              )}
-            </div>
-            <div className="sv-result-footer">
-              <span className={`sv-dot ${ready ? "sv-dot--ready" : ""}`} />
-              {ready
-                ? "Simulação concluída"
-                : waiting
-                  ? "Calculando sua rota"
-                  : "Feito para o seu próximo voo"}
-            </div>
-          </div>
+          ) : (
+            <span className="text-muted-foreground">Nenhuma aeronave disponível para simular.</span>
+          )}
         </div>
       </div>
-    </section>
+
+      <div className="panel flex min-h-72 flex-col justify-center p-5" aria-busy={waiting}>
+        {ready ? (
+          <div className="space-y-5">
+            <div>
+              <p className="eyebrow">Total estimado · ida</p>
+              <p className="num mt-1 font-display text-4xl font-semibold">{centavos(total)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {origin?.code} → {destination?.code}
+              </p>
+            </div>
+            <dl className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-surface p-3.5">
+                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Clock className="size-3.5" aria-hidden="true" />
+                  Tempo de voo
+                </dt>
+                <dd className="num mt-1 font-semibold">{simulationDuration(hours)}</dd>
+              </div>
+              <div className="rounded-xl bg-surface p-3.5">
+                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <MapPin className="size-3.5" aria-hidden="true" />
+                  Distância
+                </dt>
+                <dd className="num mt-1 font-semibold">{Math.max(1, Math.round(distance))} NM</dd>
+              </div>
+            </dl>
+            <div className="space-y-3 border-t border-border pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-medium">Horas de voo</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Diminuir horas de voo"
+                    disabled={flightHours <= 0.5}
+                    onClick={() =>
+                      setHoursPick({
+                        route: routeKey,
+                        hours: clampFlightHours(flightHours - 0.5),
+                      })
+                    }
+                    className="grid size-9 place-items-center rounded-lg border border-border hover:bg-surface-2 disabled:opacity-40"
+                  >
+                    <Minus className="size-4" />
+                  </button>
+                  <output className="num w-16 text-center text-sm font-semibold" aria-live="polite">
+                    {formatHours(flightHours)} h
+                  </output>
+                  <button
+                    type="button"
+                    aria-label="Aumentar horas de voo"
+                    disabled={flightHours >= 45}
+                    onClick={() =>
+                      setHoursPick({
+                        route: routeKey,
+                        hours: clampFlightHours(flightHours + 0.5),
+                      })
+                    }
+                    className="grid size-9 place-items-center rounded-lg border border-border hover:bg-surface-2 disabled:opacity-40"
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                </div>
+              </div>
+              {variableHourly != null ? (
+                <p className="text-sm">
+                  Esse trecho, com {formatHours(flightHours)} h de voo, custaria aproximadamente{" "}
+                  <strong className="num">
+                    {centavos(Math.round(variableHourly * flightHours))}
+                  </strong>
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Sem horas registradas no ano para calcular o custo por hora.
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Considera custos variáveis e extras por hora. Custos fixos não entram nesta
+                estimativa.
+              </p>
+            </div>
+          </div>
+        ) : waiting ? (
+          <div className="flex flex-col items-center gap-2 text-center">
+            <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
+            <p className="font-semibold">Calculando sua rota…</p>
+            <p className="text-sm text-muted-foreground">Sua simulação está a caminho.</p>
+          </div>
+        ) : hasRoute ? (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p className="font-semibold">Não foi possível concluir esta simulação.</p>
+            <p className="text-sm text-muted-foreground">
+              {simulation.error
+                ? mensagemErro(simulation.error)
+                : "Escolha outra rota ou fale com a coordenação."}
+            </p>
+            {simulation.isError && (
+              <button
+                type="button"
+                onClick={() => {
+                  void simulation.refetch();
+                }}
+                className="h-9 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-surface-2"
+              >
+                Tentar novamente
+              </button>
+            )}
+          </div>
+        ) : (
+          <Empty
+            icon={Plane}
+            title="Simule antes de solicitar"
+            text="Escolha origem e destino para ver o custo estimado do trecho."
+          />
+        )}
+      </div>
+    </div>
   );
 }
-
-const SIMULATOR_STYLES = `
-.sv-root{--sv-blue:#0069e8;--sv-ink:#172130;--sv-sub:#647080;--sv-line:#e7eaf0;--sv-bg:#f5f6f8;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;color:var(--sv-ink);font-size:16px;line-height:1.5;letter-spacing:-.018em;-webkit-font-smoothing:antialiased;color-scheme:light}
-.sv-root *{box-sizing:border-box}.sv-root button,.sv-root input{font:inherit;letter-spacing:inherit}.sv-root button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.sv-root button:disabled{cursor:default;opacity:.35}.sv-root button:focus-visible,.sv-root input:focus-visible{outline:3px solid #087cff;outline-offset:4px}.sv-root p,.sv-root h2,.sv-root h3,.sv-root dl,.sv-root dd{margin:0}.sv-root svg{flex-shrink:0}.sv-root button{border:0}.sv-root button:active:not(:disabled){transform:scale(.975)}.sv-root button{transition:transform .2s ease,background .2s ease,box-shadow .2s ease}.sv-muted{color:#98a0ac}.sv-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.sv-shell{isolation:isolate;background:#0d1c31;border:1px solid rgba(111,116,121,1);border-radius:25px;padding:24px 18px 28px;max-width:1180px;margin:0 auto;overflow:hidden}.sv-header{display:flex;align-items:center;gap:10px}.sv-brand-mark{display:grid;place-items:center;width:38px;height:38px;background:#172638;color:#fff;border-radius:13px}.sv-brand{font-size:11px;font-weight:750;letter-spacing:.14em;line-height:1.6}.sv-brand>span{display:block;font-size:10px;font-weight:450;letter-spacing:.02em;color:var(--sv-sub)}.sv-edition{margin-left:auto;font-size:11px;font-weight:600;color:#52657e;border:1px solid #d9e2ef;background:#ffffff80;border-radius:30px;padding:6px 12px}
-.sv-intro{padding:37px 2px 27px}.sv-kicker{text-transform:uppercase;color:var(--sv-blue);letter-spacing:.16em;font-size:10px;font-weight:700}.sv-intro h2{font-size:34px;line-height:1.08;letter-spacing:-.055em;font-weight:650;margin-top:-43px;padding:0;color:rgba(213,222,236,1)}.sv-intro h2>span{color:#7a8595}.sv-intro>p:last-child{max-width:275px;margin-top:14px;font-size:14px;line-height:1.6;color:var(--sv-sub)}.sv-layout{display:grid;gap:18px}.sv-route-column{min-width:0}.sv-card{border:1px solid #fff;border-radius:24px;background:#fff;box-shadow:0 8px 40px #1d355008,0 1px 3px #1d355004}.sv-route-card{padding:20px 16px 14px;background:rgba(3,8,16,.8);color:rgba(230,233,236,1);border-color:rgba(82,104,105,1);box-shadow:0 8px 17px 0 rgba(29,53,80,.03)}.sv-card-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;padding:0 2px}.sv-card-heading h3{font-size:17px;font-weight:650;letter-spacing:-.035em}.sv-card-heading>span{font-size:10px;color:#5e6979;background:#f2f4f7;padding:5px 9px;border-radius:20px}
-.sv-airport-trigger{display:flex;align-items:center;text-align:left;gap:12px;width:100%;min-height:96px;padding:14px 11px;border:1px solid var(--sv-line)!important;border-radius:18px;background:rgba(170,180,189,1);color:var(--sv-ink)}.sv-airport-trigger:hover{background:#f3f7ff;border-color:#bed4f3!important}.sv-airport-icon{display:grid;place-items:center;height:42px;width:42px;border-radius:14px;background:rgba(26,28,39,1);color:var(--sv-blue);flex-shrink:0}.sv-airport-icon>svg{transform:rotate(-22deg)}.sv-airport-icon--arrival>svg{transform:rotate(22deg)}.sv-airport-copy{display:block;min-width:0;flex:1}.sv-label{display:block;font-size:11px;color:#697687;font-weight:500;margin-bottom:2px}.sv-airport-code{display:block;font-size:24px;line-height:1.25;letter-spacing:-.045em;font-weight:650}.sv-airport-code--empty{font-size:16px;font-weight:550;letter-spacing:-.025em}.sv-airport-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--sv-sub);margin-top:3px}.sv-swap-row{display:flex;align-items:center;gap:12px;margin:6px 12px;height:44px;color:rgba(240,245,252,1)}.sv-swap-row>span{height:1px;background:#edf0f4;flex:1}.sv-swap{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(252,254,255,1);color:#59708c}.sv-swap>svg{transform:rotate(90deg);color:rgba(0,0,0,1)}.sv-swap:hover{background:#dceaff;color:var(--sv-blue)}.sv-reset{display:block;min-height:44px;margin:8px auto -5px;padding:8px 15px;color:#6c7a8d;background:transparent;font-size:12px!important}.sv-aircraft{min-height:72px;display:flex;align-items:center;gap:12px;padding:16px 9px 0;color:var(--sv-sub);font-size:12px}.sv-aircraft-symbol{color:#8b9cb1;display:grid;place-items:center;width:35px;flex-shrink:0}.sv-aircraft>div{min-width:0}.sv-aircraft>div>span{display:block;font-size:10px;color:#758295}.sv-aircraft strong{display:block;font-size:12px;font-weight:550;color:#4c5d73;overflow-wrap:anywhere}.sv-text-button{min-height:44px;background:transparent;color:var(--sv-blue);padding:6px 10px;font-size:13px!important;font-weight:600!important}
-.sv-result{position:relative;min-width:0;overflow:hidden;background:linear-gradient(145deg,#14263f,#0b182c 65%,#102540);border:1px solid #253650;border-radius:26px;color:#fff;box-shadow:0 16px 35px #091a3020;min-height:345px}.sv-result-glow{position:absolute;pointer-events:none;width:370px;height:370px;border-radius:50%;right:-190px;top:-180px;background:radial-gradient(circle,#4d92ff28,transparent 70%)}.sv-result-content{position:relative;padding:23px 21px 17px;border:1px solid rgba(140,155,154,.75);background:#030810;animation:sv-content-in .48s cubic-bezier(.2,.8,.2,1)}.sv-result-top{display:flex;align-items:center;justify-content:space-between;color:#c3d4e8}.sv-result-top>svg{color:#8caed4}.sv-result-kicker{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}.sv-route-visual{display:flex;align-items:center;gap:13px;padding:28px 0 24px}.sv-visual-code{font-size:12px;letter-spacing:.035em;font-weight:650;color:#e0eafb}.sv-flight-line{display:flex;align-items:center;flex:1;gap:7px;min-width:35px}.sv-flight-line>span{height:1px;flex:1;background:linear-gradient(90deg,#5d7da541,#799ecb);position:relative}.sv-flight-line>span:first-child:before,.sv-flight-line>span:last-child:after{content:"";position:absolute;width:4px;height:4px;border:1px solid #a0bddb;border-radius:50%;top:-1.5px;background:#162941}.sv-flight-line>span:first-child:before{left:0}.sv-flight-line>span:last-child:after{right:0}.sv-flight-line>div{color:#a0ccff}.sv-flight-line>div>svg{transform:rotate(45deg)}.sv-result-body{min-height:200px}.sv-result-label{font-size:12px;color:#a8bbd4}.sv-total{margin-top:7px!important;font-size:clamp(30px,8.5vw,45px);line-height:1.15;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.sv-result-subtitle{display:block;margin-top:7px;color:#8096b2;font-size:11px}.sv-metrics{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:24px 0 23px}.sv-metrics>div+div{border-left:1px solid #ffffff16;padding-left:21px}.sv-metrics dt{display:flex;align-items:center;gap:6px;color:#91a8c3;font-size:10px}.sv-metrics dd{margin-top:7px;font-size:19px;font-weight:550;letter-spacing:-.03em}.sv-metrics small{font-size:12px;font-weight:450;color:#91a8c3}.sv-result-footer{border-top:1px solid #ffffff12;padding-top:14px;font-size:10px;color:#8da3bf;display:flex;align-items:center;gap:7px}.sv-dot{height:5px;width:5px;border-radius:50%;background:#6381a5}.sv-dot--ready{background:#73dab5;box-shadow:0 0 9px #73dab52b}.sv-result-state{padding:0 0 24px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:200px}.sv-result-state h3{font-size:24px;line-height:1.17;font-weight:500;letter-spacing:-.035em;margin-top:13px}.sv-result-state p{font-size:12px;line-height:1.6;color:#8ea5c0;margin-top:10px}.sv-empty-orbit{display:grid;place-items:center;width:52px;height:52px;border-radius:18px;border:1px solid #ffffff1c;background:#ffffff06;color:#96bbe6}.sv-empty-orbit>svg{transform:rotate(-15deg)}.sv-retry{min-height:44px;border-radius:12px;background:#ffffff12;color:#dcecff;font-size:12px!important;margin-top:15px;padding:10px 16px}
-.sv-overlay{position:fixed;inset:0;z-index:1000;background:#0d172b66;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;animation:sv-fade-in .18s ease;padding-top:max(12px,env(safe-area-inset-top));overscroll-behavior:contain}.sv-sheet{width:100%;max-height:90vh;max-height:90dvh;display:flex;flex-direction:column;background:#dfdff6;border:1px solid #ffffffcc;border-radius:28px 28px 0 0;box-shadow:0 -20px 90px #07142b24;padding:10px 20px max(20px,env(safe-area-inset-bottom));animation:sv-sheet-in .38s cubic-bezier(.16,1,.3,1);overflow:hidden}.sv-sheet-grabber{width:36px;height:5px;border-radius:9px;background:#d3d8e0;margin:0 auto 21px;flex-shrink:0}.sv-sheet-header{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:22px}.sv-sheet-header h3{font-size:24px;font-weight:650;line-height:1.2;letter-spacing:-.045em;margin-top:5px}.sv-icon-button{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:50%;background:#eef0f5;color:#697487}.sv-icon-button[aria-label="Fechar busca"]{background:rgba(171,191,224,1)}.sv-search-box{display:flex;align-items:center;gap:11px;padding:0 13px;border-radius:15px;background:#eef1f6;color:#8995a6;min-height:54px;flex-shrink:0;border:1px solid transparent}.sv-search-box:focus-within{border-color:#89b3ff;background:#f2f6ff;box-shadow:0 0 0 3px #0069e80d}.sv-search-box input{min-width:0;width:100%;height:52px;outline:none!important;border:0;background:transparent;color:#182537;font-size:16px}.sv-search-box input::placeholder{color:#8a96a6;font-size:14px}.sv-search-clear{min-width:44px;min-height:44px;display:grid;place-items:center;color:#8792a3;background:transparent;margin-right:-10px}.sv-sheet-hint{margin:10px 2px 14px!important;font-size:11px;color:#8490a0}.sv-sheet-content{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;min-height:180px;padding-bottom:8px}.sv-search-status:has(>.sv-sr-only){height:0;padding:0}.sv-search-status:not(:has(>.sv-sr-only)){min-height:185px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px 10px;color:#9aa9bc}.sv-search-status p{color:#52647a;font-size:14px;font-weight:500;margin-top:12px}.sv-search-status>span:not(.sv-sr-only){font-size:12px;color:#8796a8;margin-top:5px}.sv-option{display:flex;align-items:center;gap:13px;min-height:78px;padding:13px 10px;border-radius:15px;cursor:pointer;-webkit-tap-highlight-color:transparent;color:var(--sv-blue);touch-action:manipulation}.sv-option--active,.sv-option:hover{background:#edf4ff}.sv-option+.sv-option{border-top:1px solid #eaeef4}.sv-option-icon{display:grid;place-items:center;height:42px;width:42px;flex-shrink:0;border-radius:14px;background:#eaf1fb;color:#6a88b1}.sv-option-copy{flex:1;min-width:0}.sv-option-copy strong{display:block;color:#1c2c43;font-size:15px;letter-spacing:.015em}.sv-option-copy>span{display:block;color:#7a8a9e;font-size:12px;line-height:1.45;margin-top:2px;overflow-wrap:anywhere}.sv-spin{animation:sv-spin 1s linear infinite}
-@keyframes sv-spin{to{transform:rotate(360deg)}}@keyframes sv-content-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}@keyframes sv-fade-in{from{opacity:0}to{opacity:1}}@keyframes sv-sheet-in{from{opacity:.5;transform:translateY(45px)}to{opacity:1;transform:translateY(0)}}
-@media(min-width:640px){.sv-shell{padding:32px;border-radius:25px}.sv-intro{padding:38px 0 32px}.sv-intro>p:last-child{max-width:none}.sv-route-card{padding:25px 22px 18px}.sv-airport-trigger{padding:16px}.sv-result-content{padding:28px 27px 20px}.sv-overlay{align-items:center;padding:30px}.sv-sheet{max-width:520px;border-radius:28px;padding:25px 25px 20px;max-height:80dvh}.sv-sheet-grabber{display:none}.sv-sheet-content{min-height:240px}.sv-total{font-size:45px}}
-@media(min-width:900px){.sv-shell{padding:36px 42px 38px}.sv-intro{padding:42px 0 34px}.sv-layout{grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:26px;align-items:start}.sv-result{min-height:422px}.sv-route-visual{padding-top:34px;padding-bottom:32px}.sv-result-body{min-height:247px}.sv-result-state{min-height:247px}.sv-total{font-size:clamp(34px,3.7vw,49px)}.sv-metrics{padding-top:32px;padding-bottom:30px}.sv-aircraft{padding-top:19px}}
-@media(max-width:359px){.sv-shell{padding:19px 12px}.sv-edition{padding:5px 9px;font-size:10px}.sv-route-card{padding:17px 11px 12px}.sv-airport-trigger{gap:9px;padding:12px 9px}.sv-airport-icon{width:34px;height:38px}.sv-airport-code--empty{font-size:14px}.sv-sheet{padding-left:15px;padding-right:15px}.sv-sheet-header h3{font-size:22px}.sv-result-content{padding:21px 17px 17px}}
-@media(prefers-reduced-motion:reduce){.sv-root *{animation:none!important;transition:none!important;scroll-behavior:auto!important}.sv-root button:active:not(:disabled){transform:none}}
-`;
 
 function Historico() {
   usePortalClock();
@@ -1197,7 +957,7 @@ function DiarioBordo() {
   const anosDiario = Array.from({ length: 6 }, (_, index) => anoAtualDiario - index);
   const [subTab, setSubTab] = useState<"voos" | "emprestimos">("voos");
   const [ano, setAno] = useState(anoAtualDiario);
-  const [mes, setMes] = useState<number | null>(null);
+  const [mes, setMes] = useState<number | null>(Number(hojeBrasilia().slice(5, 7)));
   const seletorClasse =
     "rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground";
   return (
@@ -1244,6 +1004,41 @@ function DiarioBordo() {
   );
 }
 
+function LancamentoCard({
+  icon: Icon,
+  eyebrow,
+  aside,
+  title,
+  rows,
+}: {
+  icon: LucideIcon;
+  eyebrow: string;
+  aside: string;
+  title: string;
+  rows: { label: string; value: string }[];
+}) {
+  return (
+    <li className="panel p-4">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2 text-primary">
+          <Icon className="size-4 shrink-0" />
+          <span className="truncate text-xs font-semibold uppercase tracking-wider">{eyebrow}</span>
+        </div>
+        <span className="num shrink-0 text-xs font-semibold text-muted-foreground">{aside}</span>
+      </div>
+      <p className="text-sm font-semibold">{title}</p>
+      <div className="mt-3 space-y-1.5 border-t border-border/60 pt-3">
+        {rows.map((row) => (
+          <div key={row.label} className="flex justify-between gap-3 text-xs">
+            <span className="shrink-0 text-muted-foreground">{row.label}</span>
+            <span className="min-w-0 break-words text-right font-medium">{row.value}</span>
+          </div>
+        ))}
+      </div>
+    </li>
+  );
+}
+
 function Diario({ ano, mes }: { ano: number; mes: number | null }) {
   const { data: res, isLoading, error } = useDiario();
   if (isLoading) return <Skeleton className="h-64" />;
@@ -1255,7 +1050,7 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
     );
   const voos = (res?.voos ?? []).filter((v) => noPeriodo(v.data_registro, ano, mes));
   const totalHoras = voos.reduce((a, v) => a + Number(v.tempo_voo || v.tempo_total || 0), 0);
-  const totalPousos = voos.reduce((a, v) => a + Number(v.pousos_total || 0), 0);
+  const totalDistancia = voos.reduce((a, v) => a + Number(v.distancia_nm || 0), 0);
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-3">
@@ -1268,8 +1063,10 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
           <p className="num mt-1 text-xl font-semibold">{horas(totalHoras)}</p>
         </div>
         <div className="panel p-4">
-          <p className="eyebrow">Pousos</p>
-          <p className="num mt-1 text-xl font-semibold">{totalPousos}</p>
+          <p className="eyebrow">Distância</p>
+          <p className="num mt-1 text-xl font-semibold">
+            {Math.round(totalDistancia).toLocaleString("pt-BR")} NM
+          </p>
         </div>
       </div>
       <p className="px-1 text-xs text-muted-foreground">
@@ -1281,28 +1078,27 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
         </div>
       ) : (
         <>
-          {/* Mobile */}
-          <ul className="space-y-2 md:hidden">
+          <ul className="space-y-3 md:hidden">
             {voos.map((v) => (
-              <li key={v.id} className="panel flex items-center gap-3 p-3.5">
-                <div className="w-12 shrink-0 text-center">
-                  <p className="num text-lg font-semibold leading-none">
-                    {data(v.data_registro, { day: "2-digit" })}
-                  </p>
-                  <p className="text-[10px] uppercase text-muted-foreground">
-                    {data(v.data_registro, { month: "short" }).replace(".", "")}
-                  </p>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">
-                    {v.aerodromo_partida} → {v.aerodromo_chegada}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {horaBrasilia(v.tempo_dep)}–{horaBrasilia(v.tempo_pou)} · {v.pic_nome || "—"}
-                  </p>
-                </div>
-                <p className="num text-sm font-medium">{horas(v.tempo_voo || v.tempo_total)}</p>
-              </li>
+              <LancamentoCard
+                key={v.id}
+                icon={Plane}
+                eyebrow={data(v.data_registro, { day: "2-digit", month: "2-digit" })}
+                aside={horas(v.tempo_voo || v.tempo_total)}
+                title={`${v.aerodromo_partida} → ${v.aerodromo_chegada}`}
+                rows={[
+                  { label: "Voo", value: v.numero_voo || "—" },
+                  {
+                    label: "Decolagem / pouso",
+                    value: `${horaBrasilia(v.tempo_dep)} – ${horaBrasilia(v.tempo_pou)}`,
+                  },
+                  {
+                    label: "Distância",
+                    value: v.distancia_nm ? `${v.distancia_nm} NM` : "—",
+                  },
+                  { label: "Comandante", value: v.pic_nome || "—" },
+                ]}
+              />
             ))}
           </ul>
           {/* Desktop */}
@@ -1317,9 +1113,8 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
                     "Decolagem",
                     "Pouso",
                     "Tempo",
-                    "Pousos",
+                    "Distância",
                     "Comandante",
-                    "Aeronave",
                   ].map((h) => (
                     <th key={h} className="px-4 py-3 font-medium">
                       {h}
@@ -1330,7 +1125,9 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
               <tbody className="divide-y divide-border">
                 {voos.map((v) => (
                   <tr key={v.id} className="hover:bg-surface-2/50">
-                    <td className="num px-4 py-3">{data(v.data_registro)}</td>
+                    <td className="num px-4 py-3">
+                      {data(v.data_registro, { day: "2-digit", month: "2-digit" })}
+                    </td>
                     <td className="px-4 py-3 text-muted-foreground">{v.numero_voo || "—"}</td>
                     <td className="px-4 py-3 font-medium">
                       {v.aerodromo_partida} → {v.aerodromo_chegada}
@@ -1338,9 +1135,10 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
                     <td className="num px-4 py-3">{horaBrasilia(v.tempo_dep)}</td>
                     <td className="num px-4 py-3">{horaBrasilia(v.tempo_pou)}</td>
                     <td className="num px-4 py-3">{horas(v.tempo_voo || v.tempo_total)}</td>
-                    <td className="num px-4 py-3">{v.pousos_total ?? 0}</td>
+                    <td className="num px-4 py-3">
+                      {v.distancia_nm ? `${v.distancia_nm} NM` : "—"}
+                    </td>
                     <td className="px-4 py-3 text-muted-foreground">{v.pic_nome || "—"}</td>
-                    <td className="px-4 py-3">{v.matricula_registro}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1403,30 +1201,23 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
         </div>
       ) : (
         <>
-          <ul className="space-y-2 md:hidden">
+          <ul className="space-y-3 md:hidden">
             {voos.map((voo) => (
-              <li key={voo.id} className="panel flex items-center gap-3 p-3.5">
-                <div className="w-12 shrink-0 text-center">
-                  <p className="num text-lg font-semibold leading-none">
-                    {data(voo.data_registro, { day: "2-digit" })}
-                  </p>
-                  <p className="text-[10px] uppercase text-muted-foreground">
-                    {data(voo.data_registro, { month: "short" }).replace(".", "")}
-                  </p>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">
-                    {voo.aerodromo_partida} → {voo.aerodromo_chegada}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    Utilizado por {voo.utilizado_por || voo.pic_nome || "Não identificado"}
-                    {voo.matricula_registro ? ` · ${voo.matricula_registro}` : ""}
-                  </p>
-                </div>
-                <p className="num shrink-0 text-sm font-medium">
-                  {horas(voo.tempo_total || voo.tempo_voo)}
-                </p>
-              </li>
+              <LancamentoCard
+                key={voo.id}
+                icon={ArrowRightLeft}
+                eyebrow={data(voo.data_registro)}
+                aside={horas(voo.tempo_total || voo.tempo_voo)}
+                title={`${voo.aerodromo_partida} → ${voo.aerodromo_chegada}`}
+                rows={[
+                  { label: "Voo", value: voo.numero_voo || "—" },
+                  {
+                    label: "Utilizado por",
+                    value: voo.utilizado_por || voo.pic_nome || "Não identificado",
+                  },
+                  { label: "Aeronave", value: voo.matricula_registro || "—" },
+                ]}
+              />
             ))}
           </ul>
           <div className="panel hidden overflow-hidden md:block">

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const WORKER_BASE = "https://api-workers.sharebrasil.workers.dev";
 const COOKIE = "__Host-share-portal";
-const clearCookie = `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+const clearCookie = `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=0`;
 const loginSchema = z
   .object({
     token: z.string().min(1).max(8192),
@@ -87,7 +87,7 @@ export async function forward(request: Request, splat: string) {
       }
       out.set(
         "set-cookie",
-        `${COOKIE}=${encodeURIComponent(result.data.token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.floor((expires - Date.now()) / 1000)}`,
+        `${COOKIE}=${encodeURIComponent(result.data.token)}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=${Math.floor((expires - Date.now()) / 1000)}`,
       );
       return Response.json(
         { user: result.data.user, expires_at: result.data.expires_at },

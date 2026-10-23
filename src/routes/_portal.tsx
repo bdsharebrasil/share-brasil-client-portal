@@ -7,18 +7,16 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   CalendarClock,
   Home,
   LogOut,
   Loader2,
-  MoreHorizontal,
   Plane,
   Settings,
   Wallet,
   Wrench,
-  X,
 } from "lucide-react";
 import icon from "@/assets/share-icon.png";
 import { api, ApiError, ensureSession, mensagemErro } from "@/lib/api";
@@ -80,7 +78,6 @@ function PortalLayout() {
   const user = identity?.user;
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [mais, setMais] = useState(false);
   const nome = nomeCliente(ctx);
   const principal = Boolean(user && !user.principal_id);
   const canSee = (feature: (typeof NAV)[number]["feature"]) =>
@@ -161,13 +158,20 @@ function PortalLayout() {
       {/* Conteúdo */}
       <div className="min-w-0 flex-1 bg-background lg:rounded-3xl lg:border lg:border-border">
         {/* Topo mobile */}
-        <header className="sticky top-0 z-30 flex items-center justify-start border-b border-border bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] lg:hidden">
           <div className="flex items-center gap-2.5">
             <img src={icon} alt="" className="size-8 object-contain" />
             <span className="font-display text-sm font-semibold">Portal Cliente</span>
           </div>
+          <button
+            onClick={sair}
+            className="rounded-lg p-2 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+            aria-label="Sair"
+          >
+            <LogOut className="size-4" />
+          </button>
         </header>
-        <main className="pb-28 lg:pb-0">
+        <main className="overflow-hidden rounded-[26px] border border-[#0c0f16] bg-[#050c11] pb-28 lg:pb-0">
           {!identity ? (
             <section className="mx-4 my-8 flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-8 text-center sm:mx-8">
               {identityError ? (
@@ -213,75 +217,19 @@ function PortalLayout() {
 
       {/* Barra inferior mobile */}
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-border bg-sidebar lg:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-5">
-          {visibleNav
-            .filter((item) => item.to !== "/configuracoes")
-            .slice(0, 4)
-            .map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${ativo(item.to) ? "text-primary" : "text-muted-foreground"}`}
-              >
-                <item.icon className="size-5" />
-                {item.short}
-              </Link>
-            ))}
-          <button
-            onClick={() => setMais(true)}
-            className="flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium text-muted-foreground"
-          >
-            <MoreHorizontal className="size-5" />
-            Mais
-          </button>
+        <div className="mx-auto flex max-w-lg">
+          {visibleNav.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${ativo(item.to) ? "text-primary" : "text-muted-foreground"}`}
+            >
+              <item.icon className="size-5" />
+              <span className="max-w-full truncate">{item.short}</span>
+            </Link>
+          ))}
         </div>
       </nav>
-
-      {mais && (
-        <div className="fixed inset-0 z-50 lg:hidden" onClick={() => setMais(false)}>
-          <div className="absolute inset-0 bg-background/70" />
-          <div
-            className="safe-bottom absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-surface p-4 animate-rise"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-foreground/20" />
-            <div className="mb-3 flex items-center justify-between px-1">
-              <p className="truncate text-sm font-semibold">{nome}</p>
-              <button
-                onClick={() => setMais(false)}
-                aria-label="Fechar"
-                className="p-1 text-muted-foreground"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            {visibleNav
-              .filter(
-                (item) =>
-                  item.to === "/configuracoes" ||
-                  visibleNav.filter((entry) => entry.to !== "/configuracoes").indexOf(item) >= 4,
-              )
-              .map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMais(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-3.5 text-sm hover:bg-foreground/5"
-                >
-                  <item.icon className="size-5 text-muted-foreground" />
-                  {item.label}
-                </Link>
-              ))}
-            <button
-              onClick={sair}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-sm text-destructive hover:bg-foreground/5"
-            >
-              <LogOut className="size-5" />
-              Sair
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

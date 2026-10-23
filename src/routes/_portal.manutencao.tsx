@@ -8,12 +8,14 @@ import {
   Gauge,
   Plane,
   RefreshCw,
+  TrendingUp,
   Wrench,
 } from "lucide-react";
 import { Empty, PageHeader, Skeleton } from "@/components/portal/ui";
 import { mensagemErro } from "@/lib/api";
+import { hojeBrasilia } from "@/lib/clock";
 import { data as formatData, mesLabel } from "@/lib/format";
-import { useManutencao } from "@/lib/queries";
+import { useAeronaveDashboard, useManutencao } from "@/lib/queries";
 import type { ManutencaoRegistro } from "@/lib/portal-types";
 
 export const Route = createFileRoute("/_portal/manutencao")({
@@ -44,6 +46,108 @@ function horas(value: number | null | undefined) {
 
 function tituloMes(ano: number, mes: number) {
   return mesLabel(`${ano}-${String(mes).padStart(2, "0")}`, true);
+}
+
+function mesSomado(base: string, meses: number) {
+  const [ano = 2000, mes = 1] = base.split("-").map(Number);
+  const data = new Date(Date.UTC(ano, mes - 1 + meses, 1, 12));
+  return `${data.getUTCFullYear()}-${String(data.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function PrevisaoRevisao({
+  aeronaveId,
+  horasAtual,
+  horasRestantes,
+  vencida,
+}: {
+  aeronaveId: string;
+  horasAtual: number;
+  horasRestantes: number;
+  vencida: boolean;
+}) {
+  const hoje = hojeBrasilia();
+  const ano = Number(hoje.slice(0, 4));
+  const mesAtual = Number(hoje.slice(5, 7));
+  const dashboard = useAeronaveDashboard(aeronaveId, ano);
+  const ritmo = dashboard.data ? dashboard.data.estatisticas.horas / Math.max(1, mesAtual) : 0;
+  const meses = ritmo > 0 ? Math.max(1, Math.ceil(horasRestantes / ritmo)) : 0;
+  const mesRevisao = meses > 0 && meses <= 6 ? mesSomado(hoje, meses) : null;
+
+  return (
+    <section className="panel space-y-5 p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+          <TrendingUp className="size-5" />
+        </span>
+        <div>
+          <p className="eyebrow">Previsão</p>
+          <h2 className="text-base font-semibold">Quando a próxima revisão deve acontecer</h2>
+        </div>
+      </div>
+
+      {dashboard.isLoading ? (
+        <Skeleton className="h-32" />
+      ) : vencida ? (
+        <p className="text-sm text-muted-foreground">
+          A revisão já está vencida. A previsão de data só é exibida após a programação da próxima
+          revisão.
+        </p>
+      ) : ritmo <= 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Ainda não há horas registradas em {ano} para estimar o ritmo de voo da aeronave.
+        </p>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-border bg-surface/70 p-4">
+              <p className="text-xs text-muted-foreground">Ritmo médio no ano</p>
+              <p className="num mt-1 text-lg font-semibold">{horas(ritmo)} h/mês</p>
+            </div>
+            <div className="rounded-xl border border-border bg-surface/70 p-4">
+              <p className="text-xs text-muted-foreground">Revisão prevista para</p>
+              <p className="mt-1 text-lg font-semibold capitalize">
+                {mesRevisao ? mesLabel(mesRevisao, true) : "Após 6 meses"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-surface/70 p-4">
+              <p className="text-xs text-muted-foreground">Prazo estimado</p>
+              <p className="num mt-1 text-lg font-semibold">
+                {meses} {meses === 1 ? "mês" : "meses"}
+              </p>
+            </div>
+          </div>
+
+          <ol className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+            {Array.from({ length: meses }, (_, index) => index + 1).map((n) => {
+              const mes = mesSomado(hoje, n);
+              return (
+                <li
+                  key={n}
+                  className={`grid grid-cols-[1fr_auto] gap-3 px-4 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto] ${n === meses ? "bg-primary/5 font-semibold" : ""}`}
+                >
+                  <span className="capitalize">
+                    {mesLabel(mes, true)}
+                    {n === meses && <span className="ml-2 text-xs text-primary">Revisão</span>}
+                  </span>
+                  <span className="num text-muted-foreground sm:text-right">
+                    Horímetro ~{horas(horasAtual + ritmo * n)} h
+                  </span>
+                  <span className="num hidden text-muted-foreground sm:block sm:text-right">
+                    +{horas(ritmo * n)} h no período
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+
+      <p className="text-xs text-muted-foreground">
+        Estimativa pelo ritmo de horas do ano. O portal ainda não recebe valores de custo de
+        manutenção, então esta previsão mostra prazo e horas, sem valor.
+      </p>
+    </section>
+  );
 }
 
 function Manutencao() {
@@ -210,6 +314,15 @@ function Manutencao() {
                 </div>
               </div>
             </section>
+
+            {aeronave && atual != null && restantes != null && (
+              <PrevisaoRevisao
+                aeronaveId={aeronave.aeronave_id}
+                horasAtual={atual}
+                horasRestantes={restantes}
+                vencida={vencida}
+              />
+            )}
 
             {emAndamento.length > 0 && (
               <section className="panel overflow-hidden">

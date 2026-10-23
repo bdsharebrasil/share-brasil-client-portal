@@ -1,1316 +1,268 @@
+/**
+ * Share Brasil — painel da aeronave.
+ * Substitua o conteúdo do arquivo que hoje exporta AeronaveDashboard por este.
+ * Mantém o export nomeado, a rota _portal.aeronave e os imports @/lib existentes.
+ * Dependências já usadas no original: React, Recharts e lucide-react.
+ * Se o portal tiver um cabeçalho fixo, defina --sb-sticky-top no contêiner pai.
+ * Tema: segue o sistema; respeita .dark, .light ou data-theme no contêiner pai.
+ * Seleção de aeronave é local; tab e ano continuam na busca da rota.
+ * Se a participação não trouxer matrícula, o seletor usa "Aeronave 1", etc.
+ */
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Download, Gauge, Info, Minus, Plane, PlaneLanding, Plus, RotateCcw, Timer, Wallet, X } from "lucide-react";
 import { hojeBrasilia, TIME_ZONE, usePortalClock } from "@/lib/clock";
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  CalendarDays,
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock3,
-  Compass,
-  Fuel,
-  Gauge,
-  Layers3,
-  MapPin,
-  Plane,
-  PlaneLanding,
-  RotateCcw,
-  Sparkles,
-  Timer,
-  TrendingUp,
-  Trophy,
-  Wallet,
-} from "lucide-react";
 import { ApiError, mensagemErro } from "@/lib/api";
 import { centavos, data as formatData, horas } from "@/lib/format";
 import { useAeronaveDashboard, useContexto } from "@/lib/queries";
 import type { AeronaveDashboard as DashboardData } from "@/lib/portal-types";
 import { Route } from "@/routes/_portal.aeronave";
 
+// Substitui o componente original. Reutiliza os hooks, tipos e rota existentes.
+// Não exige Framer Motion, alteração de endpoint nem nova biblioteca.
 type Tab = "panorama" | "projecao";
-type IconType = typeof Gauge;
-const anoAtual = () => Number(hojeBrasilia().slice(0, 4));
-
-const numero = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-const percentual = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+type Icon = typeof Gauge;
 const MIN_HOURS = 1;
 const MAX_HOURS = 45;
-const clampHours = (value: number) => Math.max(MIN_HOURS, Math.min(MAX_HOURS, Math.round(value)));
+const currentYear = () => Number(hojeBrasilia().slice(0, 4));
+const number = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+const safe = (value: number | null | undefined) => typeof value === "number" && Number.isFinite(value) ? value : 0;
+const clamp = (value: number) => Math.max(MIN_HOURS, Math.min(MAX_HOURS, Math.round(safe(value))));
+const money = (value: number) => centavos(Math.round(safe(value)));
+const pct = (value: number) => `${number.format(safe(value))}%`;
+const monthLabel = (key: string, full = false) => {
+  if (!/^\d{4}-\d{2}$/.test(key)) return key;
+  return new Date(`${key}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: full ? "long" : "short", timeZone: TIME_ZONE }).replace(".", "");
+};
+function aircraftLabel(item: unknown, index: number): string {
+  if (!item || typeof item !== "object") return `Aeronave ${index + 1}`;
+  const object = item as Record<string, unknown>;
+  for (const key of ["matricula_registro", "aeronave_matricula", "matricula"]) {
+    if (typeof object[key] === "string" && object[key]) return object[key] as string;
+  }
+  if (object.aeronave && typeof object.aeronave === "object") return aircraftLabel(object.aeronave, index);
+  return `Aeronave ${index + 1}`;
+}
 
 export function AeronaveDashboard() {
   usePortalClock();
-  const anos = Array.from({ length: 6 }, (_, index) => anoAtual() - index);
-  const { tab = "panorama", ano = anoAtual() } = Route.useSearch();
+  const search = Route.useSearch();
+  const tab: Tab = search.tab === "projecao" ? "projecao" : "panorama";
+  const year = Number.isInteger(search.ano) && Number(search.ano) >= 1900 && Number(search.ano) <= currentYear() ? Number(search.ano) : currentYear();
   const navigate = Route.useNavigate();
-  const contextoQuery = useContexto();
-  const participacoes = contextoQuery.data?.participacoes ?? [];
-  const [aeronaveSelecionada, setAeronaveSelecionada] = useState("");
-  const aeronaveId =
-    participacoes.find((item) => item.aeronave_id === aeronaveSelecionada)?.aeronave_id ??
-    participacoes[0]?.aeronave_id ??
-    "";
-  const dashboard = useAeronaveDashboard(aeronaveId, ano);
-  const setTab = (value: Tab) =>
-    void navigate({
-      search: (previous) => ({ ...previous, tab: value }),
-      replace: true,
-    });
-  const setAno = (value: number) =>
-    void navigate({
-      search: (previous) => ({ ...previous, ano: value }),
-      replace: true,
-    });
-  const yearOptions = [...new Set([ano, ...anos])].sort((a, b) => b - a);
-  const panelId = useId();
-
-  return (
-    <div className="ad-root">
-      <style>{DASHBOARD_STYLES}</style>
-      <div className="ad-shell">
-        <header className="ad-header">
-          <div className="ad-brand">
-            <div>SHARE BRASIL</div>
-          </div>
-        </header>
-        <div className="ad-page-heading">
-          <div>
-            <p className="ad-eyebrow">Uma visão da sua operação</p>
-            <h1>
-              Sua aeronave.
-              <br />
-              <span>Cada detalhe, em foco.</span>
-            </h1>
-          </div>
-          <div className="ad-filters">
-            {participacoes.length > 1 && (
-              <label className="ad-select-label">
-                <span>Aeronave</span>
-                <span className="ad-select-wrap">
-                  <Plane size={16} aria-hidden="true" />
-                  <select
-                    aria-label="Selecionar aeronave"
-                    value={aeronaveId}
-                    onChange={(event) => setAeronaveSelecionada(event.target.value)}
-                  >
-                    {participacoes.map((item) => (
-                      <option key={item.aeronave_id} value={item.aeronave_id}>
-                        {item.matricula_registro || item.modelo || "Aeronave"}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={15} aria-hidden="true" />
-                </span>
-              </label>
-            )}
-            <label className="ad-select-label">
-              <span>Período</span>
-              <span className="ad-select-wrap">
-                <CalendarDays size={16} aria-hidden="true" />
-                <select
-                  aria-label="Selecionar ano"
-                  value={ano}
-                  onChange={(event) => setAno(Number(event.target.value))}
-                >
-                  {yearOptions.map((year) => (
-                    <option key={year} value={year}>
-                      {year}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={15} aria-hidden="true" />
-              </span>
-            </label>
-          </div>
-        </div>
-
-        <div className="ad-segments" role="tablist" aria-label="Visões da aeronave">
-          {(
-            [
-              { value: "panorama", label: "Panorama", icon: Gauge },
-              {
-                value: "projecao",
-                label: "Projeção de custo",
-                icon: TrendingUp,
-              },
-            ] as const
-          ).map(({ value, label, icon: Icon }) => (
-            <button
-              key={value}
-              id={`${panelId}-${value}`}
-              type="button"
-              role="tab"
-              aria-selected={tab === value}
-              aria-controls={`${panelId}-panel`}
-              tabIndex={tab === value ? 0 : -1}
-              onClick={() => setTab(value)}
-              onKeyDown={(event) => {
-                if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
-                  event.preventDefault();
-                  const next =
-                    event.key === "Home"
-                      ? "panorama"
-                      : event.key === "End"
-                        ? "projecao"
-                        : value === "panorama"
-                          ? "projecao"
-                          : "panorama";
-                  setTab(next);
-                  document.getElementById(`${panelId}-${next}`)?.focus();
-                }
-              }}
-            >
-              <Icon size={16} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div
-          id={`${panelId}-panel`}
-          role="tabpanel"
-          aria-labelledby={`${panelId}-${tab}`}
-          className="ad-content"
-        >
-          {contextoQuery.isLoading && !contextoQuery.data ? (
-            <DashboardLoading />
-          ) : contextoQuery.isError ? (
-            <DashboardState
-              icon={Gauge}
-              title="Vamos tentar novamente?"
-              text="Não foi possível carregar seu perfil."
-              retry={() => {
-                void contextoQuery.refetch();
-              }}
-            />
-          ) : !participacoes.length ? (
-            <DashboardState
-              icon={Plane}
-              title="Sua próxima experiência começa aqui."
-              text="Nenhuma aeronave está vinculada ao seu perfil neste momento."
-            />
-          ) : dashboard.error ? (
-            <DashboardState
-              icon={Gauge}
-              title="Não foi possível carregar os indicadores."
-              text={
-                dashboard.error instanceof ApiError && dashboard.error.status === 404
-                  ? "Esta aeronave não está vinculada ao seu acesso."
-                  : mensagemErro(dashboard.error)
-              }
-              retry={() => {
-                void dashboard.refetch();
-              }}
-            />
-          ) : dashboard.isLoading || !dashboard.data ? (
-            <DashboardLoading />
-          ) : (
-            <div className="ad-stack ad-enter" key={`${aeronaveId}-${ano}`}>
-              {tab === "panorama" ? (
-                <Panorama data={dashboard.data} year={ano} />
-              ) : (
-                <CostProjection data={dashboard.data} />
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SectionHeading({
-  icon: Icon,
-  title,
-  subtitle,
-  action,
-}: {
-  icon: IconType;
-  title: string;
-  subtitle?: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="ad-section-heading">
-      <div className="ad-section-heading-copy">
-        <span className="ad-section-icon">
-          <Icon size={18} aria-hidden="true" />
-        </span>
-        <div>
-          <h2>{title}</h2>
-          {subtitle && <p>{subtitle}</p>}
-        </div>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-function DashboardState({
-  icon: Icon,
-  title,
-  text,
-  retry,
-}: {
-  icon: IconType;
-  title: string;
-  text: string;
-  retry?: () => void;
-}) {
-  return (
-    <section className="ad-card ad-state" role={retry ? "alert" : "status"}>
-      <span className="ad-state-icon">
-        <Icon size={30} aria-hidden="true" />
-      </span>
-      <h2>{title}</h2>
-      <p>{text}</p>
-      {retry && (
-        <button type="button" className="ad-button" onClick={retry}>
-          <RotateCcw size={15} aria-hidden="true" />
-          Tentar novamente
-        </button>
-      )}
-    </section>
-  );
-}
-
-function Panorama({ data, year }: { data: DashboardData; year: number }) {
-  const stats = data.estatisticas;
-  const costPerFlight =
-    stats.etapasRegistradas > 0
-      ? Math.round(stats.custoTotalCentavos / stats.etapasRegistradas)
-      : 0;
-  const showForecast = year === anoAtual();
-  const elapsedDays = Math.max(
-    1,
-    Math.ceil((Date.parse(`${hojeBrasilia()}T00:00:00Z`) - Date.UTC(year, 0, 1)) / 86_400_000) + 1,
-  );
-  const totalDays = new Date(Date.UTC(year, 2, 0, 12)).getUTCDate() === 29 ? 366 : 365;
-  const factor = showForecast ? totalDays / Math.min(elapsedDays, totalDays) : 1;
-  const forecastFlights = stats.etapasRegistradas * factor;
-  const forecastCost =
-    forecastFlights > 0 ? Math.round((stats.custoTotalCentavos * factor) / forecastFlights) : 0;
-  const destinationMax = Math.max(1, ...data.destinosMaisVisitados.map((item) => item.quantidade));
-  const categoryMax = Math.max(1, ...data.categorias.map((item) => item.valorCentavos));
-
-  return (
-    <div className="ad-stack">
-      <div className="ad-metric-grid">
-        <MetricCard
-          icon={Timer}
-          label="Tempo em voo"
-          value={horas(stats.tempoVooHoras)}
-          hint={`${horas(stats.horas)} de tempo total registrado`}
-          accent="blue"
-          index={0}
-        />
-        <MetricCard
-          icon={Layers3}
-          label="Etapas registradas"
-          value={numero.format(stats.etapasRegistradas)}
-          hint={`${numero.format(stats.voos)} trechos no diário`}
-          accent="mint"
-          index={1}
-        />
-        <MetricCard
-          icon={PlaneLanding}
-          label="Pousos totais"
-          value={numero.format(stats.pousos)}
-          hint={`No ano de ${year}`}
-          accent="gold"
-          index={2}
-        />
-        <MetricCard
-          icon={Wallet}
-          label="Custo médio por voo"
-          value={centavos(costPerFlight)}
-          hint="Sua participação no período"
-          accent="purple"
-          index={3}
-        />
-      </div>
-
-      {showForecast && (
-        <section className="ad-card ad-forecast">
-          <SectionHeading
-            icon={Sparkles}
-            title={`No ritmo atual, ${year} deve fechar com…`}
-            subtitle="Projeção anual a partir dos registros acumulados até hoje."
-            action={<span className="ad-pill ad-pill--mint">Estimativa</span>}
-          />
-          <div className="ad-forecast-grid">
-            <ForecastValue
-              icon={Clock3}
-              label="Horas operadas"
-              value={`${numero.format(stats.horas * factor)} h`}
-            />
-            <ForecastValue
-              icon={PlaneLanding}
-              label="Pousos"
-              value={numero.format(stats.pousos * factor)}
-            />
-            <ForecastValue
-              icon={Timer}
-              label="Tempo no ar"
-              value={horas(stats.tempoVooHoras * factor)}
-            />
-            <ForecastValue
-              icon={Wallet}
-              label="Custo médio por voo"
-              value={centavos(forecastCost)}
-            />
-          </div>
-        </section>
-      )}
-
-      <div className="ad-two-columns">
-        <MonthlyCostChart data={data} year={year} />
-        <UsageBalance usage={data.usoCota} />
-      </div>
-
-      <div className="ad-two-columns">
-        <section className="ad-card">
-          <SectionHeading
-            icon={Compass}
-            title="Destinos mais visitados"
-            subtitle="Destinos fora da base da aeronave."
-            action={
-              <span className="ad-pill">TOP {Math.min(5, data.destinosMaisVisitados.length)}</span>
-            }
-          />
-          {data.destinosMaisVisitados.length ? (
-            <ol className="ad-destinations">
-              {data.destinosMaisVisitados.slice(0, 5).map((item, index) => (
-                <li key={item.destino}>
-                  <span className={`ad-rank ${index === 0 ? "ad-rank--first" : ""}`}>
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <div>
-                    <div className="ad-destination-label">
-                      <strong>{item.destino}</strong>
-                      <span>
-                        {item.quantidade} {item.quantidade === 1 ? "etapa" : "etapas"}
-                      </span>
-                    </div>
-                    <div className="ad-track">
-                      <span
-                        style={{
-                          width: `${Math.max(0, Math.min(100, (item.quantidade / destinationMax) * 100))}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <InlineEmpty
-              icon={MapPin}
-              title="Ainda sem destinos fora da base."
-              text="Os próximos destinos registrados aparecerão aqui."
-            />
-          )}
-        </section>
-        <LongestFlight flight={stats.vooMaisLongo} />
-      </div>
-
-      {data.categorias.length > 0 && (
-        <section className="ad-card">
-          <SectionHeading
-            icon={Wallet}
-            title="Onde sua cota investiu"
-            subtitle={`Distribuição dos custos no ano de ${year}.`}
-          />
-          <div className="ad-category-grid">
-            {data.categorias.map((item, index) => (
-              <div
-                key={item.categoria}
-                className={`ad-category ad-accent-${["blue", "mint", "gold", "purple"][index % 4]}`}
-              >
-                <p>{item.categoria}</p>
-                <strong>{centavos(item.valorCentavos)}</strong>
-                <div className="ad-track">
-                  <span
-                    style={{
-                      width: `${Math.max(0, Math.min(100, (item.valorCentavos / categoryMax) * 100))}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
-
-function MonthlyCostChart({ data, year }: { data: DashboardData; year: number }) {
-  const gradientId = `ad-cost-${useId().replace(/:/g, "")}`;
-  const series = useMemo(
-    () =>
-      data.mensal.map((item) => ({
-        ...item,
-        rotulo: new Date(`${item.mes}-15T12:00:00Z`)
-          .toLocaleDateString("pt-BR", { month: "short", timeZone: TIME_ZONE })
-          .replace(".", ""),
-      })),
-    [data.mensal],
-  );
-  const [selectedMonth, setSelectedMonth] = useState(
-    () =>
-      data.mensal.filter((item) => item.custoHoraCentavos > 0).at(-1)?.mes ??
-      data.mensal[0]?.mes ??
-      "",
-  );
-  const selected = series.find((item) => item.mes === selectedMonth) ?? series.at(-1);
-  const hasCosts = series.some((item) => item.custoHoraCentavos > 0);
-  return (
-    <section className="ad-card ad-chart-card">
-      <SectionHeading
-        icon={TrendingUp}
-        title="Evolução do custo por hora"
-        subtitle="Rateios da sua cota divididos pelas horas operadas."
-        action={<span className="ad-pill">{year}</span>}
-      />
-      {hasCosts ? (
-        <>
-          <div className="ad-chart-summary">
-            <output aria-live="polite">
-              <span>Custo por hora · {selected?.rotulo || "—"}</span>
-              <strong>{selected ? centavos(selected.custoHoraCentavos) : "—"}</strong>
-            </output>
-            <label className="ad-select-wrap ad-month-select">
-              <select
-                aria-label="Mês do custo por hora"
-                value={selected?.mes ?? ""}
-                onChange={(event) => setSelectedMonth(event.target.value)}
-              >
-                {series.map((item) => (
-                  <option key={item.mes} value={item.mes}>
-                    {item.rotulo.toLocaleUpperCase("pt-BR")}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={14} aria-hidden="true" />
-            </label>
-          </div>
-          <div className="ad-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={series} margin={{ top: 12, right: 6, bottom: 0, left: -14 }}>
-                <defs>
-                  <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#79b8ff" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#79b8ff" stopOpacity={0.01} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#26354a" strokeDasharray="3 5" vertical={false} />
-                <XAxis
-                  dataKey="rotulo"
-                  tick={{ fill: "#91a3bb", fontSize: 10 }}
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={18}
-                />
-                <YAxis
-                  tick={{ fill: "#91a3bb", fontSize: 10 }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={73}
-                  tickFormatter={(value: number) => centavos(value).replace(",00", "")}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: "#142136",
-                    border: "1px solid #314660",
-                    borderRadius: 16,
-                    color: "#e8eef8",
-                    fontSize: 12,
-                  }}
-                  itemStyle={{ color: "#b3d7ff" }}
-                  cursor={{ stroke: "#91bfff", strokeDasharray: "4 4" }}
-                  formatter={(value) => [centavos(Number(value)), "Custo / hora"]}
-                  labelFormatter={(label) => String(label).toLocaleUpperCase("pt-BR")}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="custoHoraCentavos"
-                  stroke="#79b8ff"
-                  strokeWidth={2.5}
-                  fill={`url(#${gradientId})`}
-                  activeDot={{ r: 5, stroke: "#d2e8ff", strokeWidth: 2 }}
-                  connectNulls
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="ad-footnote">
-            Toque no gráfico ou selecione um mês para consultar os valores.
-          </p>
-        </>
-      ) : (
-        <InlineEmpty
-          icon={TrendingUp}
-          title="Ainda sem custos por hora."
-          text="A evolução aparecerá quando houver horas e rateios no período."
-        />
-      )}
-    </section>
-  );
-}
-
-function UsageBalance({ usage }: { usage: DashboardData["usoCota"] }) {
-  const exceeded = usage.diferencaPontos > 1;
-  const below = usage.diferencaPontos < -1;
-  const status = exceeded ? "Uso acima da cota" : below ? "Uso abaixo da cota" : "Uso equilibrado";
-  return (
-    <section className="ad-card">
-      <SectionHeading
-        icon={Gauge}
-        title="Balanço da sua cota"
-        subtitle="Sua participação comparada ao uso registrado."
-      />
-      <div
-        className={`ad-balance-badge ${exceeded ? "ad-tone-gold" : below ? "ad-tone-mint" : "ad-tone-blue"}`}
-      >
-        {exceeded ? (
-          <ArrowUpRight size={15} aria-hidden="true" />
-        ) : (
-          <ArrowDownRight size={15} aria-hidden="true" />
-        )}
-        {status}
-      </div>
-      <div className="ad-balance-lines">
-        <BalanceLine
-          label="Sua participação"
-          value={usage.percentualSociedade}
-          detail="da aeronave"
-          tone="gold"
-        />
-        <BalanceLine
-          label="Seu uso registrado"
-          value={usage.percentualUso}
-          detail="das horas voadas"
-          tone="blue"
-        />
-      </div>
-      <dl className="ad-balance-footer">
-        <div>
-          <dt>Uso no período</dt>
-          <dd>{horas(usage.horasCotista)}</dd>
-          <span>{usage.etapasCotista} etapas</span>
-        </div>
-        <div>
-          <dt>Diferença</dt>
-          <dd className={exceeded ? "ad-tone-gold" : below ? "ad-tone-mint" : ""}>
-            {usage.diferencaPontos > 0 ? "+" : ""}
-            {percentual.format(usage.diferencaPontos)} <small>p.p.</small>
-          </dd>
-          <span>uso vs. participação</span>
-        </div>
-      </dl>
-      <details className="ad-details">
-        <summary>
-          Como este balanço é calculado
-          <ChevronDown size={14} aria-hidden="true" />
-        </summary>
-        <p>
-          Considera o cotista identificado nos lançamentos do diário de bordo. Voos sem cotista
-          identificado não são atribuídos.
-        </p>
-      </details>
-    </section>
-  );
-}
-
-function BalanceLine({
-  label,
-  value,
-  detail,
-  tone,
-}: {
-  label: string;
-  value: number;
-  detail: string;
-  tone: "gold" | "blue";
-}) {
-  return (
-    <div className={`ad-balance-line ad-accent-${tone}`}>
-      <div>
-        <span>{label}</span>
-        <strong>
-          {percentual.format(value)}%<small>{detail}</small>
-        </strong>
-      </div>
-      <div
-        className="ad-track"
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.min(100, Math.max(0, value))}
-        aria-valuetext={`${percentual.format(value)}% ${detail}`}
-      >
-        <span style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
-      </div>
-    </div>
-  );
-}
-
-function LongestFlight({ flight }: { flight: DashboardData["estatisticas"]["vooMaisLongo"] }) {
-  return (
-    <section className="ad-card ad-longest">
-      <SectionHeading
-        icon={Trophy}
-        title="Seu voo mais longo"
-        subtitle="Um destaque entre os registros do ano."
-      />
-      {flight ? (
-        <>
-          <div className="ad-longest-duration">
-            <span>
-              <Plane size={24} aria-hidden="true" />
-            </span>
-            <div>
-              <strong>{horas(flight.horas)}</strong>
-              <p>Tempo de voo · {formatData(flight.data)}</p>
-            </div>
-          </div>
-          <div className="ad-route">
-            <strong>{flight.origem || "—"}</strong>
-            <span>
-              <Plane size={18} aria-hidden="true" />
-            </span>
-            <strong>{flight.destino || "—"}</strong>
-          </div>
-        </>
-      ) : (
-        <InlineEmpty
-          icon={Trophy}
-          title="Seu próximo destaque está por vir."
-          text="O voo mais longo será mostrado quando houver uma etapa registrada."
-        />
-      )}
-    </section>
-  );
-}
-
-function HoursStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const context = useContexto();
+  const participations = context.data?.participacoes ?? [];
+  const aircraft = Array.from(new Map(participations.map((item, index) => [item.aeronave_id, { id: item.aeronave_id, label: aircraftLabel(item, index) }])).values());
+  const [chosenAircraft, setChosenAircraft] = useState("");
+  const aircraftId = aircraft.some(item => item.id === chosenAircraft) ? chosenAircraft : aircraft[0]?.id ?? "";
+  const dashboard = useAeronaveDashboard(aircraftId, year);
   const id = useId();
-  // O rascunho pode ficar vazio. Somente valores válidos atualizam os cálculos.
-  const [draft, setDraft] = useState(String(value));
-  useEffect(() => {
-    setDraft(String(value));
-  }, [value]);
-  const commit = () => {
-    const parsed = Number(draft);
-    const next = draft.trim() && Number.isFinite(parsed) ? clampHours(parsed) : value;
-    setDraft(String(next));
-    onChange(next);
-  };
-  const step = (delta: number) => {
-    const next = clampHours(value + delta);
-    setDraft(String(next));
-    onChange(next);
+  const tabs = useRef<HTMLDivElement>(null);
+  const [notice, setNotice] = useState("");
+  useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(""), 4000); return () => window.clearTimeout(timer); }, [notice]);
+  const setTab = (value: Tab) => void navigate({ search: previous => ({ ...previous, tab: value }), replace: true });
+  const setYear = (value: number) => void navigate({ search: previous => ({ ...previous, ano: value }), replace: true });
+  const loading = context.isLoading || dashboard.isLoading;
+  const refresh = async () => {
+    try {
+      const results = await Promise.all([context.refetch(), dashboard.refetch()]);
+      setNotice(results.some(result => result.error) ? "Não foi possível atualizar todos os dados. Tente novamente." : "Dados atualizados.");
+    } catch { setNotice("Não foi possível atualizar. Tente novamente."); }
   };
   return (
-    <div className="ad-hours-control">
-      <label id={`${id}-label`} htmlFor={`${id}-hours`}>
-        Horas projetadas por mês
-      </label>
-      <div className="ad-stepper">
-        <button
-          type="button"
-          className="ad-arrow-button"
-          aria-label="Diminuir horas projetadas"
-          disabled={value <= MIN_HOURS}
-          onClick={() => step(-1)}
-        >
-          <ChevronLeft size={23} aria-hidden="true" />
-        </button>
-        <div>
-          <input
-            id={`${id}-hours`}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            role="spinbutton"
-            aria-labelledby={`${id}-label`}
-            aria-describedby={`${id}-hint`}
-            aria-valuemin={MIN_HOURS}
-            aria-valuemax={MAX_HOURS}
-            aria-valuenow={draft === "" ? undefined : value}
-            value={draft}
-            onFocus={(event) => event.currentTarget.select()}
-            onChange={(event) => {
-              const raw = event.target.value;
-              if (!/^\d{0,3}$/.test(raw)) return;
-              setDraft(raw);
-              const parsed = Number(raw);
-              if (raw !== "" && parsed >= MIN_HOURS && parsed <= MAX_HOURS) onChange(parsed);
-            }}
-            onBlur={commit}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-                event.preventDefault();
-                step(event.key === "ArrowUp" ? 1 : -1);
-              }
-              if (event.key === "Enter") {
-                event.preventDefault();
-                commit();
-                event.currentTarget.blur();
-              }
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setDraft(String(value));
-              }
-            }}
-          />
-          <span>h / mês</span>
+    <div className="sb-air">
+      <style>{STYLES}</style>
+      <header className="sb-header">
+        <div className="sb-title"><span className="sb-eyebrow">PORTAL DO COTISTA</span><h1>Minha aeronave<span>.</span></h1><p>Operação e custos, em perspectiva.</p></div>
+        <div className="sb-toolbar">
+          {aircraft.length > 1 ? <label className="sb-aircraft"><Plane size={17} aria-hidden="true" /><span className="sb-sr">Selecionar aeronave</span><select value={aircraftId} onChange={event => setChosenAircraft(event.target.value)}>{aircraft.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : <span className="sb-aircraft"><Plane size={17} aria-hidden="true" />{aircraft[0]?.label ?? "Aeronave"}</span>}
+          <div className="sb-year" role="group" aria-label="Ano de referência">
+            <button type="button" aria-label="Ano anterior" disabled={year <= 1900} onClick={() => setYear(year - 1)}><ChevronLeft size={17} /></button>
+            <span aria-live="polite">{year}</span>
+            <button type="button" aria-label="Próximo ano" disabled={year >= currentYear()} onClick={() => setYear(year + 1)}><ChevronRight size={17} /></button>
+          </div>
+          <button type="button" className="sb-icon-button" aria-label="Atualizar dados" disabled={loading || context.isFetching || dashboard.isFetching} onClick={() => void refresh()}><RotateCcw size={17} className={context.isFetching || dashboard.isFetching ? "sb-spin" : ""} /></button>
         </div>
-        <button
-          type="button"
-          className="ad-arrow-button"
-          aria-label="Aumentar horas projetadas"
-          disabled={value >= MAX_HOURS}
-          onClick={() => step(1)}
-        >
-          <ChevronRight size={23} aria-hidden="true" />
-        </button>
+      </header>
+      <div className="sb-navigation">
+        <div className="sb-segment" role="tablist" aria-label="Visão da aeronave" ref={tabs} onKeyDown={event => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === "Home" ? "panorama" : event.key === "End" ? "projecao" : tab === "panorama" ? "projecao" : "panorama";
+          setTab(next); tabs.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
+        }}>
+          <span className="sb-segment-thumb" style={{ transform: `translateX(${tab === "projecao" ? "100%" : "0"})` }} />
+          {([{ value: "panorama", label: "Panorama", icon: Gauge }, { value: "projecao", label: "Simular custos", icon: Wallet }] as const).map(item => <button key={item.value} type="button" role="tab" data-tab={item.value} id={`${id}-${item.value}`} aria-selected={tab === item.value} aria-controls={`${id}-panel`} tabIndex={tab === item.value ? 0 : -1} onClick={() => setTab(item.value)}><item.icon size={16} aria-hidden="true" />{item.label}</button>)}
+        </div>
+        <span className="sb-period">Referência · {year}</span>
       </div>
-      <p id={`${id}-hint`}>De 1 a 45 horas. Digite ou use as setas.</p>
+      <main id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} aria-busy={loading}>
+        {context.isLoading && !context.data ? <Skeleton /> : context.isError && !context.data ? <State title="Não foi possível carregar seu perfil" text={mensagemErro(context.error)} retry={() => void context.refetch()} /> : !aircraftId ? <State title="Sua aeronave aparecerá aqui" text="Nenhuma aeronave está vinculada à sua conta." /> : dashboard.error && !dashboard.data ? <State title="Indicadores indisponíveis" text={dashboard.error instanceof ApiError && dashboard.error.status === 404 ? "Aeronave não vinculada ao seu acesso." : mensagemErro(dashboard.error)} retry={() => void dashboard.refetch()} /> : !dashboard.data ? <Skeleton /> : <>
+          {(dashboard.error || context.isError) && <div className="sb-alert" role="status"><Info size={17} />A atualização falhou. Os últimos dados disponíveis continuam na tela.<button type="button" onClick={() => void refresh()}>Tentar novamente</button></div>}
+          <div key={`${aircraftId}-${year}-${tab}`} className="sb-enter">{tab === "panorama" ? <Panorama data={dashboard.data} year={year} onExport={() => setNotice("Arquivo CSV exportado.")} /> : <Projection data={dashboard.data} />}</div>
+        </>}
+      </main>
+      {notice && <div className="sb-toast" role="status"><Check size={17} /><span>{notice}</span><button type="button" aria-label="Fechar aviso" onClick={() => setNotice("")}><X size={16} /></button></div>}
     </div>
   );
 }
 
-type ProjectionRow = {
-  hours: number;
-  fixedPerHour: number;
-  variableHourly: number;
-  extraHourly: number;
-  hourlyCost: number;
-  fuelHourly: number;
-  totalCost: number;
-  index: number | null;
-};
+function Panel({ title, subtitle, action, children, className = "" }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  return <section className={`sb-panel ${className}`}><div className="sb-panel-heading"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</div>{children}</section>;
+}
+function Metric({ icon: IconComponent, title, value, detail }: { icon: Icon; title: string; value: string; detail: string }) {
+  return <article className="sb-metric"><div><IconComponent size={18} aria-hidden="true" /><span>{title}</span></div><strong title={value} data-money={value.startsWith("R$")} style={{ "--sb-value-length": Math.max(1, value.length) } as CSSProperties}>{value}</strong><small>{detail}</small></article>;
+}
+function Panorama({ data, year, onExport }: { data: DashboardData; year: number; onExport: () => void }) {
+  const stats = data.estatisticas;
+  const costPerFlight = stats.etapasRegistradas > 0 ? stats.custoTotalCentavos / stats.etapasRegistradas : 0;
+  const categories = useMemo(() => [...data.categorias].sort((a, b) => b.valorCentavos - a.valorCentavos), [data.categorias]);
+  const total = categories.reduce((sum, item) => sum + Math.max(0, safe(item.valorCentavos)), 0);
+  const destinations = [...data.destinosMaisVisitados].sort((a, b) => b.quantidade - a.quantidade).slice(0, 5);
+  const destinationMax = Math.max(1, ...destinations.map(item => item.quantidade));
+  const [showAll, setShowAll] = useState(false);
+  const flight = stats.vooMaisLongo;
+  return <div className="sb-stack">
+    <div className="sb-metrics">
+      <Metric icon={Timer} title="Tempo em voo" value={horas(safe(stats.tempoVooHoras))} detail={`${horas(safe(stats.horas))} registradas no total`} />
+      <Metric icon={Plane} title="Etapas" value={number.format(safe(stats.etapasRegistradas))} detail={`${number.format(safe(stats.voos))} voos registrados`} />
+      <Metric icon={PlaneLanding} title="Pousos" value={number.format(safe(stats.pousos))} detail={`Acumulado de ${year}`} />
+      <Metric icon={Wallet} title="Custo por etapa" value={stats.etapasRegistradas > 0 ? money(costPerFlight) : "—"} detail="Custo total ÷ etapas registradas" />
+    </div>
+    <div className="sb-overview-grid"><MonthlyChart data={data} year={year} onExport={onExport} /><Usage usage={data.usoCota} /></div>
+    <div className="sb-detail-grid">
+      <Panel title="Composição dos custos" subtitle="Valores registrados no período" action={<span className="sb-tag">{categories.length} categorias</span>}>
+        {categories.length ? <><div className="sb-cost-total"><span>Total por categoria</span><strong>{money(categories.reduce((sum, item) => sum + safe(item.valorCentavos), 0))}</strong></div><div className="sb-list">{(showAll ? categories : categories.slice(0, 5)).map((item, index) => <div className="sb-category" key={`${item.categoria}-${index}`}><div className="sb-row"><span>{item.categoria || "Sem categoria"}</span><strong>{money(item.valorCentavos)}</strong></div><div className="sb-row sb-secondary"><div className="sb-track"><i style={{ width: `${total ? Math.min(100, Math.max(0, item.valorCentavos) / total * 100) : 0}%` }} /></div><span>{total ? pct(Math.max(0, item.valorCentavos) / total * 100) : "—"}</span></div></div>)}</div>{categories.length > 5 && <button type="button" className="sb-text-button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? "Mostrar menos" : `Ver todas as ${categories.length} categorias`}</button>}</> : <Empty text="Nenhum custo registrado neste ano." />}
+      </Panel>
+      <div className="sb-stack">
+        <Panel title="Destinos frequentes" subtitle="Os mais visitados no ano">
+          {destinations.length ? <div className="sb-list">{destinations.map((item, index) => <div className="sb-destination" key={`${item.destino}-${index}`}><span className="sb-rank">{String(index + 1).padStart(2, "0")}</span><div><div className="sb-row"><strong>{item.destino || "Não informado"}</strong><span>{number.format(item.quantidade)} etapas</span></div><div className="sb-track"><i style={{ width: `${Math.max(0, item.quantidade) / destinationMax * 100}%` }} /></div></div></div>)}</div> : <Empty text="Os destinos aparecerão após os primeiros voos." />}
+        </Panel>
+        {flight && <Panel title="Voo mais longo"><div className="sb-flight"><div><span>{flight.origem || "—"}</span><div className="sb-flight-line"><Plane size={19} /></div><span>{flight.destino || "—"}</span></div><footer><span>{formatData(flight.data)}</span><strong>{horas(safe(flight.horas))} de voo</strong></footer></div></Panel>}
+      </div>
+    </div>
+  </div>;
+}
 
-function buildProjection(data: DashboardData): {
-  fixedMonthly: number;
-  variableHourly: number;
-  extraHourly: number;
-  fuelHourly: number;
-  rows: ProjectionRow[];
-  noCosts: boolean;
-} {
-  const months = data.ano === anoAtual() ? Math.max(1, Number(hojeBrasilia().slice(5, 7))) : 12;
+function MonthlyChart({ data, year, onExport }: { data: DashboardData; year: number; onExport: () => void }) {
+  const gradientId = useId().replace(/:/g, "");
+  const series = useMemo(() => Array.from({ length: 12 }, (_, index) => {
+    const mes = `${year}-${String(index + 1).padStart(2, "0")}`;
+    const record = data.mensal.find(item => item.mes === mes);
+    const future = year === currentYear() && index + 1 > Number(hojeBrasilia().slice(5, 7));
+    return { mes, label: monthLabel(mes), value: !future && record && Number.isFinite(record.custoHoraCentavos) ? record.custoHoraCentavos : null };
+  }), [data.mensal, year]);
+  const available = series.filter(item => item.value !== null);
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const selected = series.find(item => item.mes === selectedMonth) ?? available[available.length - 1];
+  const index = selected ? series.findIndex(item => item.mes === selected.mes) : -1;
+  const previous = index > 0 ? series[index - 1] : undefined;
+  const change = selected?.value != null && previous?.value != null && previous.value > 0 ? (selected.value - previous.value) / previous.value * 100 : null;
+  function exportCSV() {
+    const rows = ["Mês;Custo por hora (R$)", ...series.map(item => `${item.mes};${item.value === null ? "" : (item.value / 100).toFixed(2).replace(".", ",")}`)];
+    const url = URL.createObjectURL(new Blob(["\uFEFF", rows.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `custo-hora-${year}.csv`; document.body.append(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); onExport();
+  }
+  return <Panel title="Custo por hora" subtitle="Evolução mensal" className="sb-chart-panel" action={<button type="button" className="sb-icon-button" disabled={!available.length} aria-label="Exportar custo mensal em CSV" onClick={exportCSV}><Download size={17} /></button>}>
+    <div className="sb-chart-summary"><div><strong>{selected?.value != null ? money(selected.value) : "—"}<small>/ h</small></strong><span>{selected ? `${monthLabel(selected.mes, true)} de ${year}` : `Sem registros em ${year}`}</span></div>{change !== null && <span className={`sb-change ${change > 0 ? "sb-warn" : "sb-good"}`}>{change > 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}{pct(Math.abs(change))}<span>vs. mês anterior</span></span>}</div>
+    {available.length ? <><div className="sb-chart" role="img" aria-label={`Evolução mensal do custo por hora em ${year}. Valores disponíveis no seletor abaixo.`}><ResponsiveContainer width="100%" height="100%"><AreaChart data={series} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}><defs><linearGradient id={`cost-${gradientId}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--sb-accent)" stopOpacity={0.2} /><stop offset="100%" stopColor="var(--sb-accent)" stopOpacity={0} /></linearGradient></defs><CartesianGrid vertical={false} stroke="var(--sb-border)" strokeDasharray="3 5" /><XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--sb-muted)", fontSize: 11 }} minTickGap={18} dy={9} /><YAxis width={46} axisLine={false} tickLine={false} tick={{ fill: "var(--sb-muted)", fontSize: 10 }} tickFormatter={value => compact.format(Number(value) / 100)} /><Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--sb-muted)", strokeDasharray: "3 4" }} /><Area type="monotone" dataKey="value" stroke="var(--sb-accent)" fill={`url(#cost-${gradientId})`} strokeWidth={2.5} connectNulls={false} dot={{ r: 3, strokeWidth: 0, fill: "var(--sb-accent)" }} activeDot={{ r: 5 }} isAnimationActive={false} /></AreaChart></ResponsiveContainer></div><div className="sb-months" role="group" aria-label="Consultar mês">{series.map(item => <button type="button" key={item.mes} disabled={item.value === null} aria-pressed={selected?.mes === item.mes} aria-label={`${monthLabel(item.mes, true)}${item.value === null ? ": sem dados" : `: ${money(item.value)} por hora`}`} onClick={() => setSelectedMonth(item.mes)}>{item.label}</button>)}</div></> : <Empty text="O gráfico estará disponível quando houver custos por hora registrados." />}
+  </Panel>;
+}
+function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: ReadonlyArray<{ value?: unknown }>; label?: ReactNode }) {
+  const value = payload?.[0]?.value;
+  if (!active || typeof value !== "number") return null;
+  return <div className="sb-tooltip"><span>{label}</span><strong>{money(value)} / h</strong></div>;
+}
+function Usage({ usage }: { usage: DashboardData["usoCota"] }) {
+  const difference = safe(usage.diferencaPontos);
+  const status = difference > 1 ? "Uso acima da participação" : difference < -1 ? "Uso abaixo da participação" : "Uso equilibrado";
+  return <Panel title="Uso da cota" subtitle="Participação × utilização"><div className="sb-usage-value"><strong>{pct(usage.percentualUso)}</strong><span>de utilização registrada</span></div><div className="sb-usage-bars">{[{ label: "Sua participação", value: usage.percentualSociedade }, { label: "Uso registrado", value: usage.percentualUso }].map(item => <div key={item.label}><div className="sb-row"><span>{item.label}</span><strong>{pct(item.value)}</strong></div><div className="sb-track"><i style={{ width: `${Math.max(0, Math.min(100, safe(item.value)))}%` }} /></div></div>)}</div><div className={`sb-usage-status ${difference > 1 ? "sb-warn" : "sb-good"}`}><span>{status}</span><strong>{difference > 0 ? "+" : ""}{number.format(difference)} p.p.</strong></div><p className="sb-footnote">Diferença entre o percentual de uso e a participação societária. Não representa saldo financeiro.</p></Panel>;
+}
+
+// Todos os valores monetários permanecem em centavos até a formatação.
+export function buildProjection(data: DashboardData) {
+  const months = data.ano === currentYear() ? Math.max(1, Number(hojeBrasilia().slice(5, 7))) : 12;
   const costs = data.projecaoCustos;
-  const fixedMonthly = costs.fixoCentavos / months;
-  const flownHours = data.estatisticas.horas;
-  const variableHourly =
-    flownHours > 0
-      ? (costs.variavelPorVooCentavos + costs.variavelPorHoraCentavos) / flownHours
-      : 0;
-  const extraHourly = flownHours > 0 ? costs.extraCentavos / flownHours : 0;
-  const fuelHourly = flownHours > 0 ? costs.combustivelCentavos / flownHours : 0;
+  const fixedMonthly = safe(costs.fixoCentavos) / months;
+  const flownHours = Math.max(0, safe(data.estatisticas.horas));
+  const variableTotal = safe(costs.variavelPorVooCentavos) + safe(costs.variavelPorHoraCentavos);
+  const extraTotal = safe(costs.extraCentavos);
+  const variableHourly = flownHours > 0 ? variableTotal / flownHours : 0;
+  const extraHourly = flownHours > 0 ? extraTotal / flownHours : 0;
+  const fuelHourly = flownHours > 0 ? safe(costs.combustivelCentavos) / flownHours : 0;
   const rows = Array.from({ length: MAX_HOURS }, (_, index) => {
     const hours = index + 1;
     const fixedPerHour = fixedMonthly / hours;
     const hourlyCost = fixedPerHour + variableHourly + extraHourly;
-    return {
-      hours,
-      fixedPerHour,
-      variableHourly,
-      extraHourly,
-      hourlyCost,
-      fuelHourly,
-      totalCost: hourlyCost * hours,
-      index: fuelHourly > 0 ? hourlyCost / fuelHourly : null,
-    };
+    return { hours, fixedPerHour, variableHourly, extraHourly, fuelHourly, hourlyCost, totalCost: fixedMonthly + (variableHourly + extraHourly) * hours };
   });
-  return {
-    fixedMonthly,
-    variableHourly,
-    extraHourly,
-    fuelHourly,
-    rows,
-    noCosts:
-      costs.fixoCentavos +
-        costs.variavelPorVooCentavos +
-        costs.variavelPorHoraCentavos +
-        costs.extraCentavos ===
-      0,
+  return { months, fixedMonthly, flownHours, variableHourly, extraHourly, fuelHourly, rows,
+    noCosts: [costs.fixoCentavos, costs.variavelPorVooCentavos, costs.variavelPorHoraCentavos, costs.extraCentavos].every(value => safe(value) === 0),
+    insufficientHours: flownHours === 0,
   };
 }
-
-function CostProjection({ data }: { data: DashboardData }) {
-  const [target, setTarget] = useState(6);
+function Projection({ data }: { data: DashboardData }) {
   const projection = useMemo(() => buildProjection(data), [data]);
+  const [target, setTarget] = useState(6);
+  const [compare, setCompare] = useState(12);
+  const [compareEnabled, setCompareEnabled] = useState(false);
+  const [draft, setDraft] = useState("6");
+  const [expanded, setExpanded] = useState(false);
   const selected = projection.rows[target - 1]!;
-  const base = projection.rows[0]!;
-  const savings =
-    base.hourlyCost > 0 ? Math.max(0, (1 - selected.hourlyCost / base.hourlyCost) * 100) : 0;
-  const id = useId();
-  return (
-    <div className="ad-stack">
-      <section className="ad-card ad-projection-intro">
-        <div className="ad-projection-heading">
-          <div>
-            <p className="ad-eyebrow">
-              <TrendingUp size={15} aria-hidden="true" />
-              Simulador da sua cota
-            </p>
-            <h2>
-              Mais horas.
-              <br />
-              <span>Outra perspectiva de custo.</span>
-            </h2>
-            <p>Ajuste as horas mensais e veja como o custo fixo se distribui na sua operação.</p>
-          </div>
-          <HoursStepper value={target} onChange={setTarget} />
-        </div>
-        <div className="ad-slider-row">
-          <label htmlFor={`${id}-range`}>Explore seu cenário</label>
-          <output htmlFor={`${id}-range`}>{target} h / mês</output>
-        </div>
-        <input
-          id={`${id}-range`}
-          aria-label="Ajustar horas projetadas"
-          className="ad-range"
-          type="range"
-          min={MIN_HOURS}
-          max={MAX_HOURS}
-          step={1}
-          value={target}
-          onChange={(event) => setTarget(Number(event.target.value))}
-          style={
-            {
-              "--ad-range-progress": `${((target - MIN_HOURS) / (MAX_HOURS - MIN_HOURS)) * 100}%`,
-            } as CSSProperties
-          }
-        />
-        <div className="ad-presets" aria-label="Atalhos de horas projetadas">
-          {[1, 5, 10, 20, 30, 45].map((hours) => (
-            <button
-              key={hours}
-              type="button"
-              aria-pressed={target === hours}
-              onClick={() => setTarget(hours)}
-            >
-              {hours} h
-            </button>
-          ))}
-        </div>
-        {projection.noCosts ? (
-          <p className="ad-notice" role="status">
-            Ainda não há custos classificados para esta cota. Os resultados ficarão zerados até que
-            existam lançamentos.
-          </p>
-        ) : data.estatisticas.horas <= 0 ? (
-          <p className="ad-notice" role="status">
-            Ainda não há horas registradas para calcular as parcelas variáveis. A projeção mostra
-            apenas os custos fixos disponíveis.
-          </p>
-        ) : (
-          <dl className="ad-projection-base">
-            <ProjectionSummary label="Fixo por mês" value={centavos(projection.fixedMonthly)} />
-            <ProjectionSummary
-              label="Variável por hora"
-              value={centavos(projection.variableHourly)}
-            />
-            <ProjectionSummary label="Extra por hora" value={centavos(projection.extraHourly)} />
-            <ProjectionSummary
-              label="Combustível por hora"
-              value={projection.fuelHourly > 0 ? centavos(projection.fuelHourly) : "Sem referência"}
-            />
-          </dl>
-        )}
-      </section>
-
-      <section
-        className="ad-selected-grid"
-        aria-label="Resultado da projeção"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        <SelectedMetric
-          key={`hour-${target}`}
-          icon={Gauge}
-          label={`Custo por hora · ${target} h/mês`}
-          value={centavos(selected.hourlyCost)}
-          hint={
-            savings > 0
-              ? `${percentual.format(savings)}% menor que no cenário de 1 h/mês`
-              : "Custo operacional para as horas selecionadas"
-          }
-          featured
-        />
-        <SelectedMetric
-          key={`month-${target}`}
-          icon={Wallet}
-          label="Total mensal projetado"
-          value={centavos(selected.totalCost)}
-          hint={`Projeção para ${target} ${target === 1 ? "hora" : "horas"} no mês`}
-        />
-        <SelectedMetric
-          key={`index-${target}`}
-          icon={Fuel}
-          label="Índice vs. combustível"
-          value={selected.index !== null ? `${numero.format(selected.index)}×` : "—"}
-          hint={
-            selected.index !== null
-              ? "Custo por hora dividido pelo combustível por hora"
-              : "Sem referência de combustível no período"
-          }
-        />
-      </section>
-
-      <ProjectionTable
-        title="Projeção de custo"
-        subtitle="Compare como os componentes por hora mudam em cada cenário."
-        icon={Wallet}
-        columns={["Horas / mês", "Fixo / hora", "Variável / hora", "Extra / hora", "Total / hora"]}
-        rows={projection.rows.map((row) => [
-          String(row.hours),
-          centavos(row.fixedPerHour),
-          centavos(row.variableHourly),
-          centavos(row.extraHourly),
-          centavos(row.hourlyCost),
-        ])}
-        target={target}
-        onSelect={setTarget}
-      />
-      <ProjectionTable
-        title="Índice de custo"
-        subtitle="Compare o custo operacional com o combustível médio por hora."
-        icon={Fuel}
-        columns={["Horas / mês", "Combustível / hora", "Custo / hora", "Total / mês", "Índice"]}
-        rows={projection.rows.map((row) => [
-          String(row.hours),
-          projection.fuelHourly > 0 ? centavos(row.fuelHourly) : "—",
-          centavos(row.hourlyCost),
-          centavos(row.totalCost),
-          row.index !== null ? `${numero.format(row.index)}×` : "—",
-        ])}
-        target={target}
-        onSelect={setTarget}
-      />
-      <details className="ad-card ad-details ad-method">
-        <summary>
-          Entenda esta projeção
-          <ChevronDown size={16} aria-hidden="true" />
-        </summary>
-        <p>
-          Estimativa informativa, sem valor de orçamento ou cobrança. O custo fixo usa a média
-          mensal dos rateios classificados como fixos. Os custos variáveis e extras são divididos
-          pelas horas registradas no período. O índice é a razão entre o custo operacional por hora
-          e o combustível médio por hora. Base de cálculo: {data.ano}.
-        </p>
-      </details>
+  const comparison = projection.rows[compare - 1]!;
+  const saving = selected.hourlyCost > 0 ? (selected.hourlyCost - comparison.hourlyCost) / selected.hourlyCost * 100 : 0;
+  const sliderId = useId();
+  const hasCost = !projection.noCosts;
+  const update = (value: number) => { const next = clamp(value); setTarget(next); setDraft(String(next)); };
+  return <div className="sb-stack">
+    {projection.noCosts && <div className="sb-alert"><Info size={18} /><span>Sem custos registrados neste período. A simulação ficará disponível quando houver uma base de cálculo.</span></div>}
+    {projection.insufficientHours && hasCost && <div className="sb-alert"><Info size={18} /><span>Sem horas registradas. A simulação considera apenas o custo fixo; não é possível estimar variáveis e extras por hora.</span></div>}
+    <div className="sb-projection-grid">
+      <Panel title="Planeje sua utilização" subtitle="Ajuste as horas e acompanhe o custo estimado." className="sb-simulator">
+        <div className="sb-hours-control"><button type="button" className="sb-icon-button" aria-label="Diminuir uma hora" disabled={target <= MIN_HOURS} onClick={() => update(target - 1)}><Minus size={20} /></button><label><input aria-label="Horas mensais projetadas" type="number" inputMode="numeric" min={MIN_HOURS} max={MAX_HOURS} step={1} value={draft} onChange={event => { const value = event.target.value; setDraft(value); if (value !== "" && Number.isInteger(Number(value)) && Number(value) >= MIN_HOURS && Number(value) <= MAX_HOURS) setTarget(Number(value)); }} onBlur={() => update(draft.trim() === "" ? target : Number(draft))} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} /><span>horas por mês</span></label><button type="button" className="sb-icon-button" aria-label="Adicionar uma hora" disabled={target >= MAX_HOURS} onClick={() => update(target + 1)}><Plus size={20} /></button></div>
+        <label className="sb-sr" htmlFor={sliderId}>Horas por mês</label><input id={sliderId} className="sb-slider" type="range" min={MIN_HOURS} max={MAX_HOURS} step={1} value={target} aria-valuetext={`${target} horas por mês`} onChange={event => update(Number(event.target.value))} style={{ "--sb-progress": `${(target - 1) / (MAX_HOURS - 1) * 100}%` } as CSSProperties} />
+        <div className="sb-range-labels"><span>1 h</span><span>45 h</span></div>
+        <div className="sb-presets" role="group" aria-label="Cenários de horas mensais">{[3, 6, 12, 20, 30, 45].map(hours => <button key={hours} type="button" aria-pressed={target === hours} onClick={() => update(hours)}>{hours} h</button>)}</div>
+        <div className="sb-comparison-toggle"><div><strong>Comparar cenários</strong><span>Veja o efeito de voar mais ou menos.</span></div><button type="button" role="switch" aria-checked={compareEnabled} aria-label="Comparar cenários" onClick={() => setCompareEnabled(!compareEnabled)} className="sb-switch"><span /></button></div>
+        {compareEnabled && <div className="sb-comparison sb-enter"><label htmlFor={`${sliderId}-compare`}>Comparar com</label><select id={`${sliderId}-compare`} value={compare} onChange={event => setCompare(Number(event.target.value))}>{projection.rows.map(row => <option key={row.hours} value={row.hours}>{row.hours} h / mês</option>)}</select><div><span>{hasCost ? money(comparison.hourlyCost) : "—"} / h</span><p>{hasCost ? `${number.format(Math.abs(saving))}% ${saving >= 0 ? "menor" : "maior"} por hora que o cenário de ${target} h.` : "Sem base de custos para comparar."}</p></div></div>}
+      </Panel>
+      <section className="sb-projection-result" aria-label="Resultado da simulação"><div className="sb-result-caption"><span className="sb-tag">ESTIMATIVA · {data.ano}</span><Gauge size={23} /></div><p>Custo estimado por hora</p><strong className="sb-result-value">{hasCost ? money(selected.hourlyCost) : "—"}<small>/ h</small></strong><span className="sb-result-detail">Para uma utilização de {target} h por mês</span><div className="sb-result-total"><span>Total mensal estimado</span><strong>{hasCost ? money(selected.totalCost) : "—"}</strong></div><div className="sb-result-lines"><div><span>Fixo diluído por hora</span><strong>{hasCost ? money(selected.fixedPerHour) : "—"}</strong></div><div><span>Variável por hora</span><strong>{projection.insufficientHours ? "—" : money(selected.variableHourly)}</strong></div><div><span>Extra por hora</span><strong>{projection.insufficientHours ? "—" : money(selected.extraHourly)}</strong></div></div><p className="sb-result-note">{projection.insufficientHours ? "Estimativa parcial: apenas custos fixos." : "Estimativa baseada no histórico do período selecionado."} Não representa cobrança.</p></section>
     </div>
-  );
+    <Panel title="Curva de custo" subtitle="O custo fixo por hora diminui conforme a utilização aumenta.">
+      {hasCost ? <div className="sb-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={projection.rows} margin={{ top: 15, right: 15, bottom: 0, left: 0 }}><CartesianGrid vertical={false} stroke="var(--sb-border)" strokeDasharray="3 5" /><XAxis dataKey="hours" type="number" domain={[1, 45]} ticks={[1, 6, 12, 20, 30, 45]} tickFormatter={value => `${value}h`} axisLine={false} tickLine={false} tick={{ fill: "var(--sb-muted)", fontSize: 11 }} /><YAxis width={50} tickFormatter={value => compact.format(Number(value) / 100)} axisLine={false} tickLine={false} tick={{ fill: "var(--sb-muted)", fontSize: 11 }} /><Tooltip content={<ProjectionTooltip />} /><ReferenceLine x={target} stroke="var(--sb-accent)" strokeDasharray="4 4" />{compareEnabled && <ReferenceLine x={compare} stroke="var(--sb-muted)" strokeDasharray="4 4" />}<Area type="monotone" dataKey="hourlyCost" stroke="var(--sb-accent)" fill="var(--sb-tint)" strokeWidth={2.5} isAnimationActive={false} /></AreaChart></ResponsiveContainer></div> : <Empty text="Sem base de custos para desenhar a curva." />}
+    </Panel>
+    <Panel title="Base de cálculo" subtitle={`Dados de ${data.ano} · ${projection.months} ${projection.months === 1 ? "mês considerado" : "meses considerados"}`}>
+      <div className="sb-calculation-grid"><div><span>Fixo médio mensal</span><strong>{money(projection.fixedMonthly)}</strong><small>Fixo acumulado ÷ {projection.months} meses</small></div><div><span>Variável por hora</span><strong>{projection.insufficientHours ? "—" : money(projection.variableHourly)}</strong><small>Variáveis por voo e hora ÷ horas</small></div><div><span>Extras por hora</span><strong>{projection.insufficientHours ? "—" : money(projection.extraHourly)}</strong><small>Extras acumulados ÷ horas</small></div><div><span>Combustível / hora</span><strong>{projection.insufficientHours ? "—" : money(projection.fuelHourly)}</strong><small>Referência; não somada novamente</small></div></div>
+      <details className="sb-method"><summary>Como a estimativa é calculada?</summary><p>Custo por hora = fixo médio mensal ÷ horas simuladas + variável por hora + extras por hora. Total mensal = fixo médio mensal + (variável por hora + extras por hora) × horas simuladas.</p><p>No ano atual, o fixo é dividido pelos meses decorridos, incluindo o mês em andamento; nos anos anteriores, por 12. As taxas variáveis usam {horas(projection.flownHours)} registradas no período. O combustível é apresentado como referência, mantendo a regra do componente original; sua inclusão nos grupos de custos depende da classificação recebida do backend.</p><p>O escopo dos valores é o mesmo retornado pelo painel. Este componente não aplica um novo rateio por participação societária.</p></details>
+      <button type="button" className="sb-text-button" aria-expanded={expanded} aria-controls={`${sliderId}-table`} onClick={() => setExpanded(!expanded)}>{expanded ? "Ocultar cenários detalhados" : "Consultar todos os cenários"}<ChevronRight size={15} style={{ transform: expanded ? "rotate(90deg)" : undefined }} /></button>
+      {expanded && <div id={`${sliderId}-table`} className="sb-table-wrap"><table><caption>Cenários mensais de 1 a 45 horas</caption><thead><tr><th scope="col">Horas / mês</th><th scope="col">Fixo / hora</th><th scope="col">Custo / hora</th><th scope="col">Total mensal</th></tr></thead><tbody>{projection.rows.map(row => <tr key={row.hours} className={row.hours === target ? "sb-selected-row" : ""}><th scope="row"><button type="button" aria-label={`Simular ${row.hours} horas por mês`} onClick={() => update(row.hours)}>{row.hours} h{row.hours === target && <Check size={13} />}</button></th><td>{hasCost ? money(row.fixedPerHour) : "—"}</td><td>{hasCost ? money(row.hourlyCost) : "—"}</td><td>{hasCost ? money(row.totalCost) : "—"}</td></tr>)}</tbody></table></div>}
+    </Panel>
+  </div>;
 }
-
-function ProjectionSummary({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
+function ProjectionTooltip({ active, payload, label }: { active?: boolean; payload?: ReadonlyArray<{ value?: unknown }>; label?: ReactNode }) {
+  const value = payload?.[0]?.value;
+  return active && typeof value === "number" ? <div className="sb-tooltip"><span>{label} horas / mês</span><strong>{money(value)} / h</strong></div> : null;
 }
+function Empty({ text }: { text: string }) { return <p className="sb-empty">{text}</p>; }
+function State({ title, text, retry }: { title: string; text: string; retry?: () => void }) { return <section className="sb-state"><Plane size={32} /><h2>{title}</h2><p>{text}</p>{retry && <button type="button" className="sb-primary" onClick={retry}>Tentar novamente</button>}</section>; }
+function Skeleton() { return <div className="sb-stack" role="status"><span className="sb-sr">Carregando indicadores da aeronave</span><div className="sb-metrics">{[0, 1, 2, 3].map(item => <div className="sb-skeleton sb-skeleton-metric" key={item} />)}</div><div className="sb-overview-grid"><div className="sb-skeleton sb-skeleton-chart" /><div className="sb-skeleton sb-skeleton-chart" /></div></div>; }
 
-function SelectedMetric({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  featured = false,
-}: {
-  icon: IconType;
-  label: string;
-  value: string;
-  hint: string;
-  featured?: boolean;
-}) {
-  return (
-    <article
-      className={`ad-card ad-selected-card ad-enter ${featured ? "ad-selected-card--featured" : ""}`}
-    >
-      <span className="ad-section-icon">
-        <Icon size={19} aria-hidden="true" />
-      </span>
-      <p className="ad-selected-label">{label}</p>
-      <strong className="ad-selected-value">{value}</strong>
-      <p className="ad-selected-hint">{hint}</p>
-    </article>
-  );
-}
-
-function ProjectionTable({
-  title,
-  subtitle,
-  icon: Icon,
-  columns,
-  rows,
-  target,
-  onSelect,
-}: {
-  title: string;
-  subtitle: string;
-  icon: IconType;
-  columns: string[];
-  rows: string[][];
-  target: number;
-  onSelect: (hours: number) => void;
-}) {
-  const id = useId();
-  const selected = rows[target - 1]!;
-  const chipStrip = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // Move somente a faixa de cenários, sem deslocar a página ou a outra tabela.
-    const strip = chipStrip.current;
-    const chip = strip?.querySelector<HTMLElement>(`[data-hours="${target}"]`);
-    if (!strip || !chip) return;
-    if (
-      chip.offsetLeft < strip.scrollLeft ||
-      chip.offsetLeft + chip.offsetWidth > strip.scrollLeft + strip.clientWidth
-    )
-      strip.scrollTo({
-        left: Math.max(0, chip.offsetLeft - strip.clientWidth / 2 + chip.offsetWidth / 2),
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
-  }, [target]);
-  return (
-    <section className="ad-card ad-projection-table" aria-labelledby={`${id}-title`}>
-      <SectionHeading
-        icon={Icon}
-        title={title}
-        subtitle={subtitle}
-        action={<span className="ad-pill ad-pill--blue">{rows.length} cenários</span>}
-      />
-      <h3 id={`${id}-title`} className="ad-sr-only">
-        {title}: comparação de cenários
-      </h3>
-      <div className="ad-scenario-bar">
-        <div>
-          <span>Cenário selecionado</span>
-          <strong>
-            {target} {target === 1 ? "hora" : "horas"} / mês
-          </strong>
-        </div>
-        <div className="ad-scenario-arrows">
-          <button
-            type="button"
-            className="ad-arrow-button"
-            aria-label={`${title}: cenário anterior`}
-            disabled={target <= MIN_HOURS}
-            onClick={() => onSelect(target - 1)}
-          >
-            <ChevronLeft size={20} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="ad-arrow-button"
-            aria-label={`${title}: próximo cenário`}
-            disabled={target >= MAX_HOURS}
-            onClick={() => onSelect(target + 1)}
-          >
-            <ChevronRight size={20} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      <div className="ad-mobile-scenarios">
-        <div
-          ref={chipStrip}
-          className="ad-scenario-chips"
-          role="group"
-          aria-label={`Selecionar cenário de ${title.toLowerCase()}`}
-        >
-          {rows.map((row) => (
-            <button
-              key={row[0]}
-              type="button"
-              data-hours={row[0]}
-              aria-pressed={Number(row[0]) === target}
-              aria-label={`${title}: selecionar ${row[0]} horas por mês`}
-              onClick={() => onSelect(Number(row[0]))}
-            >
-              {row[0]} h
-            </button>
-          ))}
-        </div>
-        <dl className="ad-mobile-values ad-enter" key={target}>
-          {selected.slice(1).map((cell, index) => (
-            <div
-              key={columns[index + 1]}
-              className={index === selected.length - 2 ? "ad-mobile-value--total" : ""}
-            >
-              <dt>{columns[index + 1]}</dt>
-              <dd>{cell}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="ad-footnote">Deslize os cenários ou use as setas para comparar.</p>
-      </div>
-      <div
-        className="ad-table-scroll"
-        role="region"
-        aria-label={`${title}: tabela completa`}
-        tabIndex={0}
-      >
-        <table>
-          <caption className="ad-sr-only">
-            {title}. Selecione as horas na primeira coluna para atualizar a projeção.
-          </caption>
-          <thead>
-            <tr>
-              {columns.map((column) => (
-                <th key={column} scope="col">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const active = Number(row[0]) === target;
-              return (
-                <tr
-                  key={row[0]}
-                  className={active ? "ad-row--selected" : ""}
-                  onClick={() => onSelect(Number(row[0]))}
-                >
-                  <th scope="row">
-                    <button
-                      type="button"
-                      aria-label={`${title}: simular ${row[0]} horas por mês`}
-                      aria-pressed={active}
-                      onClick={() => onSelect(Number(row[0]))}
-                    >
-                      {active && <Check size={13} aria-hidden="true" />}
-                      {row[0]} h
-                    </button>
-                  </th>
-                  {row.slice(1).map((cell, index) => (
-                    <td key={`${row[0]}-${index}`}>{cell}</td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-function MetricCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  accent,
-  index,
-}: {
-  icon: IconType;
-  label: string;
-  value: string;
-  hint: string;
-  accent: "blue" | "mint" | "gold" | "purple";
-  index: number;
-}) {
-  return (
-    <article
-      className={`ad-card ad-metric ad-accent-${accent} ad-enter`}
-      style={{ animationDelay: `${index * 55}ms` }}
-    >
-      <span className="ad-metric-icon">
-        <Icon size={19} aria-hidden="true" />
-      </span>
-      <p>{label}</p>
-      <strong>{value}</strong>
-      <span className="ad-metric-hint">{hint}</span>
-    </article>
-  );
-}
-
-function ForecastValue({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: IconType;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="ad-forecast-value">
-      <p>
-        <Icon size={14} aria-hidden="true" />
-        {label}
-      </p>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
-function InlineEmpty({ icon: Icon, title, text }: { icon: IconType; title: string; text: string }) {
-  return (
-    <div className="ad-inline-empty">
-      <Icon size={26} aria-hidden="true" />
-      <h3>{title}</h3>
-      <p>{text}</p>
-    </div>
-  );
-}
-
-function DashboardLoading() {
-  return (
-    <div className="ad-stack" role="status" aria-label="Carregando indicadores">
-      <div className="ad-skeleton ad-skeleton-banner" />
-      <div className="ad-metric-grid">
-        {[0, 1, 2, 3].map((index) => (
-          <div key={index} className="ad-skeleton ad-skeleton-metric" />
-        ))}
-      </div>
-      <div className="ad-two-columns">
-        <div className="ad-skeleton ad-skeleton-panel" />
-        <div className="ad-skeleton ad-skeleton-panel" />
-      </div>
-      <span className="ad-sr-only">Carregando sua aeronave…</span>
-    </div>
-  );
-}
-
-const DASHBOARD_STYLES = `
-.ad-root{--ad-bg:#080e18;--ad-card:#101b2b;--ad-inset:#152338;--ad-line:#23344a;--ad-text:#eaf0f9;--ad-muted:#94a6be;--ad-blue:#8bc1ff;--ad-mint:#83ddc1;--ad-gold:#e9c38d;--ad-purple:#c0acf1;--ad-accent:var(--ad-blue);background:radial-gradient(ellipse at 85% 0%,#14345e35,transparent 45%),var(--ad-bg);color:var(--ad-text);color-scheme:dark;min-height:100dvh;width:100%;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;font-size:14px;line-height:1.5;letter-spacing:-.015em;-webkit-font-smoothing:antialiased;isolation:isolate}
-.ad-root *{box-sizing:border-box;min-width:0}.ad-root p,.ad-root h1,.ad-root h2,.ad-root h3,.ad-root dl,.ad-root dd,.ad-root ol{margin:0}.ad-root button,.ad-root input,.ad-root select{font:inherit;letter-spacing:inherit}.ad-root button{cursor:pointer;border:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .2s,border-color .2s,transform .2s,color .2s}.ad-root button:active:not(:disabled){transform:scale(.96)}.ad-root button:disabled{opacity:.3;cursor:default}.ad-root button:focus-visible,.ad-root input:focus-visible,.ad-root select:focus-visible,.ad-root summary:focus-visible,.ad-table-scroll:focus-visible{outline:2px solid #91c7ff;outline-offset:4px}.ad-root svg{flex-shrink:0}.ad-root select{appearance:none;-webkit-appearance:none}.ad-root option{background:#142136;color:#eaf0f9}.ad-root strong,.ad-root dd{font-variant-numeric:tabular-nums}.ad-shell{max-width:1440px;margin:auto;padding:22px 16px max(34px,env(safe-area-inset-bottom))}.ad-stack{display:grid;gap:18px}.ad-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.ad-header{display:flex;align-items:center;justify-content:space-between;gap:10px}.ad-brand{display:flex;align-items:center;gap:10px;font-size:10px;font-weight:700;letter-spacing:.15em;line-height:1.7}.ad-brand-icon{display:grid;place-items:center;width:39px;height:39px;border-radius:13px;background:#19304d;border:1px solid #2c4563;color:#b2d4ff}.ad-brand>div>span{display:block;font-weight:400;letter-spacing:.02em;font-size:10px;color:var(--ad-muted)}.ad-edition{display:flex;gap:7px;align-items:center;color:#8fa5c1;font-size:10px}.ad-edition>span{width:5px;height:5px;background:var(--ad-mint);border-radius:50%}.ad-page-heading{display:grid;gap:24px;padding:34px 0 25px}.ad-eyebrow{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.13em;text-transform:uppercase;font-weight:650;color:var(--ad-blue)}.ad-page-heading h1{font-size:clamp(30px,6vw,46px);line-height:1.1;letter-spacing:-.055em;font-weight:600;margin-top:11px}.ad-page-heading h1 span{color:#8497b1}.ad-description{margin-top:13px!important;color:var(--ad-muted);font-size:13px;max-width:300px;line-height:1.7}.ad-filters{display:flex;gap:10px;flex-wrap:wrap}.ad-select-label{flex:1;max-width:230px}.ad-select-label>span:first-child{font-size:10px;color:var(--ad-muted);display:block;margin:0 2px 6px}.ad-select-wrap{display:flex;align-items:center;border:1px solid var(--ad-line);border-radius:13px;min-height:46px;background:#111e30;color:#9fbde1;gap:9px;padding:0 12px;position:relative}.ad-select-wrap select{border:0;outline:none;background:transparent;color:var(--ad-text);width:100%;height:44px;cursor:pointer;font-size:14px;padding:0 17px 0 0}.ad-select-wrap>svg:last-child{position:absolute;right:12px;pointer-events:none}.ad-select-wrap:focus-within{border-color:#75a9e6;box-shadow:0 0 0 3px #89bfff12}.ad-segments{display:grid;grid-template-columns:.85fr 1.15fr;gap:4px;padding:5px;background:#0c1726;border:1px solid #203148;border-radius:17px;max-width:450px}.ad-segments button{display:flex;align-items:center;justify-content:center;gap:8px;color:#91a5c0;background:transparent;min-height:46px;border-radius:12px;font-weight:550;font-size:12px;padding:8px}.ad-segments button[aria-selected=true]{background:#203652;color:#d1e6ff;box-shadow:0 3px 8px #0002}.ad-content{margin-top:22px}.ad-card{background:linear-gradient(145deg,#121f31,#101b2b);border:1px solid var(--ad-line);border-radius:24px;padding:19px 17px;box-shadow:0 9px 30px #0000000c;min-width:0}.ad-section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:20px;flex-wrap:wrap}.ad-section-heading-copy{display:flex;align-items:flex-start;gap:10px;flex:1;min-width:150px}.ad-section-icon{display:grid;place-items:center;width:37px;height:37px;border-radius:12px;background:#1a304d;border:1px solid #2b4563;color:var(--ad-blue);flex-shrink:0}.ad-section-heading h2{font-weight:600;font-size:15px;letter-spacing:-.025em;line-height:1.35}.ad-section-heading p{font-size:11px;line-height:1.65;color:var(--ad-muted);margin-top:5px;max-width:450px}.ad-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #38506a70;background:#16263caa;color:#bdcde1;border-radius:30px;padding:5px 10px;font-size:10px;line-height:1.5;white-space:nowrap;flex-shrink:0}.ad-pill--blue{background:#12345880;border-color:#365e8880;color:#acd1ff}.ad-pill--mint{background:#16403966;border-color:#36736280;color:#9be5d0}.ad-state{text-align:center;padding:45px 20px;display:flex;align-items:center;flex-direction:column;gap:13px}.ad-state-icon{height:68px;width:68px;display:grid;place-items:center;background:#18314d;border:1px solid #294a6e;border-radius:23px;color:var(--ad-blue)}.ad-state h2{font-size:20px;line-height:1.3;letter-spacing:-.03em;max-width:450px;font-weight:550}.ad-state p{color:var(--ad-muted);font-size:13px;max-width:440px;overflow-wrap:anywhere}.ad-button{display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:46px;border-radius:13px;background:#244b78;color:#dcecff;padding:11px 18px;font-size:13px;font-weight:550}.ad-button:hover{background:#2c5a8c}
-.ad-aircraft-banner{position:relative;overflow:hidden;isolation:isolate;min-height:255px;border-radius:27px;border:1px solid #2c415a;background:#101d30}.ad-aircraft-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:.7;z-index:-3;transition:transform 1s ease}.ad-aircraft-watermark{position:absolute;right:-25px;top:10px;transform:rotate(-20deg);color:#203856;opacity:.6;z-index:-3}.ad-banner-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b1628ee,#0b162899),linear-gradient(0deg,#0b1628dd,transparent)}.ad-banner-content{padding:21px 19px;min-height:255px;display:flex;flex-direction:column;justify-content:space-between;gap:29px}.ad-badges{display:flex;flex-wrap:wrap;gap:7px}.ad-banner-bottom{display:flex;flex-direction:column;gap:19px}.ad-registration{font-size:34px;line-height:1.1;letter-spacing:-.045em;font-weight:600;color:#f0f5ff}.ad-aircraft-name{font-size:12px;color:#bbcadd;margin-top:7px!important;line-height:1.6;overflow-wrap:anywhere}.ad-hero-facts{display:grid;grid-template-columns:1fr 1fr;gap:9px;max-width:380px}.ad-hero-facts>div{background:#14263ab3;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid #3d506566;border-radius:14px;padding:10px 12px}.ad-hero-facts dt{display:flex;gap:6px;align-items:center;color:#90a5bf;font-size:10px}.ad-hero-facts dd{color:#d9e6f7;font-size:13px;font-weight:550;margin-top:4px;overflow-wrap:anywhere}
-.ad-metric-grid{display:grid;grid-template-columns:1fr;gap:20px;margin:-10px 0;padding:0;min-height:0}.ad-accent-blue{--ad-accent:var(--ad-blue)}.ad-accent-mint{--ad-accent:var(--ad-mint)}.ad-accent-gold{--ad-accent:var(--ad-gold)}.ad-accent-purple{--ad-accent:var(--ad-purple)}.ad-metric{position:relative;padding:19px 17px;display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:13px;align-items:center}.ad-metric-icon{width:42px;height:42px;background:#1b2c43;border:1px solid #30435c;border-radius:14px;display:grid;place-items:center;color:var(--ad-accent);grid-row:span 3}.ad-metric>p{font-size:11px;color:#9eafc6}.ad-metric>strong{display:block;font-size:24px;font-weight:550;line-height:1.2;letter-spacing:-.035em;overflow-wrap:anywhere;margin-top:4px}.ad-metric-hint{display:block;color:#8da0bb;font-size:10px;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}.ad-forecast{background:linear-gradient(120deg,#132e3488,#111e30 60%);border-color:#294747}.ad-forecast-grid{display:grid;grid-template-columns:1fr;gap:9px}.ad-forecast-value{padding:14px;border:1px solid #2d454c;background:#11273580;border-radius:16px}.ad-forecast-value p{display:flex;align-items:center;gap:7px;font-size:10px;color:#a2b9c8;line-height:1.5}.ad-forecast-value p svg{color:var(--ad-mint)}.ad-forecast-value strong{display:block;margin-top:10px;font-size:21px;line-height:1.25;letter-spacing:-.035em;font-weight:550;overflow-wrap:anywhere}.ad-two-columns{display:grid;gap:18px}.ad-chart-card{overflow:hidden}.ad-chart-summary{display:flex;justify-content:space-between;align-items:center;gap:13px;margin-bottom:15px}.ad-chart-summary output span{display:block;font-size:10px;color:var(--ad-muted)}.ad-chart-summary output strong{display:block;font-size:23px;line-height:1.2;letter-spacing:-.035em;font-weight:550;margin-top:6px;overflow-wrap:anywhere}.ad-month-select{width:85px;flex-shrink:0;padding-left:10px;min-height:44px}.ad-month-select select{font-size:11px;height:42px}.ad-chart{height:225px;width:100%;min-width:0}.ad-footnote{font-size:10px;line-height:1.7;color:#91a5bf;margin-top:12px!important;overflow-wrap:anywhere}.ad-inline-empty{min-height:190px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:9px;text-align:center;padding:23px 10px;color:#6883a5}.ad-inline-empty h3{font-size:14px;color:#bacbe1;font-weight:500;letter-spacing:-.02em}.ad-inline-empty p{font-size:11px;color:#849bb9;max-width:340px;line-height:1.7}.ad-balance-badge{display:inline-flex;align-items:center;gap:5px;background:#192a3d;border:1px solid #30445d;font-size:10px;border-radius:30px;padding:6px 10px}.ad-tone-gold{color:var(--ad-gold)!important}.ad-tone-mint{color:var(--ad-mint)!important}.ad-tone-blue{color:var(--ad-blue)!important}.ad-balance-lines{display:grid;gap:19px;margin-top:24px}.ad-balance-line>div:first-child{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin-bottom:9px}.ad-balance-line>div>span{color:#c0cee0;font-size:11px;padding-top:3px}.ad-balance-line strong{font-size:17px;font-weight:550;text-align:right}.ad-balance-line small{display:block;color:#8ba0bc;font-size:9px;line-height:1.6;font-weight:400}.ad-track{height:6px;overflow:hidden;border-radius:20px;background:#213249}.ad-track>span{height:100%;display:block;background:var(--ad-accent);border-radius:20px;transition:width .7s cubic-bezier(.2,.8,.2,1)}.ad-balance-footer{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-top:20px;border-top:1px solid var(--ad-line);margin-top:24px!important}.ad-balance-footer>div+div{text-align:right}.ad-balance-footer dt{font-size:10px;color:var(--ad-muted)}.ad-balance-footer dd{font-size:22px;line-height:1.25;letter-spacing:-.03em;margin-top:5px;font-weight:550;overflow-wrap:anywhere}.ad-balance-footer small{font-size:12px;font-weight:400}.ad-balance-footer span{font-size:9px;color:#8da4c2;display:block;margin-top:5px}.ad-details{margin-top:18px}.ad-details summary{display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;cursor:pointer;color:#a4b9d4;font-size:11px;min-height:44px}.ad-details summary::-webkit-details-marker{display:none}.ad-details summary svg{transition:transform .2s}.ad-details[open] summary svg{transform:rotate(180deg)}.ad-details>p{font-size:11px;color:#94a9c5;line-height:1.8;margin-top:9px;animation:ad-in .25s ease}.ad-destinations{padding:0;list-style:none;display:grid;gap:18px}.ad-destinations li{display:flex;gap:12px;align-items:center}.ad-rank{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border:1px solid #2a405b;background:#1b2d44;color:#829bbb;font-size:11px;font-weight:600;border-radius:12px}.ad-rank--first{color:#b9d9ff;background:#213c5f;border-color:#3a5e87}.ad-destinations li>div{flex:1}.ad-destination-label{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:7px}.ad-destination-label strong{font-size:13px;font-weight:550;overflow-wrap:anywhere}.ad-destination-label span{font-size:10px;color:#91a6c2;flex-shrink:0}.ad-destinations .ad-track{height:4px}.ad-longest{background:radial-gradient(circle at 90% 10%,#214e7d33,transparent 70%),#101d2e}.ad-longest-duration{display:flex;align-items:center;gap:13px;margin-top:27px}.ad-longest-duration>span{display:grid;place-items:center;width:52px;height:52px;flex-shrink:0;border:1px solid #315274;background:#183654;color:#93c3f7;border-radius:18px}.ad-longest-duration strong{font-size:30px;line-height:1.2;font-weight:550;letter-spacing:-.045em}.ad-longest-duration p{color:#98aec9;font-size:11px;margin-top:6px}.ad-route{display:flex;align-items:center;gap:10px;margin-top:28px}.ad-route>strong{font-size:15px;letter-spacing:.03em;border:1px solid #294360;background:#192d46;padding:11px 12px;border-radius:13px;overflow-wrap:anywhere}.ad-route>span{flex:1;position:relative;display:flex;justify-content:center;align-items:center;color:#86b5ec}.ad-route>span:before{content:"";height:1px;width:100%;position:absolute;background:#335575;z-index:0}.ad-route svg{z-index:1;background:#112033;box-shadow:0 0 0 7px #112033}.ad-category-grid{display:grid;gap:10px}.ad-category{padding:15px;border-radius:16px;border:1px solid #2c3d54;background:#152338}.ad-category p{font-size:11px;line-height:1.5;color:#a5b6ce;overflow-wrap:anywhere}.ad-category strong{display:block;margin-top:8px;font-size:18px;font-weight:550;letter-spacing:-.025em;overflow-wrap:anywhere}.ad-category .ad-track{margin-top:15px;height:4px;background:#263a53}
-.ad-projection-intro{position:relative;background:radial-gradient(ellipse at 95% 0%,#214d7930,transparent 60%),#111e30}.ad-projection-heading{display:grid;gap:22px}.ad-projection-heading h2{font-size:27px;line-height:1.15;letter-spacing:-.045em;font-weight:550;margin-top:13px}.ad-projection-heading h2 span{color:#849ab7}.ad-projection-heading>div>p:last-child{font-size:12px;color:#9aaec9;margin-top:13px;line-height:1.8;max-width:440px}.ad-hours-control{border:1px solid #304964;background:#14273f;border-radius:20px;padding:15px}.ad-hours-control>label{display:block;font-size:11px;color:#aac2de;margin-bottom:13px}.ad-stepper{display:grid;grid-template-columns:48px minmax(65px,1fr) 48px;gap:8px;align-items:center}.ad-arrow-button{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#223c59;color:#aed4ff;border:1px solid #3c5c7b!important;flex-shrink:0}.ad-arrow-button:hover:not(:disabled){background:#2c4e73}.ad-stepper>div{display:flex;align-items:baseline;justify-content:center;gap:6px}.ad-stepper input{background:transparent;border:0;color:#e3f0ff;text-align:center;font-size:38px;font-weight:550;line-height:1.2;letter-spacing:-.06em;width:2.1ch;min-width:2.1ch;padding:0}.ad-stepper>div>span{font-size:10px;color:#99b2d0;white-space:nowrap}.ad-hours-control>p{font-size:10px;color:#92abc9;margin-top:12px!important}.ad-slider-row{display:flex;justify-content:space-between;gap:12px;margin-top:27px;font-size:11px}.ad-slider-row label{color:#a3b8d3}.ad-slider-row output{color:#bedcff;font-weight:600}.ad-range{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;background:transparent;cursor:pointer;margin:3px 0 0;padding:0;touch-action:pan-y}.ad-range::-webkit-slider-runnable-track{height:5px;border-radius:20px;background:linear-gradient(to right,#87bfff 0%,#87bfff var(--ad-range-progress),#2b425f var(--ad-range-progress),#2b425f 100%)}.ad-range::-webkit-slider-thumb{-webkit-appearance:none;height:23px;width:23px;border-radius:50%;background:#c6e1ff;box-shadow:0 0 0 5px #87bfff18,0 3px 8px #0004;margin-top:-9px;border:3px solid #7fb8f9}.ad-range::-moz-range-track{height:5px;border-radius:20px;background:#2b425f}.ad-range::-moz-range-progress{height:5px;border-radius:20px;background:#87bfff}.ad-range::-moz-range-thumb{height:19px;width:19px;border-radius:50%;background:#c6e1ff;border:3px solid #7fb8f9}.ad-presets{display:flex;gap:6px;flex-wrap:wrap}.ad-presets>button{flex:1;min-width:37px;min-height:44px;border:1px solid #2a425e!important;border-radius:12px;background:#14263c;color:#9fb6d2;font-size:11px}.ad-presets>button[aria-pressed=true]{color:#cbe4ff;background:#284d78;border-color:#5380b1!important}.ad-projection-base{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px solid #2b3e56;padding-top:19px;margin-top:21px}.ad-projection-base>div{background:#14253a;border:1px solid #263c56;border-radius:15px;padding:12px}.ad-projection-base dt{color:#98aec9;font-size:10px;line-height:1.6}.ad-projection-base dd{font-size:15px;margin-top:7px;font-weight:550;letter-spacing:-.02em;overflow-wrap:anywhere}.ad-notice{padding:14px;border:1px solid #665333;background:#302b2380;color:#e0c9a4;font-size:11px;line-height:1.8;border-radius:14px;margin-top:19px!important}.ad-selected-grid{display:grid;gap:12px}.ad-selected-card{display:grid;grid-template-columns:39px minmax(0,1fr);column-gap:12px;align-items:start}.ad-selected-card>.ad-section-icon{grid-row:span 3}.ad-selected-card--featured{border-color:#41638a;background:linear-gradient(120deg,#193754,#14283f)}.ad-selected-label{color:#a7bdd7;font-size:11px;line-height:1.5}.ad-selected-value{font-size:26px;font-weight:550;letter-spacing:-.04em;line-height:1.2;margin-top:7px;display:block;overflow-wrap:anywhere}.ad-selected-hint{font-size:10px;line-height:1.7;color:#8fa9c8;margin-top:8px!important}.ad-selected-card--featured .ad-selected-hint{color:#9bd7d1}.ad-projection-table{padding-bottom:16px;overflow:hidden}.ad-projection-table .ad-section-heading{margin-bottom:17px}.ad-scenario-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #293d56;border-bottom:1px solid #293d56;padding:14px 0}.ad-scenario-bar>div>span{display:block;color:#95adc9;font-size:10px}.ad-scenario-bar strong{display:block;font-size:17px;font-weight:550;letter-spacing:-.025em;margin-top:4px}.ad-scenario-arrows{display:flex;gap:7px}.ad-scenario-arrows .ad-arrow-button{width:44px;height:44px;border-radius:13px}.ad-scenario-chips{display:flex;gap:7px;position:relative;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#3f6087 #142136;padding:15px 1px 12px;-webkit-overflow-scrolling:touch}.ad-scenario-chips button{flex:0 0 auto;min-width:50px;min-height:44px;border-radius:12px;border:1px solid #304b6b!important;background:#152940;color:#9db8d9;font-size:11px;padding:6px 11px}.ad-scenario-chips button[aria-pressed=true]{background:#294e79;border-color:#719bca!important;color:#e0eeff}.ad-mobile-values{display:grid;grid-template-columns:1fr;gap:9px;margin-top:12px!important}.ad-mobile-values>div{border:1px solid #2a405d;background:#14263b;border-radius:14px;padding:13px;display:flex;justify-content:space-between;align-items:center;gap:12px}.ad-mobile-values dt{font-size:11px;color:#a2b9d5;line-height:1.5;flex:1}.ad-mobile-values dd{font-size:15px;font-weight:550;color:#e1edfc;letter-spacing:-.02em;overflow-wrap:anywhere;text-align:right;max-width:65%}.ad-mobile-value--total{background:#1d3855!important;border-color:#416484!important}.ad-mobile-value--total dd{color:#b7d9ff;font-size:18px}.ad-table-scroll{display:none;max-height:515px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#456585 #142136}.ad-table-scroll table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}.ad-table-scroll thead{position:sticky;top:0;z-index:2}.ad-table-scroll thead th{background:#162940;color:#9fb7d4;font-size:10px;font-weight:550;padding:16px 12px;line-height:1.6;border-bottom:1px solid #35506d}.ad-table-scroll thead th:first-child{text-align:left}.ad-table-scroll tbody th,.ad-table-scroll td{border-bottom:1px solid #223b56;padding:9px 12px;white-space:nowrap;transition:background .2s}.ad-table-scroll tbody th{font-weight:500;text-align:left}.ad-table-scroll td:last-child{font-weight:600;color:#c9dff8}.ad-table-scroll tbody tr{background:#111e30;cursor:pointer}.ad-table-scroll tbody tr:nth-child(even){background:#142338}.ad-table-scroll tbody tr:hover{background:#1c3350}.ad-table-scroll tr.ad-row--selected{background:#234362}.ad-table-scroll tr.ad-row--selected td{color:#d9edff}.ad-table-scroll th button{background:transparent;border-radius:10px;color:#a6c3e6;min-height:44px;min-width:75px;padding:6px 9px;display:inline-flex;justify-content:center;align-items:center;gap:6px;font-size:12px}.ad-table-scroll th button[aria-pressed=true]{background:#2c557f;color:#d4eaff}.ad-method{margin-top:0;padding-top:8px;padding-bottom:8px}.ad-method summary{font-size:12px}.ad-method>p{padding-bottom:12px}.ad-skeleton{border:1px solid #273b55;border-radius:23px;background:linear-gradient(100deg,#111e30 30%,#1c3049 50%,#111e30 70%);background-size:240% 100%;animation:ad-shimmer 1.8s ease-in-out infinite}.ad-skeleton-banner{height:255px}.ad-skeleton-metric{height:140px}.ad-skeleton-panel{height:300px}.ad-enter{animation:ad-in .45s cubic-bezier(.2,.8,.2,1) both}@keyframes ad-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}@keyframes ad-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
-@media(min-width:380px){.ad-metric-grid{grid-template-columns:1fr 1fr}.ad-metric{display:block;padding:18px 15px}.ad-metric-icon{width:37px;height:37px;border-radius:12px}.ad-metric>p{margin-top:15px;min-height:32px;display:flex;align-items:center}.ad-metric>strong{font-size:clamp(19px,4.5vw,26px)}.ad-metric-hint{margin-top:7px}.ad-forecast-grid{grid-template-columns:1fr 1fr}.ad-forecast-value strong{font-size:20px}}
-@media(min-width:560px){.ad-shell{padding:28px 25px 42px}.ad-content{margin-top:25px}.ad-stack,.ad-two-columns{gap:21px}.ad-card{padding:23px}.ad-banner-content{padding:27px}.ad-registration{font-size:40px}.ad-category-grid{grid-template-columns:1fr 1fr}.ad-mobile-values{grid-template-columns:1fr 1fr}.ad-mobile-values>div{display:block;padding:16px}.ad-mobile-values dd{text-align:left;max-width:none;margin-top:8px}.ad-page-heading{padding-top:39px}.ad-description{max-width:none}.ad-selected-card{padding:22px}.ad-projection-heading h2{font-size:32px}.ad-projection-intro{padding:26px}.ad-hours-control{max-width:370px}.ad-projection-base dd{font-size:17px}}
-@media(min-width:800px){.ad-shell{padding:32px 34px 50px}.ad-page-heading{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:35px}.ad-filters{flex-wrap:nowrap;max-width:400px}.ad-select-label{min-width:130px}.ad-banner-content,.ad-aircraft-banner{min-height:260px}.ad-banner-bottom{flex-direction:row;align-items:end;justify-content:space-between}.ad-hero-facts{min-width:250px}.ad-registration{font-size:46px}.ad-aircraft-name{font-size:14px}.ad-banner-shade{background:linear-gradient(90deg,#0b1628f2,#0b1628bb 45%,#0b162866),linear-gradient(0deg,#0b1628c7,transparent)}.ad-metric-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.ad-metric{padding:20px 17px}.ad-metric>strong{font-size:24px}.ad-forecast-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.ad-forecast-value strong{font-size:22px}.ad-projection-heading{grid-template-columns:minmax(0,1fr) 280px;gap:30px;align-items:center}.ad-hours-control{max-width:none}.ad-projection-base{grid-template-columns:repeat(4,minmax(0,1fr))}.ad-selected-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ad-selected-card{display:block;padding:22px}.ad-selected-label{margin-top:18px!important}.ad-selected-value{font-size:clamp(23px,2.5vw,32px)}.ad-selected-hint{min-height:34px}.ad-chart{height:250px}.ad-mobile-scenarios{display:none}.ad-table-scroll{display:block;margin:17px -23px -23px;border-radius:0 0 24px 24px;border-top:1px solid #304962}.ad-projection-table{padding-bottom:23px}.ad-scenario-bar{border-bottom:0;padding-bottom:0}.ad-edition{font-size:11px}}
-@media(min-width:1100px){.ad-shell{padding-left:42px;padding-right:42px}.ad-two-columns{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.ad-category-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.ad-category{padding:16px 13px}.ad-category strong{font-size:17px}.ad-metric{padding:24px}.ad-metric>strong{font-size:29px}.ad-page-heading h1{font-size:43px;line-height:48.8px;margin:9px 0 -9px;padding:0}.ad-page-heading{padding-bottom:30px}.ad-chart{height:270px}.ad-projection-heading h2{font-size:36px}.ad-projection-intro{padding:30px}}
-@media(hover:hover){.ad-metric:hover{transform:translateY(-3px);border-color:#3c5b7b;box-shadow:0 14px 32px #0002}.ad-aircraft-banner:hover .ad-aircraft-image{transform:scale(1.025)}.ad-category:hover{border-color:#496787}.ad-segments button:hover:not([aria-selected=true]){color:#cbdff7;background:#16273d}}
-@media(max-width:359px){.ad-shell{padding-left:12px;padding-right:12px}.ad-card{padding:17px 14px}.ad-brand{font-size:9px;gap:8px}.ad-brand-icon{width:34px;height:34px}.ad-edition{font-size:9px}.ad-stepper{grid-template-columns:44px minmax(60px,1fr) 44px;gap:4px}.ad-stepper .ad-arrow-button{width:44px}.ad-stepper input{font-size:34px}.ad-projection-base{grid-template-columns:1fr}.ad-section-heading-copy{min-width:130px}.ad-hours-control{padding:13px}.ad-projection-heading h2{font-size:25px}.ad-segments button{font-size:11px;gap:6px}.ad-mobile-values dd{font-size:14px}.ad-mobile-value--total dd{font-size:17px}}
-@media(prefers-reduced-motion:reduce){.ad-root *{animation:none!important;transition:none!important;scroll-behavior:auto!important}.ad-root button:active:not(:disabled){transform:none}.ad-metric:hover{transform:none}.ad-aircraft-banner:hover .ad-aircraft-image{transform:none}}
+const STYLES = `
+.sb-air{box-sizing:border-box;--sb-bg:#f5f6f8;--sb-panel:#fff;--sb-text:#18232d;--sb-muted:#69757f;--sb-border:#e6e9ed;--sb-accent:#246c86;--sb-tint:#eaf3f6;--sb-good:#20765c;--sb-warn:#9d602a;--sb-shadow:0 2px 8px #18314003;--sb-control:#eef0f3;color-scheme:light;color:var(--sb-text);background:#050c11;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.5;max-width:1480px;width:100%;min-width:0;margin:0 auto;padding:32px clamp(16px,3vw,40px) max(36px,env(safe-area-inset-bottom));font-variant-numeric:tabular-nums;border:1px solid #000;border-radius:23px;overflow:hidden}
+.sb-air *,.sb-air *:before,.sb-air *:after{box-sizing:border-box}.sb-air :where(h1,h2,h3,p){margin:0}.sb-air button,.sb-air input,.sb-air select{font:inherit}.sb-air button{cursor:pointer;color:inherit}.sb-air button,.sb-air select,.sb-air input{ -webkit-tap-highlight-color:transparent}.sb-air button{touch-action:manipulation}.sb-air button:disabled{opacity:.35;cursor:default}.sb-air button:focus-visible,.sb-air input:focus-visible,.sb-air select:focus-visible,.sb-air summary:focus-visible{outline:3px solid var(--sb-accent);outline-offset:4px}.sb-air button{transition:background .18s,transform .18s,box-shadow .18s}.sb-air button:active:not(:disabled){transform:scale(.96)}.sb-air svg{flex-shrink:0}.sb-air select{color:var(--sb-text);color-scheme:inherit;background:var(--sb-panel);max-width:100%;border:0;border-radius:8px;min-height:44px;padding:0 8px;cursor:pointer}.sb-air select option{background:var(--sb-panel);color:var(--sb-text)}
+.sb-header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:28px}.sb-title h1{font-size:clamp(28px,3vw,37px);font-weight:650;letter-spacing:-1.4px;line-height:1.15;margin:5px 0 8px}.sb-title h1>span{color:var(--sb-accent)}.sb-title p{color:var(--sb-muted);font-size:13px}.sb-eyebrow{font-size:10px;letter-spacing:1.9px;color:var(--sb-muted);font-weight:650}.sb-toolbar{display:flex;align-items:center;gap:10px;flex-shrink:0}.sb-aircraft{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--sb-border);border-radius:12px;background:var(--sb-panel);font-weight:600;font-size:13px}.sb-aircraft svg{color:var(--sb-accent)}.sb-aircraft select{padding:0;max-width:170px}.sb-year{display:flex;align-items:center;background:var(--sb-panel);border:1px solid var(--sb-border);border-radius:12px}.sb-year button{display:grid;place-items:center;width:40px;height:44px;border:0;background:none}.sb-year>span{font-size:13px;min-width:40px;text-align:center;font-weight:600}.sb-icon-button{display:inline-grid;place-items:center;border:1px solid var(--sb-border);border-radius:12px;background:var(--sb-panel);width:44px;height:44px;flex-shrink:0}.sb-navigation{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.sb-period{color:var(--sb-muted);font-size:12px}.sb-segment{position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;padding:4px;background:var(--sb-control);border-radius:13px;width:330px}.sb-segment-thumb{position:absolute;z-index:-1;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/2);border-radius:10px;background:var(--sb-panel);box-shadow:0 1px 5px #0000000c;transition:transform .32s cubic-bezier(.22,1,.36,1)}.sb-segment button{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;border:0;background:transparent;color:var(--sb-muted);font-size:13px;font-weight:550;border-radius:10px}.sb-segment button[aria-selected=true]{color:var(--sb-text)}
+.sb-stack{display:flex;flex-direction:column;gap:20px;min-width:0}.sb-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.sb-metric{container-type:inline-size;background:var(--sb-panel);border:1px solid var(--sb-border);border-radius:18px;padding:20px;box-shadow:var(--sb-shadow);min-width:0}.sb-metric>div{display:flex;align-items:center;gap:9px;color:var(--sb-muted);font-size:12px}.sb-metric svg{color:var(--sb-accent)}.sb-metric>strong{display:block;font-weight:620;font-size:clamp(21px,2vw,29px);letter-spacing:-1px;line-height:1.25;margin:15px 0 5px;overflow-wrap:anywhere}.sb-metric>strong[data-money=true]{font-size:17px;font-size:clamp(12px,calc(160cqw / var(--sb-value-length)),29px);white-space:nowrap}.sb-metric small{color:var(--sb-muted);font-size:11px}.sb-overview-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:20px}.sb-detail-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}.sb-panel{padding:24px;background:var(--sb-panel);border:1px solid var(--sb-border);border-radius:20px;box-shadow:var(--sb-shadow);min-width:0}.sb-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px}.sb-panel-heading h2{font-size:15px;font-weight:620;letter-spacing:-.3px}.sb-panel-heading p{color:var(--sb-muted);font-size:12px;margin-top:4px}.sb-panel-heading>.sb-icon-button{border:0;background:var(--sb-bg)}.sb-tag{display:inline-flex;align-items:center;background:var(--sb-control);border-radius:7px;color:var(--sb-muted);padding:5px 8px;font-size:10px;font-weight:550;white-space:nowrap}.sb-chart-summary{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}.sb-chart-summary>div>strong{white-space:nowrap;display:block;font-size:32px;font-weight:600;letter-spacing:-1.3px;line-height:1.2}.sb-chart-summary small{font-size:14px;font-weight:400;letter-spacing:0;color:var(--sb-muted);margin-left:5px}.sb-chart-summary>div>span{display:block;margin-top:5px;color:var(--sb-muted);font-size:12px;text-transform:capitalize}.sb-change{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:3px;font-size:12px}.sb-change>span{width:100%;font-size:10px;text-align:right;color:var(--sb-muted)}.sb-good{color:var(--sb-good)}.sb-warn{color:var(--sb-warn)}.sb-chart{height:230px;width:100%;min-width:0}.sb-tooltip{display:flex;flex-direction:column;gap:4px;background:var(--sb-panel);border:1px solid var(--sb-border);border-radius:12px;padding:12px 15px;box-shadow:0 8px 28px #00000018;font-size:12px;color:var(--sb-text)}.sb-tooltip>span{color:var(--sb-muted);text-transform:capitalize}.sb-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;margin-top:16px}.sb-months button{padding:0;min-height:36px;border:0;background:transparent;border-radius:8px;font-size:10px;color:var(--sb-muted);text-transform:capitalize}.sb-months button[aria-pressed=true]{background:var(--sb-tint);color:var(--sb-accent);font-weight:700}.sb-usage-value{margin:15px 0 29px}.sb-usage-value strong{display:block;font-size:47px;line-height:1.15;letter-spacing:-2.4px;font-weight:600}.sb-usage-value>span{color:var(--sb-muted);font-size:12px}.sb-usage-bars{display:flex;flex-direction:column;gap:21px}.sb-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}.sb-row>span:first-child{overflow-wrap:anywhere}.sb-row strong{font-weight:550;flex-shrink:0}.sb-usage-bars .sb-row{font-size:12px;margin-bottom:9px}.sb-track{height:5px;background:var(--sb-control);border-radius:8px;overflow:hidden;min-width:0}.sb-track>i{display:block;height:100%;border-radius:inherit;background:var(--sb-accent);transition:width .4s}.sb-usage-bars>div:first-child .sb-track>i{opacity:.35}.sb-usage-status{display:flex;justify-content:space-between;gap:12px;font-size:11px;margin-top:27px;padding:15px 0;border-top:1px solid var(--sb-border);border-bottom:1px solid var(--sb-border)}.sb-usage-status strong{white-space:nowrap}.sb-footnote{font-size:10px;color:var(--sb-muted);line-height:1.6;margin-top:13px}.sb-cost-total{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:20px;border-bottom:1px solid var(--sb-border);margin-bottom:3px}.sb-cost-total>span{color:var(--sb-muted);font-size:12px}.sb-cost-total>strong{font-size:22px;font-weight:600;letter-spacing:-.7px}.sb-category{padding:17px 0;border-bottom:1px solid var(--sb-border)}.sb-category:last-child{border:0}.sb-category>.sb-row{font-size:12px}.sb-category .sb-secondary{margin-top:9px;font-size:10px;color:var(--sb-muted);gap:14px}.sb-secondary .sb-track{flex:1}.sb-secondary>span{width:42px;text-align:right}.sb-destination{display:flex;align-items:center;gap:15px;padding:14px 0;border-bottom:1px solid var(--sb-border)}.sb-destination:last-child{border:0}.sb-rank{font-size:11px;color:var(--sb-muted)}.sb-destination>div{flex:1;min-width:0}.sb-destination .sb-row{font-size:12px;margin-bottom:8px}.sb-destination .sb-row>span{color:var(--sb-muted);font-size:11px;white-space:nowrap}.sb-destination .sb-track{height:3px}.sb-destination .sb-track>i{opacity:.65}.sb-flight>div{display:flex;align-items:center;gap:20px}.sb-flight>div>span{font-size:22px;letter-spacing:-.7px;font-weight:600;overflow-wrap:anywhere;min-width:0}.sb-flight-line{height:1px;background:var(--sb-border);position:relative;flex:1;min-width:30px;text-align:center}.sb-flight-line svg{position:absolute;left:50%;top:0;transform:translate(-50%,-50%) rotate(90deg);background:var(--sb-panel);color:var(--sb-accent)}.sb-flight footer{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--sb-muted);font-size:11px;margin-top:23px}.sb-flight footer strong{font-weight:500;color:var(--sb-text)}
+.sb-projection-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}.sb-simulator{padding:28px}.sb-hours-control{display:flex;justify-content:center;align-items:center;gap:24px;margin:34px 0 24px}.sb-hours-control>.sb-icon-button{border:0;background:var(--sb-control);border-radius:50%;width:44px;height:44px}.sb-hours-control>label{text-align:center;min-width:130px}.sb-hours-control input{display:block;border:0;width:130px;text-align:center;font-size:66px;letter-spacing:-4px;font-weight:550;line-height:1.1;padding:0;background:transparent;color:var(--sb-text);appearance:textfield;-moz-appearance:textfield;border-radius:12px}.sb-hours-control input::-webkit-inner-spin-button,.sb-hours-control input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.sb-hours-control label>span{color:var(--sb-muted);font-size:12px;display:block;margin-top:6px}.sb-slider{-webkit-appearance:none;appearance:none;background:transparent;height:44px;width:100%;cursor:pointer;margin:0;touch-action:pan-y}.sb-slider::-webkit-slider-runnable-track{height:6px;border-radius:10px;background:linear-gradient(to right,var(--sb-accent) var(--sb-progress),var(--sb-control) var(--sb-progress))}.sb-slider::-moz-range-track{height:6px;border-radius:10px;background:var(--sb-control)}.sb-slider::-moz-range-progress{height:6px;border-radius:10px;background:var(--sb-accent)}.sb-slider::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid #d9dfe4;box-shadow:0 2px 7px #0002;margin-top:-11px}.sb-slider::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid #d9dfe4;box-shadow:0 2px 7px #0002}.sb-range-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--sb-muted)}.sb-presets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:20px 0 28px}.sb-presets button{height:40px;border:1px solid var(--sb-border);border-radius:10px;background:transparent;font-size:12px}.sb-presets button[aria-pressed=true]{background:var(--sb-tint);border-color:var(--sb-accent);color:var(--sb-accent)}.sb-comparison-toggle{display:flex;align-items:center;justify-content:space-between;gap:15px;border-top:1px solid var(--sb-border);padding-top:23px}.sb-comparison-toggle strong{font-size:13px;font-weight:550;display:block}.sb-comparison-toggle>div>span{font-size:11px;color:var(--sb-muted);display:block;margin-top:3px}.sb-switch{width:51px;height:31px;border:0;border-radius:30px;background:var(--sb-control);padding:3px;flex-shrink:0;position:relative}.sb-switch:before{content:"";position:absolute;inset:-7px 0}.sb-switch>span{display:block;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0002;transition:transform .25s cubic-bezier(.22,1,.36,1)}.sb-switch[aria-checked=true]{background:var(--sb-good)}.sb-switch[aria-checked=true]>span{transform:translateX(20px)}.sb-comparison{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;margin-top:20px;padding:15px;background:var(--sb-bg);border-radius:12px;font-size:12px}.sb-comparison select{border:1px solid var(--sb-border)}.sb-comparison>div{grid-column:1/-1}.sb-comparison>div>span{font-size:19px;font-weight:600}.sb-comparison p{font-size:11px;color:var(--sb-muted);margin-top:4px}.sb-projection-result{background:#183944;color:#f6fafb;border:1px solid #ffffff08;border-radius:20px;padding:30px;min-width:0}.sb-result-caption{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px}.sb-result-caption .sb-tag{background:#ffffff12;color:#d5e5e9;font-size:9px;letter-spacing:1px}.sb-result-caption>svg{color:#a6c7d1}.sb-projection-result>p:not(.sb-result-note){font-size:12px;color:#bfd0d6;margin-bottom:9px}.sb-result-value{display:block;font-size:clamp(30px,3vw,46px);line-height:1.15;letter-spacing:-1.8px;font-weight:550;overflow-wrap:anywhere}.sb-result-value small{font-size:15px;letter-spacing:0;font-weight:400;color:#bfd0d6;margin-left:6px}.sb-result-detail{display:block;font-size:11px;color:#bfd0d6;margin-top:12px}.sb-result-total{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:23px 0;border-block:1px solid #ffffff1a;margin:28px 0 20px}.sb-result-total>span{font-size:12px;color:#bfd0d6}.sb-result-total strong{font-size:21px;letter-spacing:-.5px;font-weight:550}.sb-result-lines{display:flex;flex-direction:column;gap:12px}.sb-result-lines>div{display:flex;justify-content:space-between;gap:16px;font-size:12px}.sb-result-lines span{color:#bfd0d6}.sb-result-lines strong{font-weight:500}.sb-result-note{color:#adc4cc;font-size:10px;line-height:1.7;margin-top:27px}.sb-calculation-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}.sb-calculation-grid>div>span{color:var(--sb-muted);font-size:11px;display:block}.sb-calculation-grid strong{display:block;font-size:20px;font-weight:600;letter-spacing:-.6px;margin-top:6px}.sb-calculation-grid small{color:var(--sb-muted);font-size:10px;display:block;margin-top:6px}.sb-method{border-top:1px solid var(--sb-border);margin-top:24px;padding-top:14px;font-size:12px;color:var(--sb-muted)}.sb-method summary{cursor:pointer;min-height:44px;align-content:center;color:var(--sb-text)}.sb-method p{font-size:12px;line-height:1.8;margin-top:12px;max-width:900px}.sb-text-button{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--sb-accent)!important;border:0;background:none;min-height:44px;padding:8px 0;font-size:12px;margin-top:10px;width:100%}.sb-table-wrap{overflow-x:auto;max-height:440px;overscroll-behavior:contain;border:1px solid var(--sb-border);border-radius:12px;margin-top:15px}.sb-table-wrap table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}.sb-table-wrap caption{padding:12px;text-align:left;font-size:11px;color:var(--sb-muted)}.sb-table-wrap th,.sb-table-wrap td{text-align:right;padding:10px 15px;border-bottom:1px solid var(--sb-border);font-weight:400}.sb-table-wrap thead th{position:sticky;top:0;background:var(--sb-panel);font-size:10px;color:var(--sb-muted);z-index:1}.sb-table-wrap th:first-child{text-align:left}.sb-table-wrap th button{border:0;background:none;min-height:44px;min-width:44px;display:flex;align-items:center;gap:8px;padding:0}.sb-selected-row{background:var(--sb-tint);color:var(--sb-accent)}
+.sb-alert{display:flex;align-items:center;gap:12px;border:1px solid var(--sb-border);border-radius:12px;padding:14px 16px;font-size:12px;color:var(--sb-muted);margin-bottom:18px;background:var(--sb-panel)}.sb-alert button{border:0;background:none;text-decoration:underline;margin-left:auto;min-height:44px}.sb-empty{min-height:120px;display:grid;place-items:center;text-align:center;max-width:360px;margin:0 auto;padding:25px 12px;color:var(--sb-muted);font-size:12px;line-height:1.8}.sb-state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:350px;padding:32px;gap:15px}.sb-state>svg{color:var(--sb-accent)}.sb-state h2{font-size:20px;font-weight:600;letter-spacing:-.5px}.sb-state p{font-size:13px;color:var(--sb-muted);max-width:380px}.sb-primary{background:var(--sb-accent);color:#fff!important;border:0;border-radius:12px;min-height:44px;padding:10px 18px}.sb-toast{position:fixed;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);width:max-content;padding:12px 16px;border:1px solid var(--sb-border);border-radius:16px;background:var(--sb-panel);color:var(--sb-text);box-shadow:0 8px 40px #0002;z-index:60;font-size:12px}.sb-toast>svg{color:var(--sb-accent)}.sb-toast button{display:grid;place-items:center;width:32px;height:32px;background:transparent;border:0}.sb-skeleton{background:var(--sb-control);border-radius:20px;animation:sb-pulse 1.5s ease-in-out infinite}.sb-skeleton-metric{height:145px}.sb-skeleton-chart{height:380px}.sb-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.sb-enter{animation:sb-enter .35s cubic-bezier(.22,1,.36,1) both}.sb-spin{animation:sb-spin 1.2s linear infinite}@keyframes sb-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}@keyframes sb-spin{to{transform:rotate(360deg)}}@keyframes sb-pulse{50%{opacity:.45}}
+@media(hover:hover){.sb-icon-button:hover:not(:disabled),.sb-year button:hover:not(:disabled){background:var(--sb-control)}.sb-presets button:hover{border-color:var(--sb-accent)}.sb-months button:hover:not(:disabled){background:var(--sb-tint)}}
+@media(min-width:1400px){.sb-chart{height:260px}.sb-panel{padding:28px}.sb-metric{padding:24px}}
+@media(max-width:1000px){.sb-header{align-items:flex-start}.sb-toolbar{gap:6px}.sb-air{padding:24px 20px}.sb-overview-grid{grid-template-columns:minmax(0,1.4fr) minmax(240px,1fr)}.sb-panel{padding:20px}.sb-metrics{gap:12px}.sb-metric{padding:17px}.sb-projection-result{padding:25px}.sb-calculation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.sb-header{flex-direction:column;gap:20px;margin-bottom:20px}.sb-toolbar{width:100%;gap:10px}.sb-aircraft{margin-right:auto}.sb-overview-grid,.sb-detail-grid,.sb-projection-grid{grid-template-columns:minmax(0,1fr)}.sb-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.sb-metric>strong{font-size:27px}.sb-period{display:none}.sb-segment{width:100%}.sb-navigation{position:sticky;top:var(--sb-sticky-top,0px);z-index:15;background:var(--sb-bg);padding:10px 0;margin-top:-10px;margin-bottom:10px}.sb-chart{height:240px}.sb-usage-value{margin:0 0 24px}.sb-usage-bars{gap:16px}.sb-panel-heading{margin-bottom:20px}.sb-detail-grid{gap:16px}.sb-projection-result{padding:26px}.sb-result-value{font-size:42px}.sb-result-caption{margin-bottom:24px}.sb-result-total{margin-top:24px}.sb-metric{min-height:135px}.sb-stack{gap:16px}}
+@media(max-width:480px){.sb-chart-summary{flex-direction:column}.sb-change{justify-content:flex-start}.sb-change>span{width:auto;text-align:left;margin-left:5px}.sb-air{padding:22px 14px max(24px,env(safe-area-inset-bottom));border-radius:23px}.sb-title h1{font-size:30px;letter-spacing:-1.2px}.sb-eyebrow{font-size:9px}.sb-title p{font-size:12px}.sb-toolbar{gap:8px}.sb-aircraft{padding:0 10px;font-size:12px;min-width:0}.sb-aircraft select{font-size:16px;max-width:135px}.sb-year button{width:32px}.sb-year>span{min-width:36px;font-size:12px}.sb-metrics{gap:10px}.sb-metric{padding:16px 13px;border-radius:16px}.sb-metric>div{font-size:11px;gap:7px}.sb-metric>div svg{width:16px;height:16px}.sb-metric>strong{font-size:24px;margin-top:16px;letter-spacing:-.9px}.sb-metric small{font-size:10px;line-height:1.5;display:block}.sb-panel{padding:20px 16px;border-radius:18px}.sb-panel-heading h2{font-size:14px}.sb-panel-heading p{font-size:11px}.sb-chart-summary>div>strong{font-size:29px}.sb-chart{height:215px}.sb-months{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.sb-months button{min-height:44px;font-size:11px}.sb-usage-value strong{font-size:43px}.sb-category>.sb-row{gap:10px;font-size:11px}.sb-category .sb-row>strong{max-width:48%;overflow-wrap:anywhere;text-align:right}.sb-cost-total>strong{font-size:20px}.sb-cost-total>span{font-size:11px}.sb-presets{gap:5px}.sb-presets button{min-height:44px;font-size:11px}.sb-hours-control{gap:18px;margin-top:26px}.sb-result-value{font-size:36px}.sb-result-total strong{font-size:20px}.sb-calculation-grid{gap:22px 14px}.sb-calculation-grid strong{font-size:18px}.sb-comparison select{font-size:16px}.sb-alert{align-items:flex-start;font-size:11px}.sb-alert button{margin-top:-8px}.sb-table-wrap th,.sb-table-wrap td{padding:8px 12px}.sb-table-wrap{margin-inline:-2px}.sb-flight>div>span{font-size:20px}}
+@media(max-width:350px){.sb-air{padding-inline:10px}.sb-toolbar{gap:5px}.sb-aircraft{padding-inline:7px;gap:5px}.sb-aircraft select{max-width:100px}.sb-toolbar>.sb-icon-button{width:40px}.sb-metric>strong{font-size:21px}.sb-chart-summary{flex-direction:column}.sb-change{justify-content:flex-start}.sb-change>span{width:auto;text-align:left;margin-left:5px}.sb-hours-control{gap:12px}.sb-result-value{font-size:32px}}
+@media(prefers-color-scheme:dark){.sb-air{box-sizing:border-box;--sb-bg:#10171d;--sb-panel:#182129;--sb-text:#edf1f5;--sb-muted:#99a8b5;--sb-border:#ffffff0e;--sb-accent:#85bdce;--sb-tint:#213943;--sb-control:#232f39;--sb-good:#89c9ad;--sb-warn:#e4b386;--sb-shadow:none;color-scheme:dark}}
+:where(.dark,[data-theme="dark"]) .sb-air,.sb-air[data-theme="dark"]{--sb-bg:#10171d;--sb-panel:#182129;--sb-text:#edf1f5;--sb-muted:#99a8b5;--sb-border:#ffffff0e;--sb-accent:#85bdce;--sb-tint:#213943;--sb-control:#232f39;--sb-good:#89c9ad;--sb-warn:#e4b386;--sb-shadow:none;color-scheme:dark}
+:where(.light,[data-theme="light"]) .sb-air,.sb-air[data-theme="light"]{--sb-bg:#f5f6f8;--sb-panel:#fff;--sb-text:#18232d;--sb-muted:#69757f;--sb-border:#e6e9ed;--sb-accent:#246c86;--sb-tint:#eaf3f6;--sb-good:#20765c;--sb-warn:#9d602a;--sb-control:#eef0f3;--sb-shadow:0 2px 8px #18314003;color-scheme:light}
+@media(prefers-reduced-motion:reduce){.sb-air *,.sb-air *:before,.sb-air *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 `;
