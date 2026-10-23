@@ -957,7 +957,7 @@ function DiarioBordo() {
   const anosDiario = Array.from({ length: 6 }, (_, index) => anoAtualDiario - index);
   const [subTab, setSubTab] = useState<"voos" | "emprestimos">("voos");
   const [ano, setAno] = useState(anoAtualDiario);
-  const [mes, setMes] = useState<number | null>(null);
+  const [mes, setMes] = useState<number | null>(Number(hojeBrasilia().slice(5, 7)));
   const seletorClasse =
     "rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground";
   return (
