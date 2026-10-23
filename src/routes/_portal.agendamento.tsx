@@ -24,8 +24,7 @@ import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/por
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
-import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
-
+import { useAeronaveRastreio, useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
 type Tab = "agendar" | "historico" | "diario" | "simulador";
 
 export const Route = createFileRoute("/_portal/agendamento")({
@@ -815,11 +814,95 @@ function Historico() {
                   {s.motivo_rejeicao}
                 </p>
               )}
+              {vooConfirmadoAtivo(s, hoje) && <RastreioVoo aeronaveId={s.aeronave_id} />}
             </article>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+function vooConfirmadoAtivo(
+  solicitacao: { status: string; data_agendada: string; dias_duracao: number },
+  hoje: string,
+) {
+  const status = solicitacao.status.trim().toLocaleLowerCase("pt-BR");
+  if (!["aprovada", "confirmada", "em_voo", "em voo", "em_rota", "em rota"].includes(status)) {
+    return false;
+  }
+  const inicio = solicitacao.data_agendada.slice(0, 10);
+  const duracao = Math.max(1, Number(solicitacao.dias_duracao) || 1);
+  const fim = adicionarDias(inicio, duracao - 1);
+  return inicio <= hoje && hoje <= fim;
+}
+
+function RastreioVoo({ aeronaveId }: { aeronaveId: string }) {
+  const rastreio = useAeronaveRastreio(aeronaveId);
+  const posicao = rastreio.data?.posicao;
+  const mapa = posicao ? `https://www.google.com/maps?q=${posicao.lat},${posicao.lon}` : null;
+  return (
+    <section className="rounded-xl border border-border/70 bg-surface/70 p-3.5" aria-live="polite">
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <MapPin className="size-4 text-primary" aria-hidden="true" /> Rastreio ao vivo
+        </p>
+        {rastreio.data?.status === "em_voo" && (
+          <span className="rounded-full bg-success/12 px-2.5 py-1 text-xs font-medium text-success">
+            Em voo
+          </span>
+        )}
+      </div>
+      {rastreio.isLoading && (
+        <p className="mt-2 text-xs text-muted-foreground">Consultando posição…</p>
+      )}
+      {rastreio.isError && (
+        <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span>Não foi possível consultar a posição agora.</span>
+          <button
+            type="button"
+            className="min-h-10 text-primary underline"
+            onClick={() => void rastreio.refetch()}
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
+      {!rastreio.isLoading && !rastreio.isError && rastreio.data?.status === "sem_voo" && (
+        <p className="mt-2 text-xs text-muted-foreground">A aeronave ainda não está em voo.</p>
+      )}
+      {rastreio.data?.status === "em_voo" && !posicao && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Voo confirmado; sinal de posição ainda indisponível.
+        </p>
+      )}
+      {posicao && (
+        <div className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+          <p>Posição atualizada há {Math.max(0, Math.round(posicao.atualizado_ha_s))} s.</p>
+          <p>
+            Altitude:{" "}
+            {posicao.altitude_ft == null
+              ? "indisponível"
+              : `${Math.round(posicao.altitude_ft).toLocaleString("pt-BR")} ft`}
+            {" · "}Velocidade:{" "}
+            {posicao.velocidade_kt == null
+              ? "indisponível"
+              : `${Math.round(posicao.velocidade_kt)} kt`}
+            {posicao.rumo_graus == null ? "" : ` · Rumo: ${Math.round(posicao.rumo_graus)}°`}
+          </p>
+          {mapa && (
+            <a
+              className="inline-flex min-h-10 items-center gap-1.5 font-medium text-primary underline underline-offset-4"
+              href={mapa}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Abrir posição no mapa
+            </a>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 

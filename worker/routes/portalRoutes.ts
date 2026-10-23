@@ -420,7 +420,14 @@ portalRoutes.get('/api/portal/aeronave/:aeronaveId/dashboard', async c => {
   if (!user?.cliente_id && !user?.socio_id) return c.json({ error: 'cotista_nao_vinculado' }, 409)
   const aeronaveId = c.req.param('aeronaveId')
   const ano = Number(c.req.query('ano') || new Date().getFullYear())
-  if (!/^[0-9a-f-]{8,}$/i.test(aeronaveId) || !Number.isInteger(ano) || ano < 2000 || ano > 2100) return c.json({ error: 'parametros_invalidos' }, 400)
+  const mesesRaw = c.req.query('meses')
+  const partesMeses = mesesRaw?.split(',') ?? []
+  const meses = [...new Set(partesMeses.map(value => Number(value.trim())))]
+  const mesesInvalidos = mesesRaw !== undefined && (!mesesRaw || partesMeses.length > 12 || partesMeses.some(value => !/^(?:[1-9]|1[0-2])$/.test(value.trim())))
+  if (!/^[0-9a-f-]{8,}$/i.test(aeronaveId) || !Number.isInteger(ano) || ano < 2000 || ano > 2100 || mesesInvalidos) return c.json({ error: 'parametros_invalidos' }, 400)
+  const filtroMeses = (coluna: string) => meses.length
+    ? `AND substr(date(${coluna}), 1, 7) IN (${meses.map(mes => `'${ano}-${String(mes).padStart(2, '0')}'`).join(', ')})`
+    : ''
   const inicio = `${ano}-01-01`
   const fim = `${ano}-12-31`
   const vinculo = await c.env.SHARE_DB.prepare(`SELECT ca.id AS cotista_id, ca.percentual_sociedade, a.id, a.matricula_registro, a.fabricante, a.modelo, a.tipo_aeronave, a.ano, a.base, a.status, a.url_imagem
@@ -435,16 +442,16 @@ portalRoutes.get('/api/portal/aeronave/:aeronaveId/dashboard', async c => {
   const [voos, destinos, vooMaisLongo, custos, custosMes, horasMes, categorias, usoCotista] = await Promise.all([
     c.env.SHARE_DB.prepare(`SELECT COUNT(DISTINCT id) AS voos, COALESCE(SUM(COALESCE(tempo_total, tempo_voo, 0)), 0) AS horas,
         COALESCE(SUM(COALESCE(tempo_voo, 0)), 0) AS tempo_voo_horas, COALESCE(SUM(COALESCE(pousos_total, 0)), 0) AS pousos
-      FROM lancamentos_diario_bordo WHERE aeronave_id = ?1 AND date(data_registro) BETWEEN date(?2) AND date(?3)`).bind(aeronaveId, inicio, fim).first<Record<string, unknown>>(),
+      FROM lancamentos_diario_bordo WHERE aeronave_id = ?1 AND date(data_registro) BETWEEN date(?2) AND date(?3) ${filtroMeses('data_registro')}`).bind(aeronaveId, inicio, fim).first<Record<string, unknown>>(),
     c.env.SHARE_DB.prepare(`SELECT COALESCE(NULLIF(TRIM(l.aerodromo_chegada), ''), NULLIF(TRIM(l.trecho), ''), 'Não informado') AS destino, COUNT(*) AS quantidade
       FROM lancamentos_diario_bordo l JOIN aeronave a ON a.id = l.aeronave_id
-     WHERE l.aeronave_id = ?1 AND date(l.data_registro) BETWEEN date(?2) AND date(?3)
+     WHERE l.aeronave_id = ?1 AND date(l.data_registro) BETWEEN date(?2) AND date(?3) ${filtroMeses('l.data_registro')}
        AND TRIM(COALESCE(NULLIF(l.aerodromo_chegada, ''), NULLIF(l.trecho, ''), '')) <> ''
        AND (TRIM(COALESCE(a.base, '')) = '' OR UPPER(TRIM(COALESCE(NULLIF(l.aerodromo_chegada, ''), NULLIF(l.trecho, ''), ''))) <> UPPER(TRIM(a.base)))
      GROUP BY destino ORDER BY quantidade DESC, destino LIMIT 5`).bind(aeronaveId, inicio, fim).all<Record<string, unknown>>(),
     c.env.SHARE_DB.prepare(`SELECT data_registro, aerodromo_partida, aerodromo_chegada,
         COALESCE(NULLIF(tempo_voo, 0), tempo_total, 0) AS tempo_voo
-      FROM lancamentos_diario_bordo WHERE aeronave_id = ?1 AND date(data_registro) BETWEEN date(?2) AND date(?3)
+      FROM lancamentos_diario_bordo WHERE aeronave_id = ?1 AND date(data_registro) BETWEEN date(?2) AND date(?3) ${filtroMeses('data_registro')}
       ORDER BY COALESCE(NULLIF(tempo_voo, 0), tempo_total, 0) DESC, date(data_registro) DESC LIMIT 1`).bind(aeronaveId, inicio, fim).first<Record<string, unknown>>(),
     c.env.SHARE_DB.prepare(`SELECT COALESCE(SUM(r.valor_rateado_centavos), 0) AS total_centavos,
         COALESCE(SUM(CASE WHEN UPPER(r.tipo_rateio) = 'FIXO' THEN r.valor_rateado_centavos ELSE 0 END), 0) AS fixo_centavos,
@@ -454,22 +461,22 @@ portalRoutes.get('/api/portal/aeronave/:aeronaveId/dashboard', async c => {
         COALESCE(SUM(CASE WHEN LOWER(COALESCE(r.categoria_nome, '')) LIKE '%combust%' THEN r.valor_rateado_centavos ELSE 0 END), 0) AS combustivel_centavos
       FROM ${rateioTable} r ${rateioJoin}
      WHERE r.aeronave_id = ?1 AND ${rateioOwner} AND UPPER(COALESCE(r.status, '')) <> 'CANCELADO'
-       AND date(r.data_emissao) BETWEEN date(?3) AND date(?4)`).bind(aeronaveId, rateioOwnerId, inicio, fim).first<Record<string, unknown>>(),
+       AND date(r.data_emissao) BETWEEN date(?3) AND date(?4) ${filtroMeses('r.data_emissao')}`).bind(aeronaveId, rateioOwnerId, inicio, fim).first<Record<string, unknown>>(),
     c.env.SHARE_DB.prepare(`SELECT substr(r.data_emissao, 1, 7) AS mes, COALESCE(SUM(r.valor_rateado_centavos), 0) AS valor_centavos
       FROM ${rateioTable} r ${rateioJoin}
      WHERE r.aeronave_id = ?1 AND ${rateioOwner} AND UPPER(COALESCE(r.status, '')) <> 'CANCELADO'
-       AND date(r.data_emissao) BETWEEN date(?3) AND date(?4) GROUP BY mes ORDER BY mes`).bind(aeronaveId, rateioOwnerId, inicio, fim).all<Record<string, unknown>>(),
+       AND date(r.data_emissao) BETWEEN date(?3) AND date(?4) ${filtroMeses('r.data_emissao')} GROUP BY mes ORDER BY mes`).bind(aeronaveId, rateioOwnerId, inicio, fim).all<Record<string, unknown>>(),
     c.env.SHARE_DB.prepare(`SELECT substr(data_registro, 1, 7) AS mes,
         COALESCE(SUM(COALESCE(tempo_total, tempo_voo, 0)), 0) AS horas
-      FROM lancamentos_diario_bordo WHERE aeronave_id = ?1 AND date(data_registro) BETWEEN date(?2) AND date(?3)
+      FROM lancamentos_diario_bordo WHERE aeronave_id = ?1 AND date(data_registro) BETWEEN date(?2) AND date(?3) ${filtroMeses('data_registro')}
       GROUP BY mes ORDER BY mes`).bind(aeronaveId, inicio, fim).all<Record<string, unknown>>(),
     c.env.SHARE_DB.prepare(`SELECT COALESCE(NULLIF(TRIM(r.categoria_nome), ''), 'Sem categoria') AS categoria, COALESCE(SUM(r.valor_rateado_centavos), 0) AS valor_centavos
       FROM ${rateioTable} r ${rateioJoin}
      WHERE r.aeronave_id = ?1 AND ${rateioOwner} AND UPPER(COALESCE(r.status, '')) <> 'CANCELADO'
-       AND date(r.data_emissao) BETWEEN date(?3) AND date(?4) GROUP BY categoria ORDER BY valor_centavos DESC LIMIT 5`).bind(aeronaveId, rateioOwnerId, inicio, fim).all<Record<string, unknown>>(),
+       AND date(r.data_emissao) BETWEEN date(?3) AND date(?4) ${filtroMeses('r.data_emissao')} GROUP BY categoria ORDER BY valor_centavos DESC LIMIT 5`).bind(aeronaveId, rateioOwnerId, inicio, fim).all<Record<string, unknown>>(),
     c.env.SHARE_DB.prepare(`SELECT COUNT(DISTINCT l.id) AS etapas, COALESCE(SUM(COALESCE(l.tempo_total, l.tempo_voo, 0)), 0) AS horas,
         COALESCE(SUM(COALESCE(l.pousos_total, 0)), 0) AS pousos
-      FROM lancamentos_diario_bordo l WHERE l.aeronave_id = ?1 AND date(l.data_registro) BETWEEN date(?2) AND date(?3)
+      FROM lancamentos_diario_bordo l WHERE l.aeronave_id = ?1 AND date(l.data_registro) BETWEEN date(?2) AND date(?3) ${filtroMeses('l.data_registro')}
         AND ((COALESCE(NULLIF(l.cliente_tomador_emprestimo_id, ''), l.cliente_id) = ?4 AND ?4 IS NOT NULL)
           OR (COALESCE(NULLIF(l.socio_tomador_emprestimo_id, ''), l.socio_id) = ?5 AND ?5 IS NOT NULL))`).bind(aeronaveId, inicio, fim, user.cliente_id, user.socio_id).first<Record<string, unknown>>()
   ])

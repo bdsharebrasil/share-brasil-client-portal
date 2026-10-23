@@ -49,15 +49,22 @@ export const useManutencao = () =>
     retry: false,
     staleTime: 60_000,
   });
-export const useAeronaveDashboard = (aeronaveId: string, ano: number) =>
-  useQuery({
-    queryKey: ["aeronave-dashboard", aeronaveId, ano],
-    queryFn: () =>
-      api<AeronaveDashboard>(`aeronave/${encodeURIComponent(aeronaveId)}/dashboard?ano=${ano}`),
+export const useAeronaveDashboard = (aeronaveId: string, ano: number, meses: number[] = []) => {
+  const mesesKey = [...new Set(meses)].sort((a, b) => a - b).join(",");
+  return useQuery({
+    queryKey: ["aeronave-dashboard", aeronaveId, ano, mesesKey],
+    queryFn: () => {
+      const query = new URLSearchParams({ ano: String(ano) });
+      if (mesesKey) query.set("meses", mesesKey);
+      return api<AeronaveDashboard>(
+        `aeronave/${encodeURIComponent(aeronaveId)}/dashboard?${query.toString()}`,
+      );
+    },
     enabled: Boolean(aeronaveId),
     retry: false,
     staleTime: 60_000,
   });
+};
 export const useAeronaveRastreio = (aeronaveId: string, enabled = true) =>
   useQuery({
     queryKey: ["aeronave-rastreio", aeronaveId],

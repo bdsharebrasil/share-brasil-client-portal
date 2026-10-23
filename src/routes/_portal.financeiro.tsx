@@ -344,8 +344,6 @@ function Financeiro() {
       `${d.categoria_nome || ""} ${d.descricao_despesa || ""}`,
     ),
   );
-  const variation =
-    priorTotal > 0 ? ((analysisTotal - priorTotal) / priorTotal) * 100 : null;
   const series = useMemo(
     () =>
       [...historyMonths].map((m) => ({
@@ -787,23 +785,8 @@ function Financeiro() {
                       </p>
                     </div>
                     <div className="sf-comparison">
-                      {variation !== null ? (
-                        <span
-                          className={`sf-trend ${variation <= 0 ? "is-down" : ""}`}
-                        >
-                          {variation <= 0 ? (
-                            <ArrowDownLeft size={17} />
-                          ) : (
-                            <ArrowUpRight size={17} />
-                          )}
-                          {pct(Math.abs(variation))}{" "}
-                          {variation <= 0 ? "menor" : "maior"}
-                        </span>
-                      ) : (
-                        <span className="sf-muted">Sem base para variação</span>
-                      )}
                       <small>
-                        vs. {previousMonths.map((m) => mesLabel(m)).join(", ")}
+                        Período anterior · {previousMonths.map((m) => mesLabel(m)).join(", ")}
                       </small>
                       <span className="sf-muted">
                         {money(priorTotal)} no período anterior
@@ -2770,20 +2753,6 @@ const STYLES = String.raw`
 .sf-comparison .sf-muted {
   font-size: 11px;
 }
-.sf-trend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #9b6c39;
-  background: #fbf1e6;
-  border-radius: 7px;
-  padding: 5px 8px;
-}
-.sf-trend.is-down {
-  color: #397a59;
-  background: #eaf3ed;
-}
 .sf-analysis-grid {
   display: grid;
   grid-template-columns: 1.55fr 1fr;
@@ -3987,11 +3956,11 @@ const STYLES = String.raw`
   background-color: #263a39;
   color: #a5cdb8;
 }
-.sf .sf-payment-icon.is-late, .sf .sf-badge.is-pending, .sf .sf-trend {
+.sf .sf-payment-icon.is-late, .sf .sf-badge.is-pending {
   background-color: #3b3328;
   color: #e5bf87;
 }
-.sf .sf-badge.is-paid, .sf .sf-trend.is-down, .sf .sf-receipt,
+.sf .sf-badge.is-paid, .sf .sf-receipt,
 .sf .sf-filter-active, .sf .sf-detail-total {
   background-color: #243a32;
   color: #a8d9bc !important;
