@@ -85,7 +85,7 @@ export function AeronaveDashboard() {
   return (
     <div className="apple-root">
       <style>{DASHBOARD_STYLES}</style>
-      
+
       {/* Navigation Bar Header */}
       <header className="apple-nav-bar">
         <div className="apple-nav-content">
@@ -302,7 +302,7 @@ function MonthlyCostChart({ data, year }: { data: DashboardData; year: number })
     })), [data.mensal]
   );
   const hasCosts = series.some((item) => item.custoHoraCentavos > 0);
-  
+
   if (!hasCosts) return null;
 
   return (
@@ -398,13 +398,13 @@ function CostProjection({ data }: { data: DashboardData }) {
   const [target, setTarget] = useState(6);
   const projection = useMemo(() => buildProjection(data), [data]);
   const selected = projection.rows[target - 1]!;
-  
+
   return (
     <div className="apple-layout-stack">
       <div className="apple-hero-section">
         <h2>Simulação de Custo</h2>
         <p>Ajuste as horas mensais projetadas para visualizar como o custo fixo se dilui na operação.</p>
-        
+
         <div className="apple-slider-container">
           <div className="apple-slider-header">
             <span>{target} horas / mês</span>
