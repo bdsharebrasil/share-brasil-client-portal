@@ -1363,24 +1363,83 @@ function Historico() {
   );
 }
 
+const anoAtualDiario = new Date().getFullYear();
+const anosDiario = Array.from({ length: 6 }, (_, index) => anoAtualDiario - index);
+const mesesDiario = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+function noPeriodo(dataRegistro: string, ano: number, mes: number | null) {
+  const [anoRegistro, mesRegistro] = dataRegistro.split("-").map(Number);
+  return anoRegistro === ano && (mes === null || mesRegistro === mes);
+}
+
 function DiarioBordo() {
   const [subTab, setSubTab] = useState<"voos" | "emprestimos">("voos");
+  const [ano, setAno] = useState(anoAtualDiario);
+  const [mes, setMes] = useState<number | null>(null);
+  const seletorClasse =
+    "rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground";
   return (
     <div className="space-y-4">
-      <Tabs
-        value={subTab}
-        onChange={setSubTab}
-        items={[
-          { value: "voos", label: "Voos realizados" },
-          { value: "emprestimos", label: "Voos de empréstimo" },
-        ]}
-      />
-      {subTab === "voos" ? <Diario /> : <VoosEmprestimo />}
+      <div className="flex flex-wrap items-center gap-3">
+        <Tabs
+          value={subTab}
+          onChange={setSubTab}
+          items={[
+            { value: "voos", label: "Voos realizados" },
+            { value: "emprestimos", label: "Voos de empréstimo" },
+          ]}
+        />
+        <div className="flex gap-2">
+          <select
+            aria-label="Selecionar mês"
+            value={mes ?? ""}
+            onChange={(e) => setMes(e.target.value ? Number(e.target.value) : null)}
+            className={seletorClasse}
+          >
+            <option value="">Todos os meses</option>
+            {mesesDiario.map((nome, index) => (
+              <option key={nome} value={index + 1}>
+                {nome}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Selecionar ano"
+            value={ano}
+            onChange={(e) => setAno(Number(e.target.value))}
+            className={seletorClasse}
+          >
+            {anosDiario.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {subTab === "voos" ? (
+        <Diario ano={ano} mes={mes} />
+      ) : (
+        <VoosEmprestimo ano={ano} mes={mes} />
+      )}
     </div>
   );
 }
 
-function Diario() {
+function Diario({ ano, mes }: { ano: number; mes: number | null }) {
   const { data: res, isLoading, error } = useDiario();
   if (isLoading) return <Skeleton className="h-64" />;
   if (error)
@@ -1389,7 +1448,7 @@ function Diario() {
         <Empty icon={BookOpen} title="Diário de bordo indisponível" text={mensagemErro(error)} />
       </div>
     );
-  const voos = res?.voos ?? [];
+  const voos = (res?.voos ?? []).filter((v) => noPeriodo(v.data_registro, ano, mes));
   const totalHoras = voos.reduce((a, v) => a + Number(v.tempo_voo || v.tempo_total || 0), 0);
   const totalPousos = voos.reduce((a, v) => a + Number(v.pousos_total || 0), 0);
   return (
@@ -1413,7 +1472,7 @@ function Diario() {
       </p>
       {voos.length === 0 ? (
         <div className="panel">
-          <Empty icon={BookOpen} title="Nenhum voo nos últimos 12 meses" />
+          <Empty icon={BookOpen} title="Nenhum voo neste período" />
         </div>
       ) : (
         <>
@@ -1488,7 +1547,7 @@ function Diario() {
   );
 }
 
-function VoosEmprestimo() {
+function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
   const { data: res, isLoading, error } = useDiario();
   if (isLoading) return <Skeleton className="h-64" />;
   if (error)
@@ -1497,7 +1556,9 @@ function VoosEmprestimo() {
         <Empty icon={BookOpen} title="Banco de horas indisponível" text={mensagemErro(error)} />
       </div>
     );
-  const voos = res?.voos_emprestimo ?? [];
+  const voos = (res?.voos_emprestimo ?? []).filter((voo) =>
+    noPeriodo(voo.data_registro, ano, mes),
+  );
   const totalHoras = voos.reduce(
     (total, voo) => total + Number(voo.tempo_total || voo.tempo_voo || 0),
     0,
