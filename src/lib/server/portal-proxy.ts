@@ -15,10 +15,12 @@ function getExternalOrigin(request: Request, incoming: URL): string | null {
   const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   if (!forwardedHost && !forwardedProto) return incoming.origin;
-  if (!forwardedHost || !forwardedProto) return null;
+  // Alguns proxies fornecem somente um dos cabeçalhos; complete o outro com a URL recebida.
+  const host = forwardedHost || incoming.host;
+  const proto = forwardedProto || incoming.protocol.slice(0, -1);
   try {
-    const external = new URL(`${forwardedProto}://${forwardedHost}`);
-    if (!["http:", "https:"].includes(external.protocol) || external.host !== forwardedHost) {
+    const external = new URL(`${proto}://${host}`);
+    if (!["http:", "https:"].includes(external.protocol) || external.host !== host) {
       return null;
     }
     return external.origin;

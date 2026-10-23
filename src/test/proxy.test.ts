@@ -65,6 +65,21 @@ describe("proxy de sessão", () => {
     expect(response.status).toBe(401);
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+  it("aceita a origem da requisição quando o proxy envia apenas o host", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(Response.json({ error: "credenciais_invalidas" }, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const proxiedRequest = new Request(`${origin}/api/portal/login`, {
+      method: "POST",
+      headers: { origin, "x-forwarded-host": "portal.example" },
+    });
+
+    const response = await forward(proxiedRequest, "login");
+
+    expect(response.status).toBe(401);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
   it("solicita revogação remota e limpa o cookie", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
