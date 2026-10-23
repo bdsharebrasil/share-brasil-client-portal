@@ -118,7 +118,7 @@ function PrevisaoRevisao({
           </div>
 
           <ol className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-            {Array.from({ length: 6 }, (_, index) => index + 1).map((n) => {
+            {Array.from({ length: meses }, (_, index) => index + 1).map((n) => {
               const mes = mesSomado(hoje, n);
               return (
                 <li
