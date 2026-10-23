@@ -24,13 +24,7 @@ import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/por
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
-import type { AeronaveDashboard } from "@/lib/portal-types";
-import {
-  useAeronaveDashboard,
-  useDiario,
-  useDisponibilidade,
-  useSolicitacoes,
-} from "@/lib/queries";
+import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
 
 type Tab = "agendar" | "historico" | "diario" | "simulador";
 
@@ -270,7 +264,10 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
     );
 
   return (
-    <form onSubmit={enviar} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
+    <form
+      onSubmit={enviar}
+      className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
+    >
       <div className="panel min-w-0 space-y-5 p-4 sm:p-6">
         {disp.aeronaves.length > 1 && (
           <div>
@@ -535,23 +532,6 @@ function simulationDuration(hours: number): string {
     : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
 }
 
-function clampFlightHours(value: number) {
-  return Math.max(0.5, Math.min(45, Math.round(value * 2) / 2));
-}
-
-function formatHours(value: number) {
-  return value.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-}
-
-function variableCostPerHour(data: AeronaveDashboard): number | null {
-  const flown = data.estatisticas.horas;
-  if (flown <= 0) return null;
-  const costs = data.projecaoCustos;
-  return (
-    (costs.variavelPorVooCentavos + costs.variavelPorHoraCentavos + costs.extraCentavos) / flown
-  );
-}
-
 type RouteAirport = { code: string; label: string };
 
 function AerodromoRota({
@@ -613,62 +593,57 @@ function SimuladorVoo() {
     ate: adicionarDias(hojeBrasilia(), 365),
   }));
   const availability = useDisponibilidade(period.de, period.ate);
-  const aircraft = availability.data?.aeronaves[0];
+  const aeronaves = availability.data?.aeronaves ?? [];
+  const [aircraftPick, setAircraftPick] = useState("");
+  const aircraft = aeronaves.find((a) => a.id === aircraftPick) ?? aeronaves[0];
   const [origin, setOrigin] = useState<RouteAirport | null>(null);
   const [destination, setDestination] = useState<RouteAirport | null>(null);
   const hasRoute = Boolean(origin && destination && origin.code !== destination.code);
+
   const simulation = useQuery({
     queryKey: ["simulador-voo", aircraft?.id, origin?.code, destination?.code],
     queryFn: () =>
-      api<{
-        total_centavos: number;
-        distancia_nm: number;
-        tempo_voo_minutos: number;
-        combustivel?: {
-          tipo: string;
-          litros_estimados: number;
-          preco_medio_litro: number;
-          fonte: string;
-          inclui_custos_fixos: boolean;
-        };
-      }>("simulador/voo", {
-        method: "POST",
-        body: JSON.stringify({
-          aeronave_id: aircraft!.id,
-          origem: origin!.code,
-          destino: destination!.code,
-        }),
-      }),
+      api<{ total_centavos: number; distancia_nm: number; tempo_voo_minutos: number }>(
+        "simulador/voo",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            aeronave_id: aircraft!.id,
+            origem: origin!.code,
+            destino: destination!.code,
+          }),
+        },
+      ),
     enabled: hasRoute && Boolean(aircraft),
     staleTime: 60_000,
     retry: false,
   });
-  const distance = simulation.data?.distancia_nm ?? 0;
-  const hours = (simulation.data?.tempo_voo_minutos ?? 0) / 60;
-  const routeHours = Math.max(0.5, Math.ceil(hours * 2) / 2);
-  const routeKey = `${origin?.code ?? ""}-${destination?.code ?? ""}`;
-  const [hoursPick, setHoursPick] = useState<{ route: string; hours: number } | null>(null);
-  const flightHours = hoursPick?.route === routeKey ? hoursPick.hours : routeHours;
-  const dashboard = useAeronaveDashboard(aircraft?.id ?? "", Number(hojeBrasilia().slice(0, 4)));
-  const variableHourly = dashboard.data ? variableCostPerHour(dashboard.data) : null;
+
   const waiting = hasRoute && (availability.isLoading || simulation.isFetching);
-  const ready =
-    hasRoute &&
-    !availability.isError &&
-    !simulation.isError &&
-    !waiting &&
-    Boolean(simulation.data);
-  const total = simulation.data?.total_centavos ?? 0;
+  const ready = hasRoute && !waiting && !simulation.isError && Boolean(simulation.data);
+  const hours = (simulation.data?.tempo_voo_minutos ?? 0) / 60;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <div className="panel space-y-4 p-5">
-        <div className="flex items-center justify-between">
-          <h3 className="font-display text-lg font-semibold">Sua rota</h3>
-          <span className="rounded-full bg-surface px-2.5 py-1 text-xs text-muted-foreground">
-            Somente ida
-          </span>
-        </div>
+        <h3 className="font-display text-lg font-semibold">Sua rota</h3>
+
+        {aeronaves.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            {aeronaves.map((a) => (
+              <button
+                type="button"
+                key={a.id}
+                onClick={() => setAircraftPick(a.id)}
+                className={`rounded-xl border px-4 py-2.5 text-left text-sm ${aircraft?.id === a.id ? "border-primary bg-primary/10" : "border-border hover:bg-surface-2"}`}
+              >
+                <span className="block font-semibold">{a.matricula_registro}</span>
+                <span className="text-xs text-muted-foreground">{a.modelo}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         <AerodromoRota
           label="Origem"
           value={origin}
@@ -697,59 +672,26 @@ function SimuladorVoo() {
           onChange={setDestination}
           excluded={origin?.code}
         />
-        {(origin || destination) && (
+
+        {availability.isError && (
           <button
             type="button"
-            onClick={() => {
-              setOrigin(null);
-              setDestination(null);
-            }}
-            className="text-xs font-semibold text-primary hover:underline"
+            onClick={() => void availability.refetch()}
+            className="text-sm font-semibold text-primary hover:underline"
           >
-            Limpar rota
+            Não foi possível carregar sua aeronave. Tentar novamente
           </button>
         )}
-        <div role="status" className="flex items-center gap-3 rounded-xl bg-surface p-3.5 text-sm">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-background text-muted-foreground">
-            <Plane className="size-4" />
-          </span>
-          {availability.isLoading ? (
-            <span className="text-muted-foreground">Carregando sua aeronave…</span>
-          ) : availability.isError ? (
-            <span>
-              Não foi possível carregar sua aeronave.{" "}
-              <button
-                type="button"
-                className="font-semibold text-primary hover:underline"
-                onClick={() => {
-                  void availability.refetch();
-                }}
-              >
-                Tentar novamente
-              </button>
-            </span>
-          ) : aircraft ? (
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Sua aeronave</p>
-              <p className="truncate font-semibold">
-                {aircraft.modelo || aircraft.matricula_registro}
-                {aircraft.modelo && aircraft.matricula_registro
-                  ? ` · ${aircraft.matricula_registro}`
-                  : ""}
-              </p>
-            </div>
-          ) : (
-            <span className="text-muted-foreground">Nenhuma aeronave disponível para simular.</span>
-          )}
-        </div>
       </div>
 
       <div className="panel flex min-h-72 flex-col justify-center p-5" aria-busy={waiting}>
         {ready ? (
           <div className="space-y-5">
             <div>
-              <p className="eyebrow">Combustível estimado · ida</p>
-              <p className="num mt-1 font-display text-4xl font-semibold">{centavos(total)}</p>
+              <p className="eyebrow">Valor estimado do voo</p>
+              <p className="num mt-1 font-display text-4xl font-semibold">
+                {centavos(simulation.data!.total_centavos)}
+              </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {origin?.code} → {destination?.code}
               </p>
@@ -757,105 +699,36 @@ function SimuladorVoo() {
             <dl className="grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-surface p-3.5">
                 <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Clock className="size-3.5" aria-hidden="true" />
-                  Tempo de voo
+                  <Clock className="size-3.5" aria-hidden="true" /> Tempo de voo
                 </dt>
                 <dd className="num mt-1 font-semibold">{simulationDuration(hours)}</dd>
               </div>
               <div className="rounded-xl bg-surface p-3.5">
                 <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <MapPin className="size-3.5" aria-hidden="true" />
-                  Distância
+                  <MapPin className="size-3.5" aria-hidden="true" /> Distância
                 </dt>
-                <dd className="num mt-1 font-semibold">{Math.max(1, Math.round(distance))} NM</dd>
+                <dd className="num mt-1 font-semibold">
+                  {Math.max(1, Math.round(simulation.data!.distancia_nm))} NM
+                </dd>
               </div>
             </dl>
-            <div className="space-y-3 border-t border-border pt-4">
-              {simulation.data?.combustivel && (
-                <p className="text-xs text-muted-foreground">
-                  {formatHours(simulation.data.combustivel.litros_estimados)} L estimados · R${" "}
-                  {simulation.data.combustivel.preco_medio_litro.toLocaleString("pt-BR", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                  /L · {simulation.data.combustivel.tipo}
-                </p>
-              )}
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-medium">Horas de voo</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label="Diminuir horas de voo"
-                    disabled={flightHours <= 0.5}
-                    onClick={() =>
-                      setHoursPick({
-                        route: routeKey,
-                        hours: clampFlightHours(flightHours - 0.5),
-                      })
-                    }
-                    className="grid size-9 place-items-center rounded-lg border border-border hover:bg-surface-2 disabled:opacity-40"
-                  >
-                    <Minus className="size-4" />
-                  </button>
-                  <output className="num w-16 text-center text-sm font-semibold" aria-live="polite">
-                    {formatHours(flightHours)} h
-                  </output>
-                  <button
-                    type="button"
-                    aria-label="Aumentar horas de voo"
-                    disabled={flightHours >= 45}
-                    onClick={() =>
-                      setHoursPick({
-                        route: routeKey,
-                        hours: clampFlightHours(flightHours + 0.5),
-                      })
-                    }
-                    className="grid size-9 place-items-center rounded-lg border border-border hover:bg-surface-2 disabled:opacity-40"
-                  >
-                    <Plus className="size-4" />
-                  </button>
-                </div>
-              </div>
-              {variableHourly != null ? (
-                <p className="text-sm">
-                  Pela média dos custos variáveis e extras já registrados, este trecho custaria
-                  aproximadamente{" "}
-                  <strong className="num">
-                    {centavos(Math.round(variableHourly * flightHours))}
-                  </strong>
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Sem horas registradas no ano para calcular o custo por hora.
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                O valor principal considera apenas combustível, com consumo e preço médio
-                cadastrados. A estimativa histórica não inclui custos fixos.
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">Valor estimado, sujeito a variações.</p>
           </div>
         ) : waiting ? (
           <div className="flex flex-col items-center gap-2 text-center">
             <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
-            <p className="font-semibold">Calculando sua rota…</p>
-            <p className="text-sm text-muted-foreground">Sua simulação está a caminho.</p>
+            <p className="font-semibold">Calculando…</p>
           </div>
         ) : hasRoute ? (
           <div className="flex flex-col items-center gap-3 text-center">
-            <p className="font-semibold">Não foi possível concluir esta simulação.</p>
+            <p className="font-semibold">Não foi possível estimar esta rota.</p>
             <p className="text-sm text-muted-foreground">
-              {simulation.error
-                ? mensagemErro(simulation.error)
-                : "Escolha outra rota ou fale com a coordenação."}
+              Tente outra rota ou fale com a coordenação.
             </p>
             {simulation.isError && (
               <button
                 type="button"
-                onClick={() => {
-                  void simulation.refetch();
-                }}
+                onClick={() => void simulation.refetch()}
                 className="h-9 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-surface-2"
               >
                 Tentar novamente
@@ -866,14 +739,13 @@ function SimuladorVoo() {
           <Empty
             icon={Plane}
             title="Simule antes de solicitar"
-            text="Escolha origem e destino para ver o custo estimado do trecho."
+            text="Escolha origem e destino para ver o valor estimado."
           />
         )}
       </div>
     </div>
   );
 }
-
 function Historico() {
   usePortalClock();
   const { data: lista, isLoading } = useSolicitacoes();
