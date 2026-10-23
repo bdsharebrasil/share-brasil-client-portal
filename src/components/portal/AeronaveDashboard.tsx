@@ -22,7 +22,6 @@ import {
   ArrowUpRight,
   CalendarDays,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -58,28 +57,17 @@ const clampHours = (value: number) => Math.max(MIN_HOURS, Math.min(MAX_HOURS, Ma
 
 export function AeronaveDashboard() {
   usePortalClock();
-  const anos = Array.from({ length: 6 }, (_, index) => anoAtual() - index);
   const { tab = "panorama", ano = anoAtual() } = Route.useSearch();
   const navigate = Route.useNavigate();
   const contextoQuery = useContexto();
   const participacoes = contextoQuery.data?.participacoes ?? [];
-  const [aeronaveSelecionada, setAeronaveSelecionada] = useState("");
-  const aeronaveId =
-    participacoes.find((item) => item.aeronave_id === aeronaveSelecionada)?.aeronave_id ??
-    participacoes[0]?.aeronave_id ??
-    "";
+  const aeronaveId = participacoes[0]?.aeronave_id ?? "";
   const dashboard = useAeronaveDashboard(aeronaveId, ano);
   const setTab = (value: Tab) =>
     void navigate({
       search: (previous) => ({ ...previous, tab: value }),
       replace: true,
     });
-  const setAno = (value: number) =>
-    void navigate({
-      search: (previous) => ({ ...previous, ano: value }),
-      replace: true,
-    });
-  const yearOptions = [...new Set([ano, ...anos])].sort((a, b) => b - a);
   const panelId = useId();
 
   return (
@@ -88,40 +76,6 @@ export function AeronaveDashboard() {
 
       {/* Navigation Bar Header */}
       <header className="apple-nav-bar">
-        <div className="apple-nav-content">
-          <div className="apple-brand">Share Brasil</div>
-          <div className="apple-nav-controls">
-            {participacoes.length > 1 && (
-              <label className="apple-picker">
-                <select
-                  aria-label="Selecionar aeronave"
-                  value={aeronaveId}
-                  onChange={(event) => setAeronaveSelecionada(event.target.value)}
-                >
-                  {participacoes.map((item) => (
-                    <option key={item.aeronave_id} value={item.aeronave_id}>
-                      {item.matricula_registro || item.modelo || "Aeronave"}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} />
-              </label>
-            )}
-            <label className="apple-picker">
-              <select
-                aria-label="Selecionar ano"
-                value={ano}
-                onChange={(event) => setAno(Number(event.target.value))}
-              >
-                {yearOptions.map((year) => (
-                  <option key={year} value={year}>{year}</option>
-                ))}
-              </select>
-              <ChevronDown size={14} />
-            </label>
-          </div>
-        </div>
-
         {/* Segmented Control */}
         <div className="apple-segmented-control-wrap">
           <div className="apple-segmented-control" role="tablist">
@@ -511,7 +465,9 @@ const DASHBOARD_STYLES = `
 }
 
 .apple-root {
-  background-color: var(--apple-bg);
+  background-color: #030810;
+  margin-top: 27px;
+  margin-bottom: 27px;
   color: var(--apple-text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", sans-serif;
   min-height: 100dvh;
@@ -532,42 +488,8 @@ const DASHBOARD_STYLES = `
   border-bottom: 0.5px solid var(--apple-separator);
   z-index: 100;
   padding-bottom: 12px;
-}
-
-.apple-nav-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #050d17;
-  padding: 16px 20px 12px;
-  max-width: 900px;
-  margin: 0 auto;
-}
-
-.apple-brand {
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.apple-nav-controls {
-  display: flex;
-  gap: 8px;
-}
-
-.apple-picker {
-  background: var(--apple-separator);
-  border-radius: 14px;
-  padding: 6px 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 500;
-}
-.apple-picker select {
-  appearance: none; -webkit-appearance: none;
-  background: transparent; border: none; color: inherit; font: inherit; outline: none;
+  margin-top: 21px;
+  margin-bottom: 21px;
 }
 
 /* Segmented Control iOS Style */
