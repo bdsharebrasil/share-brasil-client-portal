@@ -10,6 +10,7 @@ import {
   Map,
   Check,
   Clock,
+  Fuel,
   Loader2,
   MapPin,
   Minus,
@@ -562,7 +563,7 @@ function SimuladorVoo() {
   const coords = (v?: string | null): [number, number] | null => {
     if (!v) return null;
     const n = v.match(/-?\d+(?:\.\d+)?/g)?.map(Number);
-    return n && n.length >= 2 ? [n[0], n[1]] : null;
+    return n && n.length >= 2 && n[0] !== undefined && n[1] !== undefined ? [n[0], n[1]] : null;
   };
   const a = coords(origin?.coordenadas),
     b = coords(destination?.coordenadas);
@@ -598,12 +599,10 @@ function SimuladorVoo() {
   const fuelCost = flight * burn * fuelPrice;
   const mtowTon =
     mtowKg > 0 ? mtowKg / 1000 : category === "JATO" ? 8 : category === "TURBOELICE" ? 4 : 1.5;
-  const band = (limits: number[], values: number[]) =>
-    values[
-      limits.findIndex((limit) => mtowTon <= limit) < 0
-        ? values.length - 1
-        : limits.findIndex((limit) => mtowTon <= limit)
-    ];
+  const band = (limits: number[], values: number[]) => {
+    const index = limits.findIndex((limit) => mtowTon <= limit);
+    return values[index < 0 ? values.length - 1 : index] ?? 0;
+  };
   const tanByWeight = band(
     [1, 2, 4, 6, 12, 24, 48, 100, 200, 300],
     [49.91, 71.33, 111.5, 147.69, 295.75, 591.93, 1183.52, 2219.21, 4438.64, 8440.09, 10268.96],
