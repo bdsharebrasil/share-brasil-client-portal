@@ -765,7 +765,10 @@ function SimuladorVoo() {
         </div>
         <div className="grid grid-cols-3 gap-2">
           {[
-            ["Tempo", flight ? `${Math.floor(flight)}h ${Math.round((flight % 1) * 60)}m` : "—"],
+            [
+              "Tempo de voo",
+              flight ? `${Math.floor(flight)}h ${Math.round((flight % 1) * 60)}m` : "—",
+            ],
             ["Distância", distance ? `${Math.round(distance)} NM` : "—"],
             ["Cruzeiro", speed ? `${speed} kt` : "—"],
           ].map(([l, v]) => (
@@ -775,6 +778,11 @@ function SimuladorVoo() {
             </div>
           ))}
         </div>
+        <p className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          Tempo calculado pela velocidade de cruzeiro da performance cadastrada (
+          {speed > 0 ? `${speed} kt` : "sem velocidade cadastrada"}); distância direta entre as
+          coordenadas ICAO, em NM.
+        </p>
         <div>
           <div className="mb-2 flex justify-between text-sm">
             <span>Custos fixos</span>
