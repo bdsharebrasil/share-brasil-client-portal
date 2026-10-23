@@ -620,17 +620,25 @@ function SimuladorVoo() {
   const simulation = useQuery({
     queryKey: ["simulador-voo", aircraft?.id, origin?.code, destination?.code],
     queryFn: () =>
-      api<{ total_centavos: number; distancia_nm: number; tempo_voo_minutos: number }>(
-        "simulador/voo",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            aeronave_id: aircraft!.id,
-            origem: origin!.code,
-            destino: destination!.code,
-          }),
-        },
-      ),
+      api<{
+        total_centavos: number;
+        distancia_nm: number;
+        tempo_voo_minutos: number;
+        combustivel?: {
+          tipo: string;
+          litros_estimados: number;
+          preco_medio_litro: number;
+          fonte: string;
+          inclui_custos_fixos: boolean;
+        };
+      }>("simulador/voo", {
+        method: "POST",
+        body: JSON.stringify({
+          aeronave_id: aircraft!.id,
+          origem: origin!.code,
+          destino: destination!.code,
+        }),
+      }),
     enabled: hasRoute && Boolean(aircraft),
     staleTime: 60_000,
     retry: false,
@@ -740,7 +748,7 @@ function SimuladorVoo() {
         {ready ? (
           <div className="space-y-5">
             <div>
-              <p className="eyebrow">Total estimado · ida</p>
+              <p className="eyebrow">Combustível estimado · ida</p>
               <p className="num mt-1 font-display text-4xl font-semibold">{centavos(total)}</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {origin?.code} → {destination?.code}
@@ -763,6 +771,16 @@ function SimuladorVoo() {
               </div>
             </dl>
             <div className="space-y-3 border-t border-border pt-4">
+              {simulation.data?.combustivel && (
+                <p className="text-xs text-muted-foreground">
+                  {formatHours(simulation.data.combustivel.litros_estimados)} L estimados · R${" "}
+                  {simulation.data.combustivel.preco_medio_litro.toLocaleString("pt-BR", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                  /L · {simulation.data.combustivel.tipo}
+                </p>
+              )}
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-medium">Horas de voo</span>
                 <div className="flex items-center gap-2">
@@ -801,7 +819,8 @@ function SimuladorVoo() {
               </div>
               {variableHourly != null ? (
                 <p className="text-sm">
-                  Esse trecho, com {formatHours(flightHours)} h de voo, custaria aproximadamente{" "}
+                  Pela média dos custos variáveis e extras já registrados, este trecho custaria
+                  aproximadamente{" "}
                   <strong className="num">
                     {centavos(Math.round(variableHourly * flightHours))}
                   </strong>
@@ -812,8 +831,8 @@ function SimuladorVoo() {
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
-                Considera custos variáveis e extras por hora. Custos fixos não entram nesta
-                estimativa.
+                O valor principal considera apenas combustível, com consumo e preço médio
+                cadastrados. A estimativa histórica não inclui custos fixos.
               </p>
             </div>
           </div>

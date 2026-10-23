@@ -24,6 +24,12 @@ const MENSAGENS: Record<string, string> = {
   portal_login_indisponivel: "Login indisponível no momento. Tente novamente em instantes.",
   aeronave_indisponivel_no_periodo: "A aeronave já possui reserva nesse período.",
   aeronave_indisponivel: "Aeronave indisponível para reserva.",
+  preco_combustivel_indisponivel:
+    "Não há preço de combustível cadastrado para estimar este trecho.",
+  dados_aeronave_indisponiveis:
+    "Faltam dados de consumo ou velocidade da aeronave para estimar este trecho.",
+  coordenadas_aerodromo_indisponiveis:
+    "Não há coordenadas cadastradas para um dos aeródromos selecionados.",
   data_agendada_invalida: "Escolha uma data a partir de hoje.",
   horario_previsto_invalido: "Horário inválido.",
   baixa_ja_solicitada: "Já existe um comprovante aguardando conferência para este lançamento.",

@@ -58,6 +58,27 @@ export const useAeronaveDashboard = (aeronaveId: string, ano: number) =>
     retry: false,
     staleTime: 60_000,
   });
+export const useAeronaveRastreio = (aeronaveId: string, enabled = true) =>
+  useQuery({
+    queryKey: ["aeronave-rastreio", aeronaveId],
+    queryFn: () =>
+      api<{
+        status: "em_voo" | "sem_voo";
+        posicao?: {
+          lat: number;
+          lon: number;
+          altitude_ft: number | null;
+          velocidade_kt: number | null;
+          rumo_graus: number | null;
+          atualizado_ha_s: number;
+        } | null;
+      }>(`aeronave/${encodeURIComponent(aeronaveId)}/rastreio`),
+    enabled: Boolean(aeronaveId) && enabled,
+    staleTime: 10_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
 export const usePortalConfiguracoes = () =>
   useQuery({
     queryKey: ["portal-configuracoes"],

@@ -10,11 +10,11 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Download, Gauge, Info, Minus, Plane, PlaneLanding, Plus, RotateCcw, Timer, Wallet, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Download, Gauge, Info, MapPin, Minus, Plane, PlaneLanding, Plus, RotateCcw, Timer, Wallet, X } from "lucide-react";
 import { hojeBrasilia, TIME_ZONE, usePortalClock } from "@/lib/clock";
 import { ApiError, mensagemErro } from "@/lib/api";
 import { centavos, data as formatData, horas } from "@/lib/format";
-import { useAeronaveDashboard, useContexto } from "@/lib/queries";
+import { useAeronaveDashboard, useAeronaveRastreio, useContexto } from "@/lib/queries";
 import type { AeronaveDashboard as DashboardData } from "@/lib/portal-types";
 import { Route } from "@/routes/_portal.aeronave";
 
@@ -130,6 +130,7 @@ function Panorama({ data, year, onExport }: { data: DashboardData; year: number;
       <Metric icon={PlaneLanding} title="Pousos" value={number.format(safe(stats.pousos))} detail={`Acumulado de ${year}`} />
       <Metric icon={Wallet} title="Custo por etapa" value={stats.etapasRegistradas > 0 ? money(costPerFlight) : "—"} detail="Custo total ÷ etapas registradas" />
     </div>
+    <RastreioAeronave aeronaveId={data.aeronave.id} />
     <div className="sb-overview-grid"><MonthlyChart data={data} year={year} onExport={onExport} /><Usage usage={data.usoCota} /></div>
     <div className="sb-detail-grid">
       <Panel title="Composição dos custos" subtitle="Valores registrados no período" action={<span className="sb-tag">{categories.length} categorias</span>}>
@@ -143,6 +144,82 @@ function Panorama({ data, year, onExport }: { data: DashboardData; year: number;
       </div>
     </div>
   </div>;
+}
+
+function RastreioAeronave({ aeronaveId }: { aeronaveId: string }) {
+  const rastreio = useAeronaveRastreio(aeronaveId);
+  const posicao = rastreio.data?.posicao;
+  const mapa = posicao ? `https://www.google.com/maps?q=${posicao.lat},${posicao.lon}` : null;
+  return (
+    <Panel
+      title="Rastreio ao vivo"
+      subtitle="Posição ADS-B protegida pelo Worker"
+      action={
+        <span className="sb-tag">
+          {rastreio.data?.status === "em_voo"
+            ? "Em voo"
+            : rastreio.isLoading
+              ? "Consultando"
+              : "No solo"}
+        </span>
+      }
+    >
+      {rastreio.isError ? (
+        <div className="sb-empty">
+          <p>Não foi possível consultar o rastreio agora.</p>
+          <button type="button" className="sb-text-button" onClick={() => void rastreio.refetch()}>
+            Tentar novamente
+          </button>
+        </div>
+      ) : rastreio.isLoading ? (
+        <div className="sb-empty" aria-live="polite">
+          Consultando sinal ADS-B…
+        </div>
+      ) : rastreio.data?.status !== "em_voo" ? (
+        <div className="sb-empty">A aeronave não está em voo neste momento.</div>
+      ) : posicao ? (
+        <div className="sb-flight">
+          <div className="sb-row">
+            <div>
+              <strong>Posição recebida</strong>
+              <p className="sb-secondary">
+                Atualizada há {Math.max(0, Math.round(posicao.atualizado_ha_s))} s
+              </p>
+            </div>
+            {mapa && (
+              <a
+                className="sb-icon-button"
+                href={mapa}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Abrir posição no mapa"
+              >
+                <MapPin size={17} />
+              </a>
+            )}
+          </div>
+          <footer>
+            <span>
+              {posicao.altitude_ft == null
+                ? "Altitude indisponível"
+                : `${number.format(posicao.altitude_ft)} ft`}
+            </span>
+            <strong>
+              {posicao.velocidade_kt == null
+                ? "Velocidade indisponível"
+                : `${number.format(posicao.velocidade_kt)} kt`}
+              {posicao.rumo_graus == null ? "" : ` · rumo ${number.format(posicao.rumo_graus)}°`}
+            </strong>
+          </footer>
+        </div>
+      ) : (
+        <div className="sb-empty">
+          A aeronave está em voo. A posição detalhada só é exibida ao cotista responsável pelo voo e
+          quando há sinal ADS-B recente.
+        </div>
+      )}
+    </Panel>
+  );
 }
 
 function MonthlyChart({ data, year, onExport }: { data: DashboardData; year: number; onExport: () => void }) {
