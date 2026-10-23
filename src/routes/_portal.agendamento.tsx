@@ -1050,7 +1050,7 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
     );
   const voos = (res?.voos ?? []).filter((v) => noPeriodo(v.data_registro, ano, mes));
   const totalHoras = voos.reduce((a, v) => a + Number(v.tempo_voo || v.tempo_total || 0), 0);
-  const totalPousos = voos.reduce((a, v) => a + Number(v.pousos_total || 0), 0);
+  const totalDistancia = voos.reduce((a, v) => a + Number(v.distancia_nm || 0), 0);
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-3">
@@ -1063,8 +1063,10 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
           <p className="num mt-1 text-xl font-semibold">{horas(totalHoras)}</p>
         </div>
         <div className="panel p-4">
-          <p className="eyebrow">Pousos</p>
-          <p className="num mt-1 text-xl font-semibold">{totalPousos}</p>
+          <p className="eyebrow">Distância</p>
+          <p className="num mt-1 text-xl font-semibold">
+            {Math.round(totalDistancia).toLocaleString("pt-BR")} NM
+          </p>
         </div>
       </div>
       <p className="px-1 text-xs text-muted-foreground">
@@ -1081,7 +1083,7 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
               <LancamentoCard
                 key={v.id}
                 icon={Plane}
-                eyebrow={data(v.data_registro)}
+                eyebrow={data(v.data_registro, { day: "2-digit", month: "2-digit" })}
                 aside={horas(v.tempo_voo || v.tempo_total)}
                 title={`${v.aerodromo_partida} → ${v.aerodromo_chegada}`}
                 rows={[
@@ -1090,7 +1092,10 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
                     label: "Decolagem / pouso",
                     value: `${horaBrasilia(v.tempo_dep)} – ${horaBrasilia(v.tempo_pou)}`,
                   },
-                  { label: "Pousos", value: String(v.pousos_total ?? 0) },
+                  {
+                    label: "Distância",
+                    value: v.distancia_nm ? `${v.distancia_nm} NM` : "—",
+                  },
                   { label: "Comandante", value: v.pic_nome || "—" },
                 ]}
               />
@@ -1108,7 +1113,7 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
                     "Decolagem",
                     "Pouso",
                     "Tempo",
-                    "Pousos",
+                    "Distância",
                     "Comandante",
                   ].map((h) => (
                     <th key={h} className="px-4 py-3 font-medium">
@@ -1120,7 +1125,9 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
               <tbody className="divide-y divide-border">
                 {voos.map((v) => (
                   <tr key={v.id} className="hover:bg-surface-2/50">
-                    <td className="num px-4 py-3">{data(v.data_registro)}</td>
+                    <td className="num px-4 py-3">
+                      {data(v.data_registro, { day: "2-digit", month: "2-digit" })}
+                    </td>
                     <td className="px-4 py-3 text-muted-foreground">{v.numero_voo || "—"}</td>
                     <td className="px-4 py-3 font-medium">
                       {v.aerodromo_partida} → {v.aerodromo_chegada}
@@ -1128,7 +1135,9 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
                     <td className="num px-4 py-3">{horaBrasilia(v.tempo_dep)}</td>
                     <td className="num px-4 py-3">{horaBrasilia(v.tempo_pou)}</td>
                     <td className="num px-4 py-3">{horas(v.tempo_voo || v.tempo_total)}</td>
-                    <td className="num px-4 py-3">{v.pousos_total ?? 0}</td>
+                    <td className="num px-4 py-3">
+                      {v.distancia_nm ? `${v.distancia_nm} NM` : "—"}
+                    </td>
                     <td className="px-4 py-3 text-muted-foreground">{v.pic_nome || "—"}</td>
                   </tr>
                 ))}
