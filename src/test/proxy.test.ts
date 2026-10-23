@@ -20,7 +20,7 @@ describe("proxy de sessão", () => {
     const response = await forward(request("login", "POST"), "login");
     expect(response.status).toBe(200);
     expect(response.headers.get("set-cookie")).toMatch(
-      /__Host-share-portal=secret; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=/,
+      /__Host-share-portal=secret; Path=\/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=/,
     );
     expect(await response.json()).not.toHaveProperty("token");
     expect(response.headers.get("cache-control")).toBe("no-store");
