@@ -1030,8 +1030,8 @@ function LancamentoCard({
       <div className="mt-3 space-y-1.5 border-t border-border/60 pt-3">
         {rows.map((row) => (
           <div key={row.label} className="flex justify-between gap-3 text-xs">
-            <span className="text-muted-foreground">{row.label}</span>
-            <span className="max-w-[60%] truncate text-right font-medium">{row.value}</span>
+            <span className="shrink-0 text-muted-foreground">{row.label}</span>
+            <span className="min-w-0 break-words text-right font-medium">{row.value}</span>
           </div>
         ))}
       </div>
