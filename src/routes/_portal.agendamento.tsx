@@ -25,14 +25,20 @@ import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
 import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
 
-type Tab = "agendar" | "historico" | "diario" | "simulador";
+type Tab = "agendar" | "historico" | "diario" | "emprestimos" | "simulador";
 
 export const Route = createFileRoute("/_portal/agendamento")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } => {
     const t = s["tab"];
     return {
       tab:
-        t === "historico" || t === "diario" || t === "agendar" || t === "simulador" ? t : undefined,
+        t === "historico" ||
+        t === "diario" ||
+        t === "emprestimos" ||
+        t === "agendar" ||
+        t === "simulador"
+          ? t
+          : undefined,
     };
   },
   head: () => ({
@@ -72,6 +78,7 @@ function Agendamento() {
             { value: "agendar", label: "Agendar" },
             { value: "historico", label: "Minhas solicitações" },
             { value: "diario", label: "Diário de bordo" },
+            { value: "emprestimos", label: "Voos de empréstimo" },
             { value: "simulador", label: "Simulador custo de voo" },
           ]}
         />
@@ -82,6 +89,7 @@ function Agendamento() {
         )}
         {tab === "historico" && <Historico />}
         {tab === "diario" && <Diario />}
+        {tab === "emprestimos" && <VoosEmprestimo />}
         {tab === "simulador" && <SimuladorVoo />}
       </div>
     </div>
@@ -1006,6 +1014,119 @@ function Diario() {
                     <td className="num px-4 py-3">{v.pousos_total ?? 0}</td>
                     <td className="px-4 py-3 text-muted-foreground">{v.pic_nome || "—"}</td>
                     <td className="px-4 py-3">{v.matricula_registro}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function VoosEmprestimo() {
+  const { data: res, isLoading, error } = useDiario();
+  if (isLoading) return <Skeleton className="h-64" />;
+  if (error)
+    return (
+      <div className="panel">
+        <Empty icon={BookOpen} title="Banco de horas indisponível" text={mensagemErro(error)} />
+      </div>
+    );
+  const voos = res?.voos_emprestimo ?? [];
+  const totalHoras = voos.reduce(
+    (total, voo) => total + Number(voo.tempo_total || voo.tempo_voo || 0),
+    0,
+  );
+  const aeronaves = new Set(voos.map((voo) => voo.matricula_registro).filter(Boolean)).size;
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="eyebrow">Banco de horas</p>
+        <h2 className="mt-1 font-display text-xl font-semibold">
+          Voos realizados com sua aeronave emprestada
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Apenas voos registrados em nome da sua cota como cedente. As horas abaixo são as horas
+          utilizadas por outros cotistas.
+        </p>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <div className="panel p-4">
+          <p className="eyebrow">Voos cedidos</p>
+          <p className="num mt-1 text-xl font-semibold">{voos.length}</p>
+        </div>
+        <div className="panel p-4">
+          <p className="eyebrow">Horas utilizadas</p>
+          <p className="num mt-1 text-xl font-semibold">{horas(totalHoras)}</p>
+        </div>
+        <div className="panel p-4">
+          <p className="eyebrow">Aeronaves</p>
+          <p className="num mt-1 text-xl font-semibold">{aeronaves}</p>
+        </div>
+      </div>
+      {voos.length === 0 ? (
+        <div className="panel">
+          <Empty
+            icon={BookOpen}
+            title="Nenhum voo de empréstimo registrado em sua cota"
+            text="Quando um voo for lançado como empréstimo cedido por você, ele aparecerá aqui."
+          />
+        </div>
+      ) : (
+        <>
+          <ul className="space-y-2 md:hidden">
+            {voos.map((voo) => (
+              <li key={voo.id} className="panel flex items-center gap-3 p-3.5">
+                <div className="w-12 shrink-0 text-center">
+                  <p className="num text-lg font-semibold leading-none">
+                    {data(voo.data_registro, { day: "2-digit" })}
+                  </p>
+                  <p className="text-[10px] uppercase text-muted-foreground">
+                    {data(voo.data_registro, { month: "short" }).replace(".", "")}
+                  </p>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">
+                    {voo.aerodromo_partida} → {voo.aerodromo_chegada}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    Utilizado por {voo.utilizado_por || voo.pic_nome || "Não identificado"}
+                    {voo.matricula_registro ? ` · ${voo.matricula_registro}` : ""}
+                  </p>
+                </div>
+                <p className="num shrink-0 text-sm font-medium">
+                  {horas(voo.tempo_total || voo.tempo_voo)}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="panel hidden overflow-hidden md:block">
+            <table className="w-full text-sm">
+              <thead className="border-b border-border text-left text-xs text-muted-foreground">
+                <tr>
+                  {["Data", "Trecho", "Tempo utilizado", "Utilizado por", "Aeronave"].map(
+                    (heading) => (
+                      <th key={heading} className="px-4 py-3 font-medium">
+                        {heading}
+                      </th>
+                    ),
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {voos.map((voo) => (
+                  <tr key={voo.id} className="hover:bg-surface-2/50">
+                    <td className="num px-4 py-3">{data(voo.data_registro)}</td>
+                    <td className="px-4 py-3 font-medium">
+                      {voo.aerodromo_partida} → {voo.aerodromo_chegada}
+                    </td>
+                    <td className="num px-4 py-3">{horas(voo.tempo_total || voo.tempo_voo)}</td>
+                    <td className="px-4 py-3">
+                      {voo.utilizado_por || voo.pic_nome || "Não identificado"}
+                    </td>
+                    <td className="px-4 py-3">{voo.matricula_registro || "—"}</td>
                   </tr>
                 ))}
               </tbody>

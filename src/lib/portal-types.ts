@@ -132,6 +132,7 @@ export type VooDiario = {
   distancia_nm: number | null;
   litros_combustivel_abastecido: number | null;
   matricula_registro: string | null;
+  utilizado_por?: string | null;
 };
 
 export type AeronaveDashboard = {

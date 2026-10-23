@@ -39,7 +39,7 @@ export const useSolicitacoes = () =>
 export const useDiario = () =>
   useQuery({
     queryKey: ["diario"],
-    queryFn: () => api<{ voos: VooDiario[] }>("diario-bordo"),
+    queryFn: () => api<{ voos: VooDiario[]; voos_emprestimo?: VooDiario[] }>("diario-bordo"),
     retry: false,
   });
 export const useManutencao = () =>
