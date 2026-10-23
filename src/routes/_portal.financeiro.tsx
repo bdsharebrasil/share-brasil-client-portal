@@ -452,6 +452,7 @@ function Balanco() {
   const cotistas = balanco?.cotistas ?? [];
   const total = lanc.reduce((a, l) => a + l.valor_rateado_centavos, 0);
   const pago = lanc.reduce((a, l) => a + l.valor_pago_real_centavos, 0);
+  const pctPagoBalanco = total > 0 ? Math.min(100, (pago / total) * 100) : 0;
 
   const porMes = useMemo(() => {
     const map = new Map<string, { mes: string; total: number; pago: number }>();
@@ -483,13 +484,31 @@ function Balanco() {
         <MonthPicker value={meses} onChange={setMeses} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Stat
-          label="Total rateado"
-          value={isLoading ? "…" : centavos(total)}
-          hint={meses.map((m) => mesLabel(m)).join(" · ")}
-        />
-        <Stat label="Efetivamente pago" value={isLoading ? "…" : centavos(pago)} tone="success" />
+      <section className="panel relative overflow-hidden p-5 sm:p-6">
+        <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative">
+          <p className="eyebrow">Total rateado · {meses.map((m) => mesLabel(m)).join(" · ")}</p>
+          <p className="num mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            {isLoading ? "…" : centavos(total)}
+          </p>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2">
+            <div className="h-full rounded-full bg-success" style={{ width: `${pctPagoBalanco}%` }} />
+          </div>
+          <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              Pago <span className="num font-semibold text-success">{centavos(pago)}</span>
+            </span>
+            <span>
+              Em aberto{" "}
+              <span className="num font-semibold text-foreground">
+                {centavos(Math.max(0, total - pago))}
+              </span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 lg:gap-4">
         <Stat
           label="Saldo em aberto"
           value={isLoading ? "…" : centavos(Math.max(0, total - pago))}
@@ -530,7 +549,7 @@ function Balanco() {
           <Empty icon={Inbox} title="Nenhum lançamento nos meses selecionados" />
         ) : (
           <>
-            <ul className="divide-y divide-border border-t border-border lg:hidden">
+            <ul className="divide-y divide-border border-t border-border xl:hidden">
               {lanc.map((l) => (
                 <li key={l.id} className="px-4 py-3.5">
                   <div className="flex items-start justify-between gap-3">
@@ -558,7 +577,7 @@ function Balanco() {
                 </li>
               ))}
             </ul>
-            <div className="hidden overflow-x-auto lg:block">
+            <div className="hidden overflow-x-auto xl:block">
               <table className="w-full min-w-[1100px] text-sm">
                 <thead className="sticky top-0 border-t border-b border-border bg-surface-2/70 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -653,12 +672,12 @@ function Balanco() {
           <Empty icon={Wallet} title="Sem lançamentos nos meses selecionados" />
         ) : (
           <>
-            <ul className="divide-y divide-border border-t border-border lg:hidden">
+            <ul className="divide-y divide-border border-t border-border xl:hidden">
               {cotistas.map((c) => (
                 <CotistaLinha key={c.cotista_id} c={c} totalGeral={total} mobile />
               ))}
             </ul>
-            <table className="hidden w-full text-sm lg:table">
+            <table className="hidden w-full text-sm xl:table">
               <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
                 <tr>
                   {["Cotista", "Participação", "Lançamentos", "Rateado", "Pago", "Percentual"].map(

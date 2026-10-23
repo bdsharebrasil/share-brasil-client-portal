@@ -51,7 +51,7 @@ type PerfilForm = {
   uf: string;
   telefone_financeiro: string;
   contato_financeiro: string;
-  emails: string;
+  emails: string[];
 };
 type AcessoForm = { nome: string; login: string; senha: string; permissoes: PortalFeature[] };
 const perfilVazio: PerfilForm = {
@@ -60,7 +60,7 @@ const perfilVazio: PerfilForm = {
   uf: "",
   telefone_financeiro: "",
   contato_financeiro: "",
-  emails: "",
+  emails: [],
 };
 const acessoVazio = (): AcessoForm => ({
   nome: "",
@@ -90,7 +90,7 @@ function Configuracoes() {
       uf: data.perfil.uf || "",
       telefone_financeiro: data.perfil.telefone_financeiro || "",
       contato_financeiro: data.perfil.contato_financeiro || "",
-      emails: (data.perfil.emails || []).join("\n"),
+      emails: [...(data.perfil.emails || [])],
     });
   }, [data]);
 
@@ -98,10 +98,7 @@ function Configuracoes() {
     event.preventDefault();
     setSalvandoPerfil(true);
     try {
-      const emails = perfil.emails
-        .split(/[\n,;]+/)
-        .map((email) => email.trim())
-        .filter(Boolean);
+      const emails = perfil.emails.map((email) => email.trim()).filter(Boolean);
       await api("configuracoes/perfil", {
         method: "PUT",
         body: JSON.stringify({ ...perfil, uf: perfil.uf.toUpperCase().slice(0, 2), emails }),
@@ -291,18 +288,53 @@ function Configuracoes() {
                     className={inputClass}
                   />
                 </label>
-                <label className={`${labelClass} sm:col-span-2`}>
-                  E-mails
-                  <textarea
-                    value={perfil.emails}
-                    onChange={(e) => setPerfil({ ...perfil, emails: e.target.value })}
-                    className="mt-1.5 min-h-24 w-full rounded-xl border border-border bg-background px-3.5 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                    placeholder="financeiro@empresa.com&#10;contato@empresa.com"
-                  />
-                  <span className="mt-1 block font-normal">
-                    Informe um e-mail por linha ou separe por vírgula.
+                <div className="sm:col-span-2">
+                  <p className={labelClass}>E-mails</p>
+                  <div className="mt-1.5 space-y-2">
+                    {perfil.emails.map((email, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <input
+                          value={email}
+                          type="email"
+                          aria-label={`E-mail ${index + 1}`}
+                          onChange={(e) =>
+                            setPerfil({
+                              ...perfil,
+                              emails: perfil.emails.map((item, i) =>
+                                i === index ? e.target.value : item,
+                              ),
+                            })
+                          }
+                          className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                          placeholder="financeiro@empresa.com"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Remover e-mail ${index + 1}`}
+                          onClick={() =>
+                            setPerfil({
+                              ...perfil,
+                              emails: perfil.emails.filter((_, i) => i !== index),
+                            })
+                          }
+                          className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:text-destructive"
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPerfil({ ...perfil, emails: [...perfil.emails, ""] })}
+                    className="mt-2 inline-flex h-9 items-center gap-2 rounded-xl border border-dashed border-border px-3 text-xs font-semibold text-primary hover:bg-primary/5"
+                  >
+                    <Plus className="size-3.5" /> Adicionar e-mail
+                  </button>
+                  <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+                    Adicione um campo para cada e-mail.
                   </span>
-                </label>
+                </div>
               </div>
               <div className="flex justify-end border-t border-border px-5 py-4 sm:px-6">
                 <button
