@@ -97,7 +97,16 @@ export type Solicitacao = {
 };
 
 export type Disponibilidade = {
-  aeronaves: Array<{ id: string; matricula_registro: string; fabricante: string; modelo: string }>;
+  aeronaves: Array<{
+    id: string;
+    matricula_registro: string;
+    fabricante: string;
+    modelo: string;
+    consumo_combustivel?: number | string | null;
+    velocidade_cruzeiro?: number | string | null;
+    velocidade_cruzeiro_kt?: number | string | null;
+    preco_hora?: number | string | null;
+  }>;
   reservas: Array<{
     aeronave_id: string;
     data_agendada: string;
