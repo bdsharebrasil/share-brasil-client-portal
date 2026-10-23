@@ -105,6 +105,8 @@ export type Disponibilidade = {
     consumo_combustivel?: number | string | null;
     velocidade_cruzeiro?: number | string | null;
     velocidade_cruzeiro_kt?: number | string | null;
+    tipo_aeronave?: string | null;
+    peso_maximo_decolagem?: number | string | null;
     preco_hora?: number | string | null;
   }>;
   reservas: Array<{

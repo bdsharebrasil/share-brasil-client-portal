@@ -520,18 +520,16 @@ function SimuladorVoo() {
     [toSearch, setToSearch] = useState(""),
     [from, setFrom] = useState(""),
     [to, setTo] = useState("");
-  const [fuelPrice, setFuelPrice] = useState("7.50"),
-    [hoursYear, setHoursYear] = useState("300"),
-    [pilotType, setPilotType] = useState<"fixo" | "freelance">("fixo");
-  const [crew, setCrew] = useState("0"),
-    [hangar, setHangar] = useState("0"),
-    [maintenance, setMaintenance] = useState("0"),
-    [decea, setDecea] = useState("0"),
-    [infraero, setInfraero] = useState("0");
   const fetchAerodromes = (q: string) =>
-    api<{ aerodromos: { id: string; label: string; coordenadas: string | null }[] }>(
-      `aerodromos?q=${encodeURIComponent(q)}`,
-    );
+    api<{
+      aerodromos: {
+        id: string;
+        label?: string;
+        nome?: string;
+        designativo_icao?: string;
+        coordenadas: string | null;
+      }[];
+    }>(`aerodromos?q=${encodeURIComponent(q)}`);
   const { data: fromData } = useQuery({
     queryKey: ["aerodromos", fromSearch],
     queryFn: () => fetchAerodromes(fromSearch),
@@ -545,8 +543,22 @@ function SimuladorVoo() {
     staleTime: 60_000,
   });
   const aircraft = disp?.aeronaves.find((a) => a.id === (aircraftId || disp.aeronaves[0]?.id));
-  const origin = fromData?.aerodromos.find((a) => a.id === from),
-    destination = toData?.aerodromos.find((a) => a.id === to);
+  const origin = fromData?.aerodromos.find((a) => (a.designativo_icao || a.id) === from),
+    destination = toData?.aerodromos.find((a) => (a.designativo_icao || a.id) === to);
+  const fuelType = aircraft?.tipo_aeronave === "PISTAO" ? "AVGAS" : "JET";
+  const { data: fuel } = useQuery({
+    queryKey: ["simulador-combustivel", from, fuelType],
+    queryFn: () =>
+      api<{
+        preco_medio: number | null;
+        fonte: string;
+        amostras: number;
+        tipo: string;
+        icao: string;
+      }>(`simulador/combustivel?icao=${encodeURIComponent(from)}&tipo=${fuelType}`),
+    enabled: /^[A-Z]{4}$/.test(from),
+    staleTime: 5 * 60_000,
+  });
   const coords = (v?: string | null): [number, number] | null => {
     if (!v) return null;
     const n = v.match(/-?\d+(?:\.\d+)?/g)?.map(Number);
@@ -571,39 +583,60 @@ function SimuladorVoo() {
     const n = Number.parseFloat(String(v ?? "").replace(",", "."));
     return Number.isFinite(n) ? n : 0;
   };
-  const speed = numeric(aircraft?.velocidade_cruzeiro_kt || aircraft?.velocidade_cruzeiro),
-    burn = numeric(aircraft?.consumo_combustivel),
-    flight = speed > 0 ? distance / speed : 0;
-  const crewCost =
-    pilotType === "fixo"
-      ? (Number(crew || 0) * 12 * flight) / Math.max(Number(hoursYear || 1), 1)
-      : Number(crew || 0) * flight;
-  const hangarCost = (Number(hangar || 0) * 12 * flight) / Math.max(Number(hoursYear || 1), 1),
-    maintenanceCost = Number(maintenance || 0) * flight,
-    fuelCost = flight * burn * Number(fuelPrice || 0);
-  const fixed = crewCost + hangarCost + maintenanceCost,
-    variable = fuelCost + Number(decea || 0) + Number(infraero || 0),
-    total = fixed + variable;
+  const speed = numeric(aircraft?.velocidade_cruzeiro_kt || aircraft?.velocidade_cruzeiro);
+  const burn = numeric(aircraft?.consumo_combustivel);
+  const mtowKg = numeric(aircraft?.peso_maximo_decolagem);
+  const flight = speed > 0 ? distance / speed : 0;
+  const annualHours = 400;
+  const crewRatePerHour = (15_000 * 12) / annualHours;
+  const crewCost = crewRatePerHour * flight;
+  const hangarCost = distance > 0 ? 375 : 0;
+  const category = aircraft?.tipo_aeronave || "PISTAO";
+  const maintenanceRate = category === "JATO" ? 2_400 : category === "TURBOELICE" ? 1_200 : 600;
+  const maintenanceCost = maintenanceRate * flight;
+  const fuelPrice = numeric(fuel?.preco_medio);
+  const fuelCost = flight * burn * fuelPrice;
+  const mtowTon =
+    mtowKg > 0 ? mtowKg / 1000 : category === "JATO" ? 8 : category === "TURBOELICE" ? 4 : 1.5;
+  const band = (limits: number[], values: number[]) =>
+    values[
+      limits.findIndex((limit) => mtowTon <= limit) < 0
+        ? values.length - 1
+        : limits.findIndex((limit) => mtowTon <= limit)
+    ];
+  const tanByWeight = band(
+    [1, 2, 4, 6, 12, 24, 48, 100, 200, 300],
+    [49.91, 71.33, 111.5, 147.69, 295.75, 591.93, 1183.52, 2219.21, 4438.64, 8440.09, 10268.96],
+  );
+  const tnaDistanceFactor = Math.max(0.5, distance / 100);
+  const tnaAdrByWeight = band(
+    [1, 2, 4, 6, 12, 24, 48, 100, 200, 300],
+    [6.55, 9.65, 14.82, 23.64, 58.85, 118.21, 176.71, 236.06, 294.93, 369.13, 594.32],
+  );
+  const deceaCost = distance > 0 ? tanByWeight * tnaDistanceFactor + 2 * tnaAdrByWeight : 0;
+  const infraeroPerMovement = band(
+    [1, 2, 4, 6, 12, 24, 48, 100, 200, 300],
+    [
+      180.18, 180.18, 218.74, 442.51, 576.34, 1309.08, 3359.24, 3976.47, 6490.16, 10245.62,
+      17124.23,
+    ],
+  );
+  const infraeroCost = distance > 0 ? infraeroPerMovement * 2 : 0;
+  const fixed = crewCost + hangarCost + maintenanceCost;
+  const variable = fuelCost + deceaCost + infraeroCost;
+  const total = fixed + variable;
   const brl = (n: number) =>
     new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
       Number.isFinite(n) ? n : 0,
     );
-  const field = (label: string, value: string, set: (v: string) => void, unit = "R$") => (
-    <label className="block">
-      <span className="eyebrow mb-1.5 block">{label}</span>
-      <div className="flex h-12 items-center rounded-xl border border-input bg-background/40 px-3">
-        <span className="mr-2 text-xs text-muted-foreground">{unit}</span>
-        <input
-          type="number"
-          min="0"
-          step="any"
-          value={value}
-          onChange={(e) => set(e.target.value)}
-          className="w-full bg-transparent text-base font-medium outline-none"
-        />
-      </div>
-    </label>
-  );
+  const priceSource =
+    fuel?.fonte === "fornecedores_combustivel_icao"
+      ? `média de ${fuel.amostras} fornecedor(es) em ${fuel.icao}`
+      : fuel?.fonte === "fornecedores_combustivel_media_banco"
+        ? `média de ${fuel.amostras} fornecedores cadastrados`
+        : fuel?.fonte === "abastecimentos_historico_12m"
+          ? `histórico de abastecimentos (${fuel.amostras} registros)`
+          : "sem preço encontrado na base";
   if (isLoading) return <Skeleton className="h-96" />;
   if (!disp?.aeronaves.length)
     return (
@@ -631,19 +664,17 @@ function SimuladorVoo() {
           setQuery(e.target.value);
           set("");
         }}
-        placeholder="ICAO ou nome"
+        placeholder="Buscar por ICAO ou nome"
         className="h-12 w-full rounded-xl border border-input bg-background/40 px-3 text-base"
       />
       {query.length >= 2 && (
         <select
           aria-label={`Selecionar ${label}`}
           value={value}
-          onChange={(e) => {
-            set(e.target.value);
-          }}
+          onChange={(e) => set(e.target.value)}
           className="mt-1 w-full rounded-lg bg-surface p-2 text-sm"
         >
-          <option value="">Escolha aeródromo</option>
+          <option value="">Selecione o aeródromo</option>
           {items?.map((x) => (
             <option key={x.id} value={x.id}>
               {x.label || `${x.designativo_icao || x.id} · ${x.nome || ""}`}
@@ -658,23 +689,39 @@ function SimuladorVoo() {
       <section className="panel space-y-5 p-4 sm:p-6">
         <div>
           <p className="eyebrow">Calculadora</p>
-          <h2 className="mt-1 font-display text-xl font-semibold">Planeje o custo da rota</h2>
+          <h2 className="mt-1 font-display text-xl font-semibold">Estimativa de voo só de ida</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Informe apenas origem e destino. Os demais parâmetros vêm do cadastro e de médias do
+            banco.
+          </p>
         </div>
-        <label className="block">
-          <span className="eyebrow mb-1.5 block">Aeronave do cotista</span>
-          <select
-            value={aircraft?.id || ""}
-            onChange={(e) => setAircraftId(e.target.value)}
-            className="h-12 w-full rounded-xl border border-input bg-background px-3 text-base"
-          >
-            <option value="">Selecione a aeronave</option>
-            {disp.aeronaves.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.matricula_registro} · {x.modelo}
-              </option>
-            ))}
-          </select>
-        </label>
+        {disp.aeronaves.length > 1 && (
+          <label className="block">
+            <span className="eyebrow mb-1.5 block">Aeronave do cotista</span>
+            <select
+              value={aircraft?.id || ""}
+              onChange={(e) => setAircraftId(e.target.value)}
+              className="h-12 w-full rounded-xl border border-input bg-background px-3 text-base"
+            >
+              {disp.aeronaves.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.matricula_registro} · {x.modelo}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {disp.aeronaves.length === 1 && (
+          <div className="flex items-center gap-3 rounded-xl bg-surface-2 p-3">
+            <Plane className="size-5 text-primary" />
+            <div>
+              <p className="text-sm font-semibold">
+                {aircraft?.matricula_registro} · {aircraft?.modelo}
+              </p>
+              <p className="text-xs text-muted-foreground">Aeronave vinculada ao seu perfil</p>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
           {airports(
             "ADEP · Origem",
@@ -687,44 +734,26 @@ function SimuladorVoo() {
           <Map className="mb-3 size-4 text-primary" />
           {airports("ADES · Destino", to, toSearch, setToSearch, setTo, toData?.aerodromos)}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          {field("Preço combustível / litro", fuelPrice, setFuelPrice)}
-          {field("Horas voadas / ano", hoursYear, setHoursYear, "h/ano")}
-        </div>
-        <div>
-          <span className="eyebrow mb-2 block">Tipo de piloto</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(["fixo", "freelance"] as const).map((x) => (
-              <button
-                key={x}
-                type="button"
-                onClick={() => setPilotType(x)}
-                className={`h-11 rounded-xl border text-sm font-semibold ${pilotType === x ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
-              >
-                {x === "fixo" ? "Fixo" : "Free Lance"}
-              </button>
-            ))}
+        <div className="rounded-xl border border-border bg-background/30 p-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="eyebrow">Combustível · {fuelType}</p>
+              <p className="mt-1 text-lg font-semibold">
+                {fuelPrice > 0 ? `${brl(fuelPrice)} / litro` : "Buscando média…"}
+              </p>
+            </div>
+            <Fuel className="size-5 text-primary" />
           </div>
+          <p className="mt-1 text-xs text-muted-foreground">{priceSource}</p>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          {field(
-            pilotType === "fixo" ? "Salário mensal do piloto" : "Custo do piloto por hora",
-            crew,
-            setCrew,
-          )}
-          {field("Hangaragem mensal", hangar, setHangar)}
-          {field("Manutenção por hora", maintenance, setMaintenance)}
-          {field("TNAE / DECEA (voo)", decea, setDecea)}
-          {field("Infraero pouso + decolagem", infraero, setInfraero)}
+        <div className="rounded-xl bg-surface-2 p-3 text-xs leading-relaxed text-muted-foreground">
+          Premissas automáticas: piloto fixo de R$ 15.000/mês rateado por 400 h/ano; hangar/rampa de
+          R$ 375 por voo; manutenção estimada por categoria. DECEA e tarifa aeroportuária são
+          aproximações por peso e rota. Não é necessário informar esses valores.
         </div>
-        <p className="rounded-xl bg-surface-2 p-3 text-xs leading-relaxed text-muted-foreground">
-          Consumo e velocidade vêm do cadastro da aeronave. Tripulação, hangar, manutenção e tarifas
-          TNAE/INFRAERO não têm valores estruturados confiáveis no backend: informe-os para uma
-          estimativa completa (campos iniciam em zero).
-        </p>
       </section>
       <aside className="panel h-fit space-y-4 p-4 sm:sticky sm:top-6 sm:p-6">
-        <p className="eyebrow">Resultado estimado</p>
+        <p className="eyebrow">Resultado estimado · somente ida</p>
         <div className="rounded-2xl bg-sky/10 p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-sky">
             Custo total do voo
@@ -765,29 +794,32 @@ function SimuladorVoo() {
         <div className="space-y-3 border-t border-border pt-3">
           <p className="eyebrow">Detalhamento</p>
           {[
-            ["Tripulação", crewCost],
-            ["Hangaragem", hangarCost],
-            ["Manutenção", maintenanceCost],
-            ["Combustível", fuelCost],
-            ["DECEA · TNAE", Number(decea || 0)],
-            ["INFRAERO", Number(infraero || 0)],
+            ["Tripulação fixa · R$ 15 mil/mês", crewCost],
+            ["Hangaragem / rampa", hangarCost],
+            ["Manutenção estimada", maintenanceCost],
+            ["Combustível · média do banco", fuelCost],
+            ["DECEA · TNAE estimada", deceaCost],
+            ["Infraero · 2 movimentos", infraeroCost],
           ].map(([label, value]) => (
-            <div key={String(label)} className="flex justify-between text-sm">
+            <div key={String(label)} className="flex justify-between gap-3 text-sm">
               <span className="text-muted-foreground">{label}</span>
-              <span className="font-medium">{brl(Number(value))}</span>
+              <span className="shrink-0 font-medium">{brl(Number(value))}</span>
             </div>
           ))}
         </div>
-        {(!distance || !speed || !burn) && (
+        {(!distance || !speed || !burn || !fuelPrice || !mtowKg) && (
           <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs text-warning">
-            {!distance ? "Selecione aeródromos com coordenadas ICAO. " : ""}
-            {!speed ? "Velocidade de cruzeiro não cadastrada. " : ""}
-            {!burn ? "Consumo não cadastrado." : ""}
+            {!distance ? "Selecione origem e destino com coordenadas. " : ""}
+            {!speed ? "Velocidade não cadastrada. " : ""}
+            {!burn ? "Consumo não cadastrado. " : ""}
+            {!fuelPrice ? "Média de combustível indisponível; parcela combustível zerada. " : ""}
+            {!mtowKg ? "Peso máximo não cadastrado; usamos a referência da categoria. " : ""}
           </p>
         )}
         <p className="text-[10px] leading-relaxed text-muted-foreground">
-          Distância de grande círculo (Haversine); tempo não considera vento, táxi ou reserva. Não
-          substitui cotação operacional nem tarifas oficiais.
+          Cálculo de ida em linha direta, sem vento, desvios, táxi ou subida/descida. Custos de
+          manutenção, DECEA e tarifa aeroportuária são estimativas; tarifas aeroportuárias variam
+          por aeroporto. Valores não substituem cotação operacional.
         </p>
       </aside>
     </div>
