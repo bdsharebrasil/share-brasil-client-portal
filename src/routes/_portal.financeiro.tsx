@@ -1,3 +1,7 @@
+import { estaPago } from "@/lib/financeiro";
+import { usePortalClock } from "@/lib/clock";
+import { DocumentoDialog } from "@/components/portal/DocumentoDialog";
+import { useUploadComprovante, COMPROVANTE_ACCEPT } from "@/hooks/useUploadComprovante";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,10 +39,32 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ComprovanteDialog, type AlvoComprovante } from "@/components/portal/ComprovanteDialog";
-import { Empty, MonthPicker, PageHeader, Skeleton, Stat, StatusBadge, Tabs } from "@/components/portal/ui";
-import { api, apiBlobUrl, mensagemErro } from "@/lib/api";
-import { centavos, compactoCentavos, data, diasAte, mesAtual, mesLabel, reais, ultimosMeses } from "@/lib/format";
-import { useAbastecimentos, useBaixas, useBalanco, useFinanceiro, useOverview } from "@/lib/queries";
+import {
+  Empty,
+  MonthPicker,
+  PageHeader,
+  Skeleton,
+  Stat,
+  StatusBadge,
+  Tabs,
+} from "@/components/portal/ui";
+import { api, mensagemErro } from "@/lib/api";
+import {
+  centavos,
+  compactoCentavos,
+  data,
+  diasAte,
+  mesAtual,
+  mesLabel,
+  ultimosMeses,
+} from "@/lib/format";
+import {
+  useAbastecimentos,
+  useBaixas,
+  useBalanco,
+  useFinanceiro,
+  useOverview,
+} from "@/lib/queries";
 import type { Despesa, LancamentoBalanco } from "@/lib/portal-types";
 
 type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
@@ -46,29 +72,40 @@ type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
 export const Route = createFileRoute("/_portal/financeiro")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } => {
     const t = s["tab"];
-    return { tab: t === "balanco" || t === "graficos" || t === "abastecimentos" || t === "visao" ? t : undefined };
+    return {
+      tab:
+        t === "balanco" || t === "graficos" || t === "abastecimentos" || t === "visao"
+          ? t
+          : undefined,
+    };
   },
   head: () => ({
     meta: [
       { title: "Financeiro · Portal Cliente Share Brasil" },
       { name: "description", content: "Despesas, balanço, gráficos e abastecimentos da sua cota." },
       { property: "og:title", content: "Financeiro · Portal Cliente Share Brasil" },
-      { property: "og:description", content: "Despesas, balanço, gráficos e abastecimentos da sua cota." },
+      {
+        property: "og:description",
+        content: "Despesas, balanço, gráficos e abastecimentos da sua cota.",
+      },
     ],
   }),
   component: Financeiro,
 });
 
-const PAGO = new Set(["PAGO", "PAGO_DIRETAMENTE", "REEMBOLSADO"]);
 const restante = (d: { valor_rateado_centavos: number; valor_pago_real_centavos: number }) =>
-  Math.max(0, Number(d.valor_rateado_centavos || 0) - Number(d.valor_pago_real_centavos || 0));
+  Math.max(0, d.valor_rateado_centavos - d.valor_pago_real_centavos);
 
 function Financeiro() {
   const { tab = "visao" } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <div className="animate-rise">
-      <PageHeader eyebrow="Sua cota" title="Financeiro" description="Despesas, balanço entre cotistas, indicadores e abastecimentos." />
+      <PageHeader
+        eyebrow="Sua cota"
+        title="Financeiro"
+        description="Despesas, balanço entre cotistas, indicadores e abastecimentos."
+      />
       <div className="px-4 sm:px-8">
         <Tabs
           value={tab}
@@ -94,6 +131,7 @@ function Financeiro() {
 /* ───────────────────────── Visão geral ───────────────────────── */
 
 function Visao() {
+  usePortalClock();
   const { data: ov, isLoading } = useOverview();
   const { data: fin } = useFinanceiro();
   const { data: baixas } = useBaixas();
@@ -101,27 +139,49 @@ function Visao() {
   const solicitadas = new Set(baixas?.ids ?? []);
 
   const mes = mesAtual();
-  const doMes = useMemo(() => (fin?.despesas ?? []).filter((d) => String(d.data_emissao || "").slice(0, 7) === mes), [fin]);
-  const totalMes = doMes.reduce((a, d) => a + Number(d.valor_rateado_centavos || 0), 0);
-  const pagoMes = doMes.reduce((a, d) => a + Number(d.valor_pago_real_centavos || 0), 0);
+  const doMes = useMemo(
+    () => (fin?.despesas ?? []).filter((d) => String(d.data_emissao || "").slice(0, 7) === mes),
+    [fin, mes],
+  );
+  const totalMes = doMes.reduce((a, d) => a + d.valor_rateado_centavos, 0);
+  const pagoMes = doMes.reduce((a, d) => a + d.valor_pago_real_centavos, 0);
   const pendentes = useMemo(
     () =>
       (fin?.despesas ?? [])
-        .filter((d) => !PAGO.has(d.status))
-        .sort((a, b) => String(a.data_vencimento || "9").localeCompare(String(b.data_vencimento || "9"))),
+        .filter((d) => !estaPago(d.status))
+        .sort((a, b) =>
+          String(a.data_vencimento || "9").localeCompare(String(b.data_vencimento || "9")),
+        ),
     [fin],
   );
   const recentes = useMemo(
-    () => [...(fin?.despesas ?? [])].sort((a, b) => String(b.data_emissao || "").localeCompare(String(a.data_emissao || ""))).slice(0, 5),
+    () =>
+      [...(fin?.despesas ?? [])]
+        .sort((a, b) => String(b.data_emissao || "").localeCompare(String(a.data_emissao || "")))
+        .slice(0, 5),
     [fin],
   );
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
-        <Stat label="Lançado no mês" value={isLoading ? "…" : centavos(totalMes)} hint={mesLabel(mes, true)} />
-        <Stat label="Pago no mês" value={isLoading ? "…" : centavos(pagoMes)} tone="success" hint={`${doMes.filter((d) => PAGO.has(d.status)).length} lançamentos pagos`} />
-        <Stat label="Em aberto" value={isLoading ? "…" : centavos(fin?.resumo.abertoCentavos)} tone={Number(fin?.resumo.abertoCentavos) ? "warning" : "success"} hint={`${fin?.resumo.abertas ?? 0} pendências`} />
+        <Stat
+          label="Lançado no mês"
+          value={isLoading ? "…" : centavos(totalMes)}
+          hint={mesLabel(mes, true)}
+        />
+        <Stat
+          label="Pago no mês"
+          value={isLoading ? "…" : centavos(pagoMes)}
+          tone="success"
+          hint={`${doMes.filter((d) => estaPago(d.status)).length} lançamentos pagos`}
+        />
+        <Stat
+          label="Em aberto"
+          value={isLoading ? "…" : centavos(fin?.resumo.abertoCentavos)}
+          tone={Number(fin?.resumo.abertoCentavos) ? "warning" : "success"}
+          hint={`${fin?.resumo.abertas ?? 0} pendências`}
+        />
       </div>
 
       {/* Pendentes */}
@@ -131,24 +191,43 @@ function Visao() {
             <AlertCircle className="size-4 text-warning" />
             <h2 className="text-sm font-semibold">Despesas pendentes</h2>
           </div>
-          <p className="text-xs text-muted-foreground">Anexe o comprovante para solicitar a baixa</p>
+          <p className="text-xs text-muted-foreground">
+            Anexe o comprovante para solicitar a baixa
+          </p>
         </div>
         {isLoading ? (
-          <div className="space-y-2 px-5 pb-5"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>
+          <div className="space-y-2 px-5 pb-5">
+            <Skeleton className="h-14" />
+            <Skeleton className="h-14" />
+          </div>
         ) : pendentes.length === 0 ? (
-          <Empty icon={CircleDollarSign} title="Nenhuma despesa pendente" text="Tudo em dia com a Share Brasil." />
+          <Empty
+            icon={CircleDollarSign}
+            title="Nenhuma despesa pendente"
+            text="Tudo em dia com a Share Brasil."
+          />
         ) : (
           <ul className="divide-y divide-border border-t border-border">
             {pendentes.map((d) => {
               const dias = diasAte(d.data_vencimento);
               const solicitada = solicitadas.has(d.id);
               return (
-                <li key={d.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+                <li
+                  key={d.id}
+                  className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5"
+                >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{d.descricao_despesa || d.categoria_nome}</p>
+                    <p className="truncate text-sm font-medium">
+                      {d.descricao_despesa || d.categoria_nome}
+                    </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {d.categoria_nome} · {d.matricula_registro} · vencimento {data(d.data_vencimento)}
-                      {dias !== null && dias < 0 ? <span className="ml-1 font-semibold text-destructive">· {Math.abs(dias)} dia(s) em atraso</span> : null}
+                      {d.categoria_nome} · {d.matricula_registro} · vencimento{" "}
+                      {data(d.data_vencimento)}
+                      {dias !== null && dias < 0 ? (
+                        <span className="ml-1 font-semibold text-destructive">
+                          · {Math.abs(dias)} dia(s) em atraso
+                        </span>
+                      ) : null}
                     </p>
                   </div>
                   <div className="flex items-center justify-between gap-3 sm:justify-end">
@@ -159,7 +238,10 @@ function Visao() {
                         Enviado
                       </span>
                     ) : (
-                      <SolicitarBaixa id={d.id} titulo={d.descricao_despesa || d.categoria_nome || "Despesa"} />
+                      <SolicitarBaixa
+                        id={d.id}
+                        titulo={d.descricao_despesa || d.categoria_nome || "Despesa"}
+                      />
                     )}
                   </div>
                 </li>
@@ -192,8 +274,12 @@ function ListaLancamentos({ lista, vazio }: { lista: Despesa[]; vazio: string })
         {lista.map((d) => (
           <li key={d.id} className="flex items-center gap-3 px-4 py-3.5">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{d.descricao_despesa || d.categoria_nome}</p>
-              <p className="text-xs text-muted-foreground">{data(d.data_emissao)} · {d.categoria_nome}</p>
+              <p className="truncate text-sm font-medium">
+                {d.descricao_despesa || d.categoria_nome}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {data(d.data_emissao)} · {d.categoria_nome}
+              </p>
             </div>
             <div className="text-right">
               <p className="num text-sm font-semibold">{centavos(d.valor_rateado_centavos)}</p>
@@ -207,7 +293,9 @@ function ListaLancamentos({ lista, vazio }: { lista: Despesa[]; vazio: string })
         <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
           <tr>
             {["Data", "Descrição", "Categoria", "Aeronave", "Valor", "Status"].map((h) => (
-              <th key={h} className="px-5 py-3 font-medium">{h}</th>
+              <th key={h} className="px-5 py-3 font-medium">
+                {h}
+              </th>
             ))}
           </tr>
         </thead>
@@ -215,11 +303,15 @@ function ListaLancamentos({ lista, vazio }: { lista: Despesa[]; vazio: string })
           {lista.map((d) => (
             <tr key={d.id} className="hover:bg-surface-2/50">
               <td className="num px-5 py-3">{data(d.data_emissao)}</td>
-              <td className="max-w-64 truncate px-5 py-3 font-medium">{d.descricao_despesa || "—"}</td>
+              <td className="max-w-64 truncate px-5 py-3 font-medium">
+                {d.descricao_despesa || "—"}
+              </td>
               <td className="px-5 py-3 text-muted-foreground">{d.categoria_nome || "—"}</td>
               <td className="px-5 py-3">{d.matricula_registro || "—"}</td>
               <td className="num px-5 py-3 font-semibold">{centavos(d.valor_rateado_centavos)}</td>
-              <td className="px-5 py-3"><StatusBadge status={d.status} /></td>
+              <td className="px-5 py-3">
+                <StatusBadge status={d.status} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -233,12 +325,11 @@ function ListaLancamentos({ lista, vazio }: { lista: Despesa[]; vazio: string })
 function Balanco() {
   const [meses, setMeses] = useState<string[]>([mesAtual()]);
   const { data: balanco, isLoading, error } = useBalanco(meses);
-  const chave = [...meses].sort().join(",");
 
-  const lanc = balanco?.lancamentos ?? [];
+  const lanc = useMemo(() => balanco?.lancamentos ?? [], [balanco]);
   const cotistas = balanco?.cotistas ?? [];
-  const total = lanc.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0);
-  const pago = lanc.reduce((a, l) => a + Number(l.valor_pago_real_centavos || 0), 0);
+  const total = lanc.reduce((a, l) => a + l.valor_rateado_centavos, 0);
+  const pago = lanc.reduce((a, l) => a + l.valor_pago_real_centavos, 0);
 
   const porMes = useMemo(() => {
     const map = new Map<string, { mes: string; total: number; pago: number }>();
@@ -246,14 +337,19 @@ function Balanco() {
     for (const l of lanc) {
       const it = map.get(l.mes);
       if (it) {
-        it.total += Number(l.valor_rateado_centavos || 0);
-        it.pago += Number(l.valor_pago_real_centavos || 0);
+        it.total += l.valor_rateado_centavos;
+        it.pago += l.valor_pago_real_centavos;
       }
     }
     return [...map.values()].sort((a, b) => a.mes.localeCompare(b.mes));
-  }, [lanc, chave, meses]);
+  }, [lanc, meses]);
 
-  if (error) return <div className="panel"><Empty icon={Scale} title="Meu Balanço indisponível" text={mensagemErro(error)} /></div>;
+  if (error)
+    return (
+      <div className="panel">
+        <Empty icon={Scale} title="Meu Balanço indisponível" text={mensagemErro(error)} />
+      </div>
+    );
 
   return (
     <div className="space-y-5">
@@ -266,10 +362,22 @@ function Balanco() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Stat label="Total rateado" value={isLoading ? "…" : centavos(total)} hint={meses.map((m) => mesLabel(m)).join(" · ")} />
+        <Stat
+          label="Total rateado"
+          value={isLoading ? "…" : centavos(total)}
+          hint={meses.map((m) => mesLabel(m)).join(" · ")}
+        />
         <Stat label="Efetivamente pago" value={isLoading ? "…" : centavos(pago)} tone="success" />
-        <Stat label="Saldo em aberto" value={isLoading ? "…" : centavos(Math.max(0, total - pago))} tone={total - pago > 0 ? "warning" : "success"} />
-        <Stat label="Lançamentos" value={isLoading ? "…" : lanc.length} hint={`${cotistas.length} cotistas na aeronave`} />
+        <Stat
+          label="Saldo em aberto"
+          value={isLoading ? "…" : centavos(Math.max(0, total - pago))}
+          tone={total - pago > 0 ? "warning" : "success"}
+        />
+        <Stat
+          label="Lançamentos"
+          value={isLoading ? "…" : lanc.length}
+          hint={`${cotistas.length} cotistas na aeronave`}
+        />
       </div>
 
       {/* Por mês */}
@@ -292,7 +400,10 @@ function Balanco() {
           <h2 className="text-sm font-semibold">Lançamentos</h2>
         </div>
         {isLoading ? (
-          <div className="space-y-2 px-5 pb-5"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+          <div className="space-y-2 px-5 pb-5">
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+          </div>
         ) : lanc.length === 0 ? (
           <Empty icon={Inbox} title="Nenhum lançamento nos meses selecionados" />
         ) : (
@@ -302,7 +413,9 @@ function Balanco() {
                 <li key={l.id} className="px-4 py-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{l.descricao_despesa || l.categoria_nome}</p>
+                      <p className="truncate text-sm font-medium">
+                        {l.descricao_despesa || l.categoria_nome}
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {data(l.data_emissao)} · {l.fornecedor || l.categoria_nome || "—"}
                       </p>
@@ -311,8 +424,12 @@ function Balanco() {
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="num text-sm font-semibold">{centavos(l.valor_rateado_centavos)}</p>
-                      <p className="num text-[11px] text-muted-foreground">de {centavos(l.valor_total_centavos)}</p>
+                      <p className="num text-sm font-semibold">
+                        {centavos(l.valor_rateado_centavos)}
+                      </p>
+                      <p className="num text-[11px] text-muted-foreground">
+                        de {centavos(l.valor_total_centavos)}
+                      </p>
                       <StatusBadge status={l.status} />
                     </div>
                   </div>
@@ -323,8 +440,21 @@ function Balanco() {
               <table className="w-full min-w-[1100px] text-sm">
                 <thead className="sticky top-0 border-t border-b border-border bg-surface-2/70 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    {["Data", "Fornecedor", "Descrição", "Categoria", "Pago por", "% Uso", "Valor total", "Seu rateio", "Pago", "Status"].map((h) => (
-                      <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">{h}</th>
+                    {[
+                      "Data",
+                      "Fornecedor",
+                      "Descrição",
+                      "Categoria",
+                      "Pago por",
+                      "% Uso",
+                      "Valor total",
+                      "Seu rateio",
+                      "Pago",
+                      "Status",
+                    ].map((h) => (
+                      <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">
+                        {h}
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -333,21 +463,37 @@ function Balanco() {
                     <tr key={l.id} className="hover:bg-surface-2/50">
                       <td className="num whitespace-nowrap px-4 py-3">{data(l.data_emissao)}</td>
                       <td className="max-w-40 truncate px-4 py-3">{l.fornecedor || "—"}</td>
-                      <td className="max-w-56 truncate px-4 py-3 font-medium">{l.descricao_despesa || "—"}</td>
+                      <td className="max-w-56 truncate px-4 py-3 font-medium">
+                        {l.descricao_despesa || "—"}
+                      </td>
                       <td className="px-4 py-3 text-muted-foreground">{l.categoria_nome || "—"}</td>
-                      <td className="max-w-36 truncate px-4 py-3">{l.pago_por || (l.pago_diretamente ? "Pagamento direto" : "—")}</td>
+                      <td className="max-w-36 truncate px-4 py-3">
+                        {l.pago_por || (l.pago_diretamente ? "Pagamento direto" : "—")}
+                      </td>
                       <td className="num px-4 py-3">{pctTxt(l.percentual_uso)}</td>
-                      <td className="num px-4 py-3 text-muted-foreground">{centavos(l.valor_total_centavos)}</td>
-                      <td className="num px-4 py-3 font-semibold">{centavos(l.valor_rateado_centavos)}</td>
-                      <td className="num px-4 py-3 text-success">{centavos(l.valor_pago_real_centavos)}</td>
-                      <td className="px-4 py-3"><StatusBadge status={l.status} /></td>
+                      <td className="num px-4 py-3 text-muted-foreground">
+                        {centavos(l.valor_total_centavos)}
+                      </td>
+                      <td className="num px-4 py-3 font-semibold">
+                        {centavos(l.valor_rateado_centavos)}
+                      </td>
+                      <td className="num px-4 py-3 text-success">
+                        {centavos(l.valor_pago_real_centavos)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={l.status} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot className="border-t border-border bg-surface-2/60 font-semibold">
                   <tr>
-                    <td className="px-4 py-3" colSpan={6}>Total do período</td>
-                    <td className="num px-4 py-3 text-muted-foreground">{centavos(lanc.reduce((a, l) => a + Number(l.valor_total_centavos || 0), 0))}</td>
+                    <td className="px-4 py-3" colSpan={6}>
+                      Total do período
+                    </td>
+                    <td className="num px-4 py-3 text-muted-foreground">
+                      {centavos(lanc.reduce((a, l) => a + l.valor_total_centavos, 0))}
+                    </td>
                     <td className="num px-4 py-3">{centavos(total)}</td>
                     <td className="num px-4 py-3">{centavos(pago)}</td>
                     <td />
@@ -367,16 +513,20 @@ function Balanco() {
             <h2 className="text-sm font-semibold">Resumo Financeiro</h2>
           </div>
           {(() => {
-            const top = [...cotistas].sort((a, b) => Number(b.pago_centavos) - Number(a.pago_centavos))[0];
-            return top && Number(top.pago_centavos) > 0 ? (
+            const top = [...cotistas].sort((a, b) => b.pago_centavos - a.pago_centavos)[0];
+            return top && top.pago_centavos > 0 ? (
               <span className="rounded-full bg-primary/15 px-3 py-1 text-xs text-primary">
-                Quem mais pagou: <b>{top.nome}</b> · <span className="num">{centavos(top.pago_centavos)}</span>
+                Quem mais pagou: <b>{top.nome}</b> ·{" "}
+                <span className="num">{centavos(top.pago_centavos)}</span>
               </span>
             ) : null;
           })()}
         </div>
         {isLoading ? (
-          <div className="space-y-2 px-5 pb-5"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+          <div className="space-y-2 px-5 pb-5">
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+          </div>
         ) : cotistas.length === 0 ? (
           <Empty icon={Wallet} title="Sem lançamentos nos meses selecionados" />
         ) : (
@@ -389,9 +539,13 @@ function Balanco() {
             <table className="hidden w-full text-sm lg:table">
               <thead className="border-t border-b border-border text-left text-xs text-muted-foreground">
                 <tr>
-                  {["Cotista", "Participação", "Lançamentos", "Rateado", "Pago", "Percentual"].map((h) => (
-                    <th key={h} className="px-5 py-3 font-medium">{h}</th>
-                  ))}
+                  {["Cotista", "Participação", "Lançamentos", "Rateado", "Pago", "Percentual"].map(
+                    (h) => (
+                      <th key={h} className="px-5 py-3 font-medium">
+                        {h}
+                      </th>
+                    ),
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -403,7 +557,9 @@ function Balanco() {
                 <tr className="font-semibold">
                   <td className="px-5 py-3">Total</td>
                   <td />
-                  <td className="num px-5 py-3">{cotistas.reduce((a, c) => a + Number(c.lancamentos || 0), 0)}</td>
+                  <td className="num px-5 py-3">
+                    {cotistas.reduce((a, c) => a + Number(c.lancamentos || 0), 0)}
+                  </td>
                   <td className="num px-5 py-3">{centavos(total)}</td>
                   <td className="num px-5 py-3">{centavos(pago)}</td>
                   <td className="px-5 py-3">100%</td>
@@ -417,32 +573,68 @@ function Balanco() {
   );
 }
 
-function CotistaLinha({ c, totalGeral, mobile }: { c: { nome: string; eu: number; percentual_sociedade: number | null; lancamentos: number; total_centavos: number; pago_centavos: number }; totalGeral: number; mobile?: boolean }) {
-  const pct = totalGeral > 0 ? (Number(c.total_centavos) / totalGeral) * 100 : 0;
+function CotistaLinha({
+  c,
+  totalGeral,
+  mobile,
+}: {
+  c: {
+    nome: string;
+    eu: number;
+    percentual_sociedade: number | null;
+    lancamentos: number;
+    total_centavos: number;
+    pago_centavos: number;
+  };
+  totalGeral: number;
+  mobile?: boolean;
+}) {
+  const pct = totalGeral > 0 ? (c.total_centavos / totalGeral) * 100 : 0;
   const cell = (v: ReactNode) => (mobile ? <>{v}</> : <td className="px-5 py-3">{v}</td>);
   const body = (
     <>
       {cell(
         <span className={mobile ? "text-sm font-medium" : "font-medium"}>
           {c.nome}
-          {c.eu ? <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">você</span> : null}
+          {c.eu ? (
+            <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+              você
+            </span>
+          ) : null}
         </span>,
       )}
-      {cell(<span className="num text-xs text-muted-foreground">{c.percentual_sociedade != null ? `${Number(c.percentual_sociedade).toLocaleString("pt-BR")}%` : "—"}</span>)}
+      {cell(
+        <span className="num text-xs text-muted-foreground">
+          {c.percentual_sociedade != null
+            ? `${Number(c.percentual_sociedade).toLocaleString("pt-BR")}%`
+            : "—"}
+        </span>,
+      )}
       {cell(<span className="num">{c.lancamentos}</span>)}
       {cell(<span className="num font-semibold">{centavos(c.total_centavos)}</span>)}
       {cell(<span className="num text-success">{centavos(c.pago_centavos)}</span>)}
       {cell(
         <div className="flex items-center gap-2">
           <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, pct)}%` }} />
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{ width: `${Math.min(100, pct)}%` }}
+            />
           </div>
-          <span className="num text-xs text-muted-foreground">{pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>
+          <span className="num text-xs text-muted-foreground">
+            {pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
+          </span>
         </div>,
       )}
     </>
   );
-  return mobile ? <li className="px-4 py-3.5"><div className="grid grid-cols-2 gap-x-3 gap-y-2">{body}</div></li> : <tr className="hover:bg-surface-2/50">{body}</tr>;
+  return mobile ? (
+    <li className="px-4 py-3.5">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-2">{body}</div>
+    </li>
+  ) : (
+    <tr className="hover:bg-surface-2/50">{body}</tr>
+  );
 }
 
 /* ───────────────────────── Gráficos e médias ───────────────────────── */
@@ -457,13 +649,14 @@ const ATALHOS_MESES = [
 ];
 
 function Graficos() {
-  const meses12 = ultimosMeses(12);
+  usePortalClock();
+  const month = mesAtual();
+  const meses12 = useMemo(() => ultimosMeses(12, `${month}-01`), [month]);
   const { data: balanco, isLoading, error } = useBalanco(meses12);
   const { data: abast } = useAbastecimentos(meses12);
   const [selecionados, setSelecionados] = useState<string[]>([mesAtual()]);
 
-  if (error) return <div className="panel"><Empty icon={FileBarChart} title="Gráficos indisponíveis" text={mensagemErro(error)} /></div>;
-  const lanc = balanco?.lancamentos ?? [];
+  const lanc = useMemo(() => balanco?.lancamentos ?? [], [balanco]);
 
   const serie = useMemo(() => {
     const map = new Map<string, { mes: string; rateado: number; pago: number }>();
@@ -471,12 +664,12 @@ function Graficos() {
     for (const l of lanc) {
       const it = map.get(l.mes);
       if (it) {
-        it.rateado += Number(l.valor_rateado_centavos || 0);
-        it.pago += Number(l.valor_pago_real_centavos || 0);
+        it.rateado += l.valor_rateado_centavos;
+        it.pago += l.valor_pago_real_centavos;
       }
     }
     return [...map.values()].map((m) => ({ ...m, rotulo: mesLabel(m.mes) }));
-  }, [lanc]);
+  }, [lanc, meses12]);
 
   const sel = new Set(selecionados);
   const lancSel = lanc.filter((l) => sel.has(l.mes));
@@ -485,14 +678,21 @@ function Graficos() {
     const map = new Map<string, number>();
     for (const l of lancSel) {
       const k = l.categoria_nome || "Outros";
-      map.set(k, (map.get(k) || 0) + Number(l.valor_rateado_centavos || 0));
+      map.set(k, (map.get(k) || 0) + l.valor_rateado_centavos);
     }
-    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([nome, valor]) => ({ nome, valor: valor / 100 }));
+    return [...map.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([nome, valor]) => ({ nome, valor }));
   }, [lancSel]);
 
-  const somaLanc = (ls: typeof lanc) => ls.reduce((a, l) => a + Number(l.valor_rateado_centavos || 0), 0);
-  const lancViagem = lancSel.filter((l) => VIAGEM.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`));
-  const lancComb = lancSel.filter((l) => COMBUSTIVEL.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`));
+  const somaLanc = (ls: typeof lanc) => ls.reduce((a, l) => a + l.valor_rateado_centavos, 0);
+  const lancViagem = lancSel.filter((l) =>
+    VIAGEM.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`),
+  );
+  const lancComb = lancSel.filter((l) =>
+    COMBUSTIVEL.test(`${l.categoria_nome || ""} ${l.descricao_despesa || ""}`),
+  );
   const totalSel = somaLanc(lancSel);
   const ticketViagem = lancViagem.length ? somaLanc(lancViagem) / lancViagem.length : 0;
   const ticketComb = lancComb.length ? somaLanc(lancComb) / lancComb.length : 0;
@@ -503,25 +703,57 @@ function Graficos() {
   const lancAnt = lanc.filter((l) => mesesAnt.includes(l.mes));
   const totalAnt = somaLanc(lancAnt);
   const variacao = totalAnt > 0 ? ((totalSel - totalAnt) / totalAnt) * 100 : null;
-  const rotuloSel = selecionados.length === 1 ? mesLabel(selecionados[0] ?? "") : `${selecionados.length} meses somados`;
-  const rotuloAnt = selecionados.length === 1 ? (mesesAnt[0] ? mesLabel(mesesAnt[0]) : "mês anterior") : "meses anteriores";
-  const abastSel = (abast?.abastecimentos ?? []).filter((a) => sel.has(String(a.data || "").slice(0, 7)));
+  const rotuloSel =
+    selecionados.length === 1
+      ? mesLabel(selecionados[0] ?? "")
+      : `${selecionados.length} meses somados`;
+  const rotuloAnt =
+    selecionados.length === 1
+      ? mesesAnt[0]
+        ? mesLabel(mesesAnt[0])
+        : "mês anterior"
+      : "meses anteriores";
+  const abastSel = (abast?.abastecimentos ?? []).filter((a) =>
+    sel.has(String(a.data || "").slice(0, 7)),
+  );
 
   const toggleMes = (m: string) =>
-    setSelecionados((v) => (v.includes(m) ? (v.length > 1 ? v.filter((x) => x !== m) : v) : [...v, m]));
+    setSelecionados((v) =>
+      v.includes(m) ? (v.length > 1 ? v.filter((x) => x !== m) : v) : [...v, m],
+    );
 
-  const tooltipStyle = { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12, color: "var(--foreground)" };
+  const tooltipStyle = {
+    background: "var(--popover)",
+    border: "1px solid var(--border)",
+    borderRadius: 12,
+    fontSize: 12,
+    color: "var(--foreground)",
+  };
+
+  if (error)
+    return (
+      <div className="panel">
+        <Empty icon={FileBarChart} title="Gráficos indisponíveis" text={mensagemErro(error)} />
+      </div>
+    );
 
   return (
     <div className="space-y-5">
       <section className="panel p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="eyebrow">Meses da análise</p>
-          <p className="text-xs text-muted-foreground">{selecionados.length} selecionado(s) · últimos 12 meses da sua cota</p>
+          <p className="text-xs text-muted-foreground">
+            {selecionados.length} selecionado(s) · últimos 12 meses da sua cota
+          </p>
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {ATALHOS_MESES.map((a) => (
-            <button key={a.l} type="button" onClick={() => setSelecionados(ultimosMeses(a.n))} className="rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium hover:text-primary">
+            <button
+              key={a.l}
+              type="button"
+              onClick={() => setSelecionados(ultimosMeses(a.n))}
+              className="rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium hover:text-primary"
+            >
               {a.l}
             </button>
           ))}
@@ -549,9 +781,16 @@ function Graficos() {
         <div className="flex items-center justify-between">
           <p className="eyebrow">Comparativo mensal</p>
           {variacao !== null && (
-            <span className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${variacao <= 0 ? "bg-success/12 text-success" : "bg-destructive/15 text-destructive"}`}>
-              {variacao <= 0 ? <ArrowDownRight className="size-3.5" /> : <ArrowUpRight className="size-3.5" />}
-              {Math.abs(variacao).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% {variacao <= 0 ? "mais barato" : "mais caro"} que {rotuloAnt}
+            <span
+              className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${variacao <= 0 ? "bg-success/12 text-success" : "bg-destructive/15 text-destructive"}`}
+            >
+              {variacao <= 0 ? (
+                <ArrowDownRight className="size-3.5" />
+              ) : (
+                <ArrowUpRight className="size-3.5" />
+              )}
+              {Math.abs(variacao).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%{" "}
+              {variacao <= 0 ? "mais barato" : "mais caro"} que {rotuloAnt}
             </span>
           )}
         </div>
@@ -562,24 +801,50 @@ function Graficos() {
             <p className="mt-0.5 text-xs text-muted-foreground">{lancSel.length} lançamentos</p>
           </div>
           <div className="hidden sm:block">
-            <p className="eyebrow capitalize">{selecionados.length === 1 ? (mesesAnt[0] ? mesLabel(mesesAnt[0]) : "—") : "Meses anteriores"}</p>
-            <p className="num mt-1 text-xl font-semibold text-muted-foreground sm:text-2xl">{centavos(totalAnt)}</p>
+            <p className="eyebrow capitalize">
+              {selecionados.length === 1
+                ? mesesAnt[0]
+                  ? mesLabel(mesesAnt[0])
+                  : "—"
+                : "Meses anteriores"}
+            </p>
+            <p className="num mt-1 text-xl font-semibold text-muted-foreground sm:text-2xl">
+              {centavos(totalAnt)}
+            </p>
             <p className="mt-0.5 text-xs text-muted-foreground">{lancAnt.length} lançamentos</p>
           </div>
           <div className="justify-self-end text-right">
             <p className="eyebrow">Abastecimentos</p>
             <p className="num mt-1 text-xl font-semibold sm:text-2xl">{abastSel.length}</p>
-            <p className="num mt-0.5 text-xs text-muted-foreground">{centavos(abastSel.reduce((a, b) => a + Number(b.valor_total || 0), 0))}</p>
+            <p className="num mt-0.5 text-xs text-muted-foreground">
+              {centavos(abastSel.reduce((a, b) => a + (b.valor_total_centavos ?? 0), 0))}
+            </p>
           </div>
         </div>
       </section>
 
       {/* Indicadores */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Stat label="Ticket médio · viagem" value={isLoading ? "…" : centavos(ticketViagem)} hint={`${lancViagem.length} lançamentos de viagem`} />
-        <Stat label="Ticket médio · combustível" value={isLoading ? "…" : centavos(ticketComb)} hint={`${lancComb.length} lançamentos`} />
-        <Stat label="Total do período" value={isLoading ? "…" : centavos(totalSel)} hint={`${selecionados.length} ${selecionados.length === 1 ? "mês" : "meses"} somados`} />
-        <Stat label="Média mensal" value={isLoading ? "…" : centavos(mediaMensal)} hint="Rateado por mês selecionado" />
+        <Stat
+          label="Ticket médio · viagem"
+          value={isLoading ? "…" : centavos(ticketViagem)}
+          hint={`${lancViagem.length} lançamentos de viagem`}
+        />
+        <Stat
+          label="Ticket médio · combustível"
+          value={isLoading ? "…" : centavos(ticketComb)}
+          hint={`${lancComb.length} lançamentos`}
+        />
+        <Stat
+          label="Total do período"
+          value={isLoading ? "…" : centavos(totalSel)}
+          hint={`${selecionados.length} ${selecionados.length === 1 ? "mês" : "meses"} somados`}
+        />
+        <Stat
+          label="Média mensal"
+          value={isLoading ? "…" : centavos(mediaMensal)}
+          hint="Rateado por mês selecionado"
+        />
       </div>
 
       {/* Evolução */}
@@ -592,11 +857,38 @@ function Graficos() {
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={serie} margin={{ top: 5, right: 8, bottom: 0, left: -8 }}>
               <CartesianGrid stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="rotulo" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => compactoCentavos(v * 100).replace("R$", "")} width={52} />
+              <XAxis
+                dataKey="rotulo"
+                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                tickFormatter={(v: number) => compactoCentavos(v).replace("R$", "")}
+                width={52}
+              />
               <Tooltip contentStyle={tooltipStyle} formatter={(v) => centavos(v as number)} />
-              <Line type="monotone" dataKey="rateado" name="Rateado" stroke="var(--chart-1)" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />
-              <Line type="monotone" dataKey="pago" name="Pago" stroke="var(--chart-2)" strokeWidth={2} dot={false} strokeDasharray="5 4" />
+              <Line
+                type="monotone"
+                dataKey="rateado"
+                name="Rateado"
+                stroke="var(--chart-1)"
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={{ r: 4 }}
+              />
+              <Line
+                type="monotone"
+                dataKey="pago"
+                name="Pago"
+                stroke="var(--chart-2)"
+                strokeWidth={2}
+                dot={false}
+                strokeDasharray="5 4"
+              />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -613,12 +905,39 @@ function Graficos() {
         ) : (
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={ranking} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 8 }}>
+              <BarChart
+                data={ranking}
+                layout="vertical"
+                margin={{ top: 0, right: 16, bottom: 0, left: 8 }}
+              >
                 <CartesianGrid stroke="var(--border)" horizontal={false} />
-                <XAxis type="number" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => compactoCentavos(v * 100).replace("R$", "")} />
-                <YAxis type="category" dataKey="nome" tick={{ fill: "var(--foreground)", fontSize: 12 }} axisLine={false} tickLine={false} width={130} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(v) => reais(v as number)} cursor={{ fill: "var(--accent)" }} />
-                <Bar dataKey="valor" name="Total" fill="var(--chart-1)" radius={[0, 8, 8, 0]} barSize={22} />
+                <XAxis
+                  type="number"
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v: number) => compactoCentavos(v).replace("R$", "")}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="nome"
+                  tick={{ fill: "var(--foreground)", fontSize: 12 }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={130}
+                />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(v) => centavos(v as number)}
+                  cursor={{ fill: "var(--accent)" }}
+                />
+                <Bar
+                  dataKey="valor"
+                  name="Total"
+                  fill="var(--chart-1)"
+                  radius={[0, 8, 8, 0]}
+                  barSize={22}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -631,23 +950,24 @@ function Graficos() {
 /* ───────────────────────── Abastecimentos ───────────────────────── */
 
 function Abastecimentos() {
+  const [documento, setDocumento] = useState<string | null>(null);
   const [meses, setMeses] = useState<string[]>([mesAtual()]);
   const { data: res, isLoading, error } = useAbastecimentos(meses);
   const [alvo, setAlvo] = useState<AlvoComprovante | null>(null);
   const lista = res?.abastecimentos ?? [];
 
-  async function abrir(id: string, tipo: string) {
-    try {
-      const url = await apiBlobUrl(`abastecimentos/${id}/arquivo/${tipo}`);
-      window.open(url, "_blank");
-    } catch {
-      toast.error("Arquivo não disponível no momento.");
-    }
+  function abrir(id: string, tipo: string) {
+    setDocumento(`abastecimentos/${encodeURIComponent(id)}/arquivo/${encodeURIComponent(tipo)}`);
   }
 
-  if (error) return <div className="panel"><Empty icon={Fuel} title="Abastecimentos indisponíveis" text={mensagemErro(error)} /></div>;
+  if (error)
+    return (
+      <div className="panel">
+        <Empty icon={Fuel} title="Abastecimentos indisponíveis" text={mensagemErro(error)} />
+      </div>
+    );
 
-  const total = lista.reduce((a, b) => a + Number(b.valor_total || 0), 0);
+  const total = lista.reduce((a, b) => a + (b.valor_total_centavos ?? 0), 0);
   const litros = lista.reduce((a, b) => a + Number(b.litros || 0), 0);
 
   return (
@@ -659,20 +979,41 @@ function Abastecimentos() {
 
       <div className="grid grid-cols-3 gap-3 lg:gap-4">
         <Stat label="Abastecimentos" value={isLoading ? "…" : lista.length} />
-        <Stat label="Litros" value={isLoading ? "…" : litros.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} />
+        <Stat
+          label="Litros"
+          value={isLoading ? "…" : litros.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}
+        />
         <Stat label="Total" value={isLoading ? "…" : centavos(total)} />
       </div>
 
       {isLoading ? (
-        <div className="panel space-y-2 p-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+        <div className="panel space-y-2 p-5">
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+        </div>
       ) : lista.length === 0 ? (
-        <div className="panel"><Empty icon={Fuel} title="Nenhum abastecimento no período" /></div>
+        <div className="panel">
+          <Empty icon={Fuel} title="Nenhum abastecimento no período" />
+        </div>
       ) : (
         <>
           {/* Mobile */}
           <ul className="space-y-2 2xl:hidden">
             {lista.map((a) => (
-              <AbastCard key={a.id} a={a} onComprovante={() => setAlvo({ tipo: "abastecimento", id: a.id, titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(), valor: reais(a.valor_total) })} onAbrir={abrir} />
+              <AbastCard
+                key={a.id}
+                a={a}
+                onComprovante={() =>
+                  setAlvo({
+                    tipo: "abastecimento",
+                    id: a.id,
+                    titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(),
+                    valor: centavos(a.valor_total_centavos),
+                  })
+                }
+                onAbrir={abrir}
+              />
             ))}
           </ul>
           {/* Desktop */}
@@ -695,21 +1036,49 @@ function Abastecimentos() {
                   <tr key={a.id} className="hover:bg-surface-2/50">
                     <td className="num whitespace-nowrap px-2 py-2.5">{data(a.data)}</td>
                     <td className="px-2 py-2.5">
-                      <p className="truncate font-medium" title={a.fornecedor || "Fornecedor não informado"}>{a.fornecedor || "—"}</p>
-                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{a.matricula_registro || "Aeronave —"}</p>
+                      <p
+                        className="truncate font-medium"
+                        title={a.fornecedor || "Fornecedor não informado"}
+                      >
+                        {a.fornecedor || "—"}
+                      </p>
+                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                        {a.matricula_registro || "Aeronave —"}
+                      </p>
                     </td>
                     <td className="break-words px-2 py-2.5 leading-4">
                       {a.voo_data ? (
-                        <span>{data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}{a.voo_numero ? ` · ${a.voo_numero}` : ""}</span>
+                        <span>
+                          {data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}
+                          {a.voo_numero ? ` · ${a.voo_numero}` : ""}
+                        </span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>
                     <td className="break-words px-2 py-2.5">{a.tipo_combustivel || "—"}</td>
-                    <td className="num whitespace-nowrap px-2 py-2.5">{Number(a.litros || 0).toLocaleString("pt-BR")}</td>
-                    <td className="num whitespace-nowrap px-2 py-2.5 font-semibold">{reais(a.valor_total)}</td>
-                    <td className="px-2 py-2.5"><Anexos a={a} onAbrir={abrir} /></td>
-                    <td className="px-2 py-2.5"><AcaoAbast a={a} onComprovante={() => setAlvo({ tipo: "abastecimento", id: a.id, titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(), valor: reais(a.valor_total) })} /></td>
+                    <td className="num whitespace-nowrap px-2 py-2.5">
+                      {Number(a.litros || 0).toLocaleString("pt-BR")}
+                    </td>
+                    <td className="num whitespace-nowrap px-2 py-2.5 font-semibold">
+                      {centavos(a.valor_total_centavos)}
+                    </td>
+                    <td className="px-2 py-2.5">
+                      <Anexos a={a} onAbrir={abrir} />
+                    </td>
+                    <td className="px-2 py-2.5">
+                      <AcaoAbast
+                        a={a}
+                        onComprovante={() =>
+                          setAlvo({
+                            tipo: "abastecimento",
+                            id: a.id,
+                            titulo: `Abastecimento ${a.local || ""} ${data(a.data)}`.trim(),
+                            valor: centavos(a.valor_total_centavos),
+                          })
+                        }
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -718,6 +1087,7 @@ function Abastecimentos() {
         </>
       )}
 
+      <DocumentoDialog path={documento} onClose={() => setDocumento(null)} />
       <ComprovanteDialog alvo={alvo} onClose={() => setAlvo(null)} />
     </div>
   );
@@ -735,7 +1105,14 @@ function Anexos({ a, onAbrir }: { a: Abast; onAbrir: (id: string, tipo: string) 
     <div className="flex flex-wrap gap-1">
       {itens.map((i) =>
         i.tem ? (
-          <button key={i.tipo} type="button" onClick={() => onAbrir(a.id, i.tipo)} className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-background px-1.5 py-1 text-[10px] font-medium leading-none text-foreground/80 hover:bg-surface-2" title={`Abrir ${i.label}`} aria-label={`Abrir ${i.label}`}>
+          <button
+            key={i.tipo}
+            type="button"
+            onClick={() => onAbrir(a.id, i.tipo)}
+            className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-background px-1.5 py-1 text-[10px] font-medium leading-none text-foreground/80 hover:bg-surface-2"
+            title={`Abrir ${i.label}`}
+            aria-label={`Abrir ${i.label}`}
+          >
             {i.tipo === "comanda" ? <ClipboardList className="size-3 shrink-0 text-sky" /> : null}
             {i.tipo === "nota" ? <FileText className="size-3 shrink-0 text-destructive" /> : null}
             {i.tipo === "boleto" ? <Download className="size-3 shrink-0 text-warning" /> : null}
@@ -749,28 +1126,15 @@ function Anexos({ a, onAbrir }: { a: Abast; onAbrir: (id: string, tipo: string) 
 
 function SolicitarBaixa({ id, titulo }: { id: string; titulo: string }) {
   const input = useRef<HTMLInputElement>(null);
-  const qc = useQueryClient();
-  const [enviando, setEnviando] = useState(false);
-
+  const { upload, enviando } = useUploadComprovante();
   async function enviar(arquivo: File) {
-    if (arquivo.size > 10 * 1024 * 1024) {
-      toast.error("Arquivo acima de 10 MB");
-      return;
-    }
-    setEnviando(true);
     try {
-      const fd = new FormData();
-      fd.set("tipo", "rateio");
-      fd.set("referencia_id", id);
-      fd.set("observacao", "");
-      fd.set("arquivo", arquivo);
-      await api("comprovantes", { method: "POST", body: fd });
-      toast.success("Baixa solicitada", { description: `${titulo} aguarda conferência da Share Brasil.` });
-      await qc.invalidateQueries({ queryKey: ["baixas"] });
+      await upload({ arquivo, tipo: "rateio", id });
+      toast.success("Baixa solicitada", {
+        description: `${titulo} aguarda conferência da Share Brasil.`,
+      });
     } catch (e) {
-      toast.error(mensagemErro(e));
-    } finally {
-      setEnviando(false);
+      toast.error(e instanceof Error && !("code" in e) ? e.message : mensagemErro(e));
     }
   }
 
@@ -779,7 +1143,7 @@ function SolicitarBaixa({ id, titulo }: { id: string; titulo: string }) {
       <input
         ref={input}
         type="file"
-        accept="application/pdf,image/jpeg,image/png,image/webp"
+        accept={COMPROVANTE_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const arquivo = e.target.files?.[0];
@@ -801,43 +1165,77 @@ function SolicitarBaixa({ id, titulo }: { id: string; titulo: string }) {
 }
 
 function AcaoAbast({ a, onComprovante }: { a: Abast; onComprovante: () => void }) {
-  const status = PAGO.has(String(a.status || "").trim().toUpperCase()) ? "PAGO" : "PENDENTE";
+  const status = estaPago(
+    String(a.status || "")
+      .trim()
+      .toUpperCase(),
+  )
+    ? "PAGO"
+    : "PENDENTE";
   return (
     <div className="flex items-center gap-1.5 whitespace-nowrap">
       <StatusBadge status={status} />
-      {status === "PENDENTE" && (a.baixa_solicitada ? (
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-success/10 text-success" title="Comprovante enviado; aguardando baixa" aria-label="Comprovante enviado; aguardando baixa">
-          <CheckCircle2 className="size-3.5" />
-        </span>
-      ) : (
-        <button type="button" onClick={onComprovante} className="grid size-7 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary transition hover:bg-primary/20" title="Enviar comprovante e solicitar baixa" aria-label="Enviar comprovante e solicitar baixa">
-          <Upload className="size-3.5" />
-        </button>
-      ))}
+      {status === "PENDENTE" &&
+        (a.baixa_solicitada ? (
+          <span
+            className="grid size-7 shrink-0 place-items-center rounded-lg bg-success/10 text-success"
+            title="Comprovante enviado; aguardando baixa"
+            aria-label="Comprovante enviado; aguardando baixa"
+          >
+            <CheckCircle2 className="size-3.5" />
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={onComprovante}
+            className="grid size-7 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary transition hover:bg-primary/20"
+            title="Enviar comprovante e solicitar baixa"
+            aria-label="Enviar comprovante e solicitar baixa"
+          >
+            <Upload className="size-3.5" />
+          </button>
+        ))}
     </div>
   );
 }
 
-function AbastCard({ a, onComprovante, onAbrir }: { a: Abast; onComprovante: () => void; onAbrir: (id: string, tipo: string) => void }) {
+function AbastCard({
+  a,
+  onComprovante,
+  onAbrir,
+}: {
+  a: Abast;
+  onComprovante: () => void;
+  onAbrir: (id: string, tipo: string) => void;
+}) {
   return (
     <li className="panel space-y-2 p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{data(a.data)} · {a.fornecedor || "Fornecedor —"}</p>
-          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{a.matricula_registro || "Aeronave —"}</p>
+          <p className="truncate text-sm font-semibold">
+            {data(a.data)} · {a.fornecedor || "Fornecedor —"}
+          </p>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+            {a.matricula_registro || "Aeronave —"}
+          </p>
         </div>
         <AcaoAbast a={a} onComprovante={onComprovante} />
       </div>
       {a.voo_data ? (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Plane className="size-3.5 shrink-0 text-primary" />
-          Voo {data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}{a.voo_numero ? ` · ${a.voo_numero}` : ""}
+          Voo {data(a.voo_data)} · {a.voo_origem} → {a.voo_destino}
+          {a.voo_numero ? ` · ${a.voo_numero}` : ""}
         </p>
       ) : null}
       <div className="flex items-center gap-2 text-xs">
         <span className="text-muted-foreground">{a.tipo_combustivel || "—"}</span>
-        <span className="num text-muted-foreground">{Number(a.litros || 0).toLocaleString("pt-BR")} L</span>
-        <span className="num ml-auto text-sm font-semibold">{reais(a.valor_total)}</span>
+        <span className="num text-muted-foreground">
+          {Number(a.litros || 0).toLocaleString("pt-BR")} L
+        </span>
+        <span className="num ml-auto text-sm font-semibold">
+          {centavos(a.valor_total_centavos)}
+        </span>
       </div>
       {a.local && <p className="text-xs text-muted-foreground">Local: {a.local}</p>}
       <Anexos a={a} onAbrir={onAbrir} />

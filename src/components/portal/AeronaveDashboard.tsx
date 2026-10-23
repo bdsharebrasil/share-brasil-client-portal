@@ -1,3 +1,4 @@
+import { hojeBrasilia, TIME_ZONE, usePortalClock } from "@/lib/clock";
 import {
   useEffect,
   useId,
@@ -42,31 +43,29 @@ import {
 import { ApiError, mensagemErro } from "@/lib/api";
 import { centavos, data as formatData, horas } from "@/lib/format";
 import { useAeronaveDashboard, useContexto } from "@/lib/queries";
-import type {
-  AeronaveDashboard as DashboardData,
-} from "@/lib/portal-types";
+import type { AeronaveDashboard as DashboardData } from "@/lib/portal-types";
 import { Route } from "@/routes/_portal.aeronave";
 
 type Tab = "panorama" | "projecao";
 type IconType = typeof Gauge;
-const anoAtual = new Date().getFullYear();
-const anos = Array.from({ length: 6 }, (_, index) => anoAtual - index);
+const anoAtual = () => Number(hojeBrasilia().slice(0, 4));
+
 const numero = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const percentual = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const MIN_HOURS = 1;
 const MAX_HOURS = 45;
-const clampHours = (value: number) =>
-  Math.max(MIN_HOURS, Math.min(MAX_HOURS, Math.round(value)));
+const clampHours = (value: number) => Math.max(MIN_HOURS, Math.min(MAX_HOURS, Math.round(value)));
 
 export function AeronaveDashboard() {
-  const { tab = "panorama", ano = anoAtual } = Route.useSearch();
+  usePortalClock();
+  const anos = Array.from({ length: 6 }, (_, index) => anoAtual() - index);
+  const { tab = "panorama", ano = anoAtual() } = Route.useSearch();
   const navigate = Route.useNavigate();
   const contextoQuery = useContexto();
   const participacoes = contextoQuery.data?.participacoes ?? [];
   const [aeronaveSelecionada, setAeronaveSelecionada] = useState("");
   const aeronaveId =
-    participacoes.find((item) => item.aeronave_id === aeronaveSelecionada)
-      ?.aeronave_id ??
+    participacoes.find((item) => item.aeronave_id === aeronaveSelecionada)?.aeronave_id ??
     participacoes[0]?.aeronave_id ??
     "";
   const dashboard = useAeronaveDashboard(aeronaveId, ano);
@@ -110,9 +109,7 @@ export function AeronaveDashboard() {
                   <select
                     aria-label="Selecionar aeronave"
                     value={aeronaveId}
-                    onChange={(event) =>
-                      setAeronaveSelecionada(event.target.value)
-                    }
+                    onChange={(event) => setAeronaveSelecionada(event.target.value)}
                   >
                     {participacoes.map((item) => (
                       <option key={item.aeronave_id} value={item.aeronave_id}>
@@ -145,11 +142,7 @@ export function AeronaveDashboard() {
           </div>
         </div>
 
-        <div
-          className="ad-segments"
-          role="tablist"
-          aria-label="Visões da aeronave"
-        >
+        <div className="ad-segments" role="tablist" aria-label="Visões da aeronave">
           {(
             [
               { value: "panorama", label: "Panorama", icon: Gauge },
@@ -170,9 +163,7 @@ export function AeronaveDashboard() {
               tabIndex={tab === value ? 0 : -1}
               onClick={() => setTab(value)}
               onKeyDown={(event) => {
-                if (
-                  ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
-                ) {
+                if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
                   event.preventDefault();
                   const next =
                     event.key === "Home"
@@ -221,8 +212,7 @@ export function AeronaveDashboard() {
               icon={Gauge}
               title="Não foi possível carregar os indicadores."
               text={
-                dashboard.error instanceof ApiError &&
-                dashboard.error.status === 404
+                dashboard.error instanceof ApiError && dashboard.error.status === 404
                   ? "Esta aeronave não está vinculada ao seu acesso."
                   : mensagemErro(dashboard.error)
               }
@@ -308,28 +298,18 @@ function Panorama({ data, year }: { data: DashboardData; year: number }) {
     stats.etapasRegistradas > 0
       ? Math.round(stats.custoTotalCentavos / stats.etapasRegistradas)
       : 0;
-  const showForecast = year === anoAtual;
+  const showForecast = year === anoAtual();
   const elapsedDays = Math.max(
     1,
-    Math.ceil((Date.now() - new Date(year, 0, 1).getTime()) / 86_400_000) + 1,
+    Math.ceil((Date.parse(`${hojeBrasilia()}T00:00:00Z`) - Date.UTC(year, 0, 1)) / 86_400_000) + 1,
   );
-  const totalDays = new Date(year, 2, 0).getDate() === 29 ? 366 : 365;
-  const factor = showForecast
-    ? totalDays / Math.min(elapsedDays, totalDays)
-    : 1;
+  const totalDays = new Date(Date.UTC(year, 2, 0, 12)).getUTCDate() === 29 ? 366 : 365;
+  const factor = showForecast ? totalDays / Math.min(elapsedDays, totalDays) : 1;
   const forecastFlights = stats.etapasRegistradas * factor;
   const forecastCost =
-    forecastFlights > 0
-      ? Math.round((stats.custoTotalCentavos * factor) / forecastFlights)
-      : 0;
-  const destinationMax = Math.max(
-    1,
-    ...data.destinosMaisVisitados.map((item) => item.quantidade),
-  );
-  const categoryMax = Math.max(
-    1,
-    ...data.categorias.map((item) => item.valorCentavos),
-  );
+    forecastFlights > 0 ? Math.round((stats.custoTotalCentavos * factor) / forecastFlights) : 0;
+  const destinationMax = Math.max(1, ...data.destinosMaisVisitados.map((item) => item.quantidade));
+  const categoryMax = Math.max(1, ...data.categorias.map((item) => item.valorCentavos));
 
   return (
     <div className="ad-stack">
@@ -413,26 +393,21 @@ function Panorama({ data, year }: { data: DashboardData; year: number }) {
             title="Destinos mais visitados"
             subtitle="Destinos fora da base da aeronave."
             action={
-              <span className="ad-pill">
-                TOP {Math.min(5, data.destinosMaisVisitados.length)}
-              </span>
+              <span className="ad-pill">TOP {Math.min(5, data.destinosMaisVisitados.length)}</span>
             }
           />
           {data.destinosMaisVisitados.length ? (
             <ol className="ad-destinations">
               {data.destinosMaisVisitados.slice(0, 5).map((item, index) => (
                 <li key={item.destino}>
-                  <span
-                    className={`ad-rank ${index === 0 ? "ad-rank--first" : ""}`}
-                  >
+                  <span className={`ad-rank ${index === 0 ? "ad-rank--first" : ""}`}>
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <div>
                     <div className="ad-destination-label">
                       <strong>{item.destino}</strong>
                       <span>
-                        {item.quantidade}{" "}
-                        {item.quantidade === 1 ? "etapa" : "etapas"}
+                        {item.quantidade} {item.quantidade === 1 ? "etapa" : "etapas"}
                       </span>
                     </div>
                     <div className="ad-track">
@@ -488,20 +463,14 @@ function Panorama({ data, year }: { data: DashboardData; year: number }) {
   );
 }
 
-function MonthlyCostChart({
-  data,
-  year,
-}: {
-  data: DashboardData;
-  year: number;
-}) {
+function MonthlyCostChart({ data, year }: { data: DashboardData; year: number }) {
   const gradientId = `ad-cost-${useId().replace(/:/g, "")}`;
   const series = useMemo(
     () =>
       data.mensal.map((item) => ({
         ...item,
-        rotulo: new Date(`${item.mes}-15T12:00:00`)
-          .toLocaleDateString("pt-BR", { month: "short" })
+        rotulo: new Date(`${item.mes}-15T12:00:00Z`)
+          .toLocaleDateString("pt-BR", { month: "short", timeZone: TIME_ZONE })
           .replace(".", ""),
       })),
     [data.mensal],
@@ -512,8 +481,7 @@ function MonthlyCostChart({
       data.mensal[0]?.mes ??
       "",
   );
-  const selected =
-    series.find((item) => item.mes === selectedMonth) ?? series.at(-1);
+  const selected = series.find((item) => item.mes === selectedMonth) ?? series.at(-1);
   const hasCosts = series.some((item) => item.custoHoraCentavos > 0);
   return (
     <section className="ad-card ad-chart-card">
@@ -528,9 +496,7 @@ function MonthlyCostChart({
           <div className="ad-chart-summary">
             <output aria-live="polite">
               <span>Custo por hora · {selected?.rotulo || "—"}</span>
-              <strong>
-                {selected ? centavos(selected.custoHoraCentavos) : "—"}
-              </strong>
+              <strong>{selected ? centavos(selected.custoHoraCentavos) : "—"}</strong>
             </output>
             <label className="ad-select-wrap ad-month-select">
               <select
@@ -549,21 +515,14 @@ function MonthlyCostChart({
           </div>
           <div className="ad-chart">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={series}
-                margin={{ top: 12, right: 6, bottom: 0, left: -14 }}
-              >
+              <AreaChart data={series} margin={{ top: 12, right: 6, bottom: 0, left: -14 }}>
                 <defs>
                   <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#79b8ff" stopOpacity={0.3} />
                     <stop offset="95%" stopColor="#79b8ff" stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid
-                  stroke="#26354a"
-                  strokeDasharray="3 5"
-                  vertical={false}
-                />
+                <CartesianGrid stroke="#26354a" strokeDasharray="3 5" vertical={false} />
                 <XAxis
                   dataKey="rotulo"
                   tick={{ fill: "#91a3bb", fontSize: 10 }}
@@ -576,9 +535,7 @@ function MonthlyCostChart({
                   axisLine={false}
                   tickLine={false}
                   width={73}
-                  tickFormatter={(value: number) =>
-                    centavos(value).replace(",00", "")
-                  }
+                  tickFormatter={(value: number) => centavos(value).replace(",00", "")}
                 />
                 <Tooltip
                   contentStyle={{
@@ -590,13 +547,8 @@ function MonthlyCostChart({
                   }}
                   itemStyle={{ color: "#b3d7ff" }}
                   cursor={{ stroke: "#91bfff", strokeDasharray: "4 4" }}
-                  formatter={(value) => [
-                    centavos(Number(value)),
-                    "Custo / hora",
-                  ]}
-                  labelFormatter={(label) =>
-                    String(label).toLocaleUpperCase("pt-BR")
-                  }
+                  formatter={(value) => [centavos(Number(value)), "Custo / hora"]}
+                  labelFormatter={(label) => String(label).toLocaleUpperCase("pt-BR")}
                 />
                 <Area
                   type="monotone"
@@ -628,11 +580,7 @@ function MonthlyCostChart({
 function UsageBalance({ usage }: { usage: DashboardData["usoCota"] }) {
   const exceeded = usage.diferencaPontos > 1;
   const below = usage.diferencaPontos < -1;
-  const status = exceeded
-    ? "Uso acima da cota"
-    : below
-      ? "Uso abaixo da cota"
-      : "Uso equilibrado";
+  const status = exceeded ? "Uso acima da cota" : below ? "Uso abaixo da cota" : "Uso equilibrado";
   return (
     <section className="ad-card">
       <SectionHeading
@@ -672,9 +620,7 @@ function UsageBalance({ usage }: { usage: DashboardData["usoCota"] }) {
         </div>
         <div>
           <dt>Diferença</dt>
-          <dd
-            className={exceeded ? "ad-tone-gold" : below ? "ad-tone-mint" : ""}
-          >
+          <dd className={exceeded ? "ad-tone-gold" : below ? "ad-tone-mint" : ""}>
             {usage.diferencaPontos > 0 ? "+" : ""}
             {percentual.format(usage.diferencaPontos)} <small>p.p.</small>
           </dd>
@@ -687,8 +633,8 @@ function UsageBalance({ usage }: { usage: DashboardData["usoCota"] }) {
           <ChevronDown size={14} aria-hidden="true" />
         </summary>
         <p>
-          Considera o cotista identificado nos lançamentos do diário de bordo.
-          Voos sem cotista identificado não são atribuídos.
+          Considera o cotista identificado nos lançamentos do diário de bordo. Voos sem cotista
+          identificado não são atribuídos.
         </p>
       </details>
     </section>
@@ -729,11 +675,7 @@ function BalanceLine({
   );
 }
 
-function LongestFlight({
-  flight,
-}: {
-  flight: DashboardData["estatisticas"]["vooMaisLongo"];
-}) {
+function LongestFlight({ flight }: { flight: DashboardData["estatisticas"]["vooMaisLongo"] }) {
   return (
     <section className="ad-card ad-longest">
       <SectionHeading
@@ -771,13 +713,7 @@ function LongestFlight({
   );
 }
 
-function HoursStepper({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-}) {
+function HoursStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   const id = useId();
   // O rascunho pode ficar vazio. Somente valores válidos atualizam os cálculos.
   const [draft, setDraft] = useState(String(value));
@@ -786,8 +722,7 @@ function HoursStepper({
   }, [value]);
   const commit = () => {
     const parsed = Number(draft);
-    const next =
-      draft.trim() && Number.isFinite(parsed) ? clampHours(parsed) : value;
+    const next = draft.trim() && Number.isFinite(parsed) ? clampHours(parsed) : value;
     setDraft(String(next));
     onChange(next);
   };
@@ -830,8 +765,7 @@ function HoursStepper({
               if (!/^\d{0,3}$/.test(raw)) return;
               setDraft(raw);
               const parsed = Number(raw);
-              if (raw !== "" && parsed >= MIN_HOURS && parsed <= MAX_HOURS)
-                onChange(parsed);
+              if (raw !== "" && parsed >= MIN_HOURS && parsed <= MAX_HOURS) onChange(parsed);
             }}
             onBlur={commit}
             onKeyDown={(event) => {
@@ -886,19 +820,16 @@ function buildProjection(data: DashboardData): {
   rows: ProjectionRow[];
   noCosts: boolean;
 } {
-  const months =
-    data.ano === anoAtual ? Math.max(1, new Date().getMonth() + 1) : 12;
+  const months = data.ano === anoAtual() ? Math.max(1, Number(hojeBrasilia().slice(5, 7))) : 12;
   const costs = data.projecaoCustos;
   const fixedMonthly = costs.fixoCentavos / months;
   const flownHours = data.estatisticas.horas;
   const variableHourly =
     flownHours > 0
-      ? (costs.variavelPorVooCentavos + costs.variavelPorHoraCentavos) /
-        flownHours
+      ? (costs.variavelPorVooCentavos + costs.variavelPorHoraCentavos) / flownHours
       : 0;
   const extraHourly = flownHours > 0 ? costs.extraCentavos / flownHours : 0;
-  const fuelHourly =
-    flownHours > 0 ? costs.combustivelCentavos / flownHours : 0;
+  const fuelHourly = flownHours > 0 ? costs.combustivelCentavos / flownHours : 0;
   const rows = Array.from({ length: MAX_HOURS }, (_, index) => {
     const hours = index + 1;
     const fixedPerHour = fixedMonthly / hours;
@@ -935,9 +866,7 @@ function CostProjection({ data }: { data: DashboardData }) {
   const selected = projection.rows[target - 1]!;
   const base = projection.rows[0]!;
   const savings =
-    base.hourlyCost > 0
-      ? Math.max(0, (1 - selected.hourlyCost / base.hourlyCost) * 100)
-      : 0;
+    base.hourlyCost > 0 ? Math.max(0, (1 - selected.hourlyCost / base.hourlyCost) * 100) : 0;
   const id = useId();
   return (
     <div className="ad-stack">
@@ -953,10 +882,7 @@ function CostProjection({ data }: { data: DashboardData }) {
               <br />
               <span>Outra perspectiva de custo.</span>
             </h2>
-            <p>
-              Ajuste as horas mensais e veja como o custo fixo se distribui na
-              sua operação.
-            </p>
+            <p>Ajuste as horas mensais e veja como o custo fixo se distribui na sua operação.</p>
           </div>
           <HoursStepper value={target} onChange={setTarget} />
         </div>
@@ -994,35 +920,25 @@ function CostProjection({ data }: { data: DashboardData }) {
         </div>
         {projection.noCosts ? (
           <p className="ad-notice" role="status">
-            Ainda não há custos classificados para esta cota. Os resultados
-            ficarão zerados até que existam lançamentos.
+            Ainda não há custos classificados para esta cota. Os resultados ficarão zerados até que
+            existam lançamentos.
           </p>
         ) : data.estatisticas.horas <= 0 ? (
           <p className="ad-notice" role="status">
-            Ainda não há horas registradas para calcular as parcelas variáveis.
-            A projeção mostra apenas os custos fixos disponíveis.
+            Ainda não há horas registradas para calcular as parcelas variáveis. A projeção mostra
+            apenas os custos fixos disponíveis.
           </p>
         ) : (
           <dl className="ad-projection-base">
-            <ProjectionSummary
-              label="Fixo por mês"
-              value={centavos(projection.fixedMonthly)}
-            />
+            <ProjectionSummary label="Fixo por mês" value={centavos(projection.fixedMonthly)} />
             <ProjectionSummary
               label="Variável por hora"
               value={centavos(projection.variableHourly)}
             />
-            <ProjectionSummary
-              label="Extra por hora"
-              value={centavos(projection.extraHourly)}
-            />
+            <ProjectionSummary label="Extra por hora" value={centavos(projection.extraHourly)} />
             <ProjectionSummary
               label="Combustível por hora"
-              value={
-                projection.fuelHourly > 0
-                  ? centavos(projection.fuelHourly)
-                  : "Sem referência"
-              }
+              value={projection.fuelHourly > 0 ? centavos(projection.fuelHourly) : "Sem referência"}
             />
           </dl>
         )}
@@ -1057,9 +973,7 @@ function CostProjection({ data }: { data: DashboardData }) {
           key={`index-${target}`}
           icon={Fuel}
           label="Índice vs. combustível"
-          value={
-            selected.index !== null ? `${numero.format(selected.index)}×` : "—"
-          }
+          value={selected.index !== null ? `${numero.format(selected.index)}×` : "—"}
           hint={
             selected.index !== null
               ? "Custo por hora dividido pelo combustível por hora"
@@ -1072,13 +986,7 @@ function CostProjection({ data }: { data: DashboardData }) {
         title="Projeção de custo"
         subtitle="Compare como os componentes por hora mudam em cada cenário."
         icon={Wallet}
-        columns={[
-          "Horas / mês",
-          "Fixo / hora",
-          "Variável / hora",
-          "Extra / hora",
-          "Total / hora",
-        ]}
+        columns={["Horas / mês", "Fixo / hora", "Variável / hora", "Extra / hora", "Total / hora"]}
         rows={projection.rows.map((row) => [
           String(row.hours),
           centavos(row.fixedPerHour),
@@ -1093,13 +1001,7 @@ function CostProjection({ data }: { data: DashboardData }) {
         title="Índice de custo"
         subtitle="Compare o custo operacional com o combustível médio por hora."
         icon={Fuel}
-        columns={[
-          "Horas / mês",
-          "Combustível / hora",
-          "Custo / hora",
-          "Total / mês",
-          "Índice",
-        ]}
+        columns={["Horas / mês", "Combustível / hora", "Custo / hora", "Total / mês", "Índice"]}
         rows={projection.rows.map((row) => [
           String(row.hours),
           projection.fuelHourly > 0 ? centavos(row.fuelHourly) : "—",
@@ -1116,11 +1018,10 @@ function CostProjection({ data }: { data: DashboardData }) {
           <ChevronDown size={16} aria-hidden="true" />
         </summary>
         <p>
-          Estimativa informativa, sem valor de orçamento ou cobrança. O custo
-          fixo usa a média mensal dos rateios classificados como fixos. Os
-          custos variáveis e extras são divididos pelas horas registradas no
-          período. O índice é a razão entre o custo operacional por hora e o
-          combustível médio por hora. Base de cálculo: {data.ano}.
+          Estimativa informativa, sem valor de orçamento ou cobrança. O custo fixo usa a média
+          mensal dos rateios classificados como fixos. Os custos variáveis e extras são divididos
+          pelas horas registradas no período. O índice é a razão entre o custo operacional por hora
+          e o combustível médio por hora. Base de cálculo: {data.ano}.
         </p>
       </details>
     </div>
@@ -1193,27 +1094,17 @@ function ProjectionTable({
       chip.offsetLeft + chip.offsetWidth > strip.scrollLeft + strip.clientWidth
     )
       strip.scrollTo({
-        left: Math.max(
-          0,
-          chip.offsetLeft - strip.clientWidth / 2 + chip.offsetWidth / 2,
-        ),
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
+        left: Math.max(0, chip.offsetLeft - strip.clientWidth / 2 + chip.offsetWidth / 2),
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       });
   }, [target]);
   return (
-    <section
-      className="ad-card ad-projection-table"
-      aria-labelledby={`${id}-title`}
-    >
+    <section className="ad-card ad-projection-table" aria-labelledby={`${id}-title`}>
       <SectionHeading
         icon={Icon}
         title={title}
         subtitle={subtitle}
-        action={
-          <span className="ad-pill ad-pill--blue">{rows.length} cenários</span>
-        }
+        action={<span className="ad-pill ad-pill--blue">{rows.length} cenários</span>}
       />
       <h3 id={`${id}-title`} className="ad-sr-only">
         {title}: comparação de cenários
@@ -1270,18 +1161,14 @@ function ProjectionTable({
           {selected.slice(1).map((cell, index) => (
             <div
               key={columns[index + 1]}
-              className={
-                index === selected.length - 2 ? "ad-mobile-value--total" : ""
-              }
+              className={index === selected.length - 2 ? "ad-mobile-value--total" : ""}
             >
               <dt>{columns[index + 1]}</dt>
               <dd>{cell}</dd>
             </div>
           ))}
         </dl>
-        <p className="ad-footnote">
-          Deslize os cenários ou use as setas para comparar.
-        </p>
+        <p className="ad-footnote">Deslize os cenários ou use as setas para comparar.</p>
       </div>
       <div
         className="ad-table-scroll"
@@ -1291,8 +1178,7 @@ function ProjectionTable({
       >
         <table>
           <caption className="ad-sr-only">
-            {title}. Selecione as horas na primeira coluna para atualizar a
-            projeção.
+            {title}. Selecione as horas na primeira coluna para atualizar a projeção.
           </caption>
           <thead>
             <tr>
@@ -1386,15 +1272,7 @@ function ForecastValue({
   );
 }
 
-function InlineEmpty({
-  icon: Icon,
-  title,
-  text,
-}: {
-  icon: IconType;
-  title: string;
-  text: string;
-}) {
+function InlineEmpty({ icon: Icon, title, text }: { icon: IconType; title: string; text: string }) {
   return (
     <div className="ad-inline-empty">
       <Icon size={26} aria-hidden="true" />

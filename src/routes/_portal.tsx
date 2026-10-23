@@ -21,13 +21,15 @@ import {
   X,
 } from "lucide-react";
 import icon from "@/assets/share-icon.png";
+import { api, ApiError, ensureSession, mensagemErro } from "@/lib/api";
+import { toast } from "sonner";
 import { getSession, setSession } from "@/lib/session";
 import { nomeCliente, useContexto, usePortalMe } from "@/lib/queries";
 
 export const Route = createFileRoute("/_portal")({
   ssr: false,
-  beforeLoad: () => {
-    if (!getSession()) throw redirect({ to: "/" });
+  beforeLoad: async () => {
+    if (!(await ensureSession())) throw redirect({ to: "/" });
   },
   component: PortalLayout,
 });
@@ -100,6 +102,13 @@ function PortalLayout() {
   }, [identity]);
 
   async function sair() {
+    try {
+      await api("logout", { method: "POST" });
+    } catch (error) {
+      toast.error(mensagemErro(error));
+      // Sem resposta do proxy, não há confirmação de remoção do cookie httpOnly.
+      if (!(error instanceof ApiError) || error.code !== "logout_nao_confirmado") return;
+    }
     await qc.cancelQueries();
     qc.clear();
     setSession(null);

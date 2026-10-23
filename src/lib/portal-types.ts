@@ -30,7 +30,7 @@ export type Despesa = {
   categoria_nome: string | null;
   valor_rateado_centavos: number;
   valor_pago_real_centavos: number;
-  status: "PAGO" | "EM_ABERTO";
+  status: string;
   tipo: "CLIENTE" | "HOLDING";
   matricula_registro: string | null;
 };
@@ -228,8 +228,8 @@ export type Abastecimento = {
   numero_comanda: string | null;
   numero_nf: string | null;
   litros: number | null;
-  valor_unitario: number | null;
-  valor_total: number | null;
+  valor_unitario_centavos: number | null;
+  valor_total_centavos: number | null;
   status: string | null;
   forma_pagamento: string | null;
   data_vencimento_boleto: string | null;

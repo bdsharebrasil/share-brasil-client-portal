@@ -1,3 +1,5 @@
+import { estaPago } from "@/lib/financeiro";
+import { usePortalClock } from "@/lib/clock";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
@@ -33,6 +35,7 @@ export const Route = createFileRoute("/_portal/inicio")({
 });
 
 function Inicio() {
+  usePortalClock();
   const { data: identity } = usePortalMe();
   const user = identity?.user;
   const podeVer = (feature: "agendamento" | "financeiro" | "aeronave" | "manutencao") =>
@@ -50,7 +53,7 @@ function Inicio() {
   const pendentes = useMemo(
     () =>
       (fin?.despesas ?? [])
-        .filter((d) => d.status !== "PAGO")
+        .filter((d) => !estaPago(d.status))
         .sort((a, b) =>
           String(a.data_vencimento || "9").localeCompare(String(b.data_vencimento || "9")),
         ),

@@ -1,14 +1,22 @@
+import { agora, hojeBrasilia, TIME_ZONE } from "./clock";
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const brlCompact = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 });
+const brlCompact = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
 export const centavos = (v: unknown) => brl.format(Number(v || 0) / 100);
-export const reais = (v: unknown) => brl.format(Number(v || 0));
 export const compactoCentavos = (v: unknown) => brlCompact.format(Number(v || 0) / 100);
 
-export function data(value: unknown, opts: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit", year: "numeric" }) {
+export function data(
+  value: unknown,
+  opts: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit", year: "numeric" },
+) {
   const s = String(value || "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "—";
-  return new Date(`${s}T12:00:00`).toLocaleDateString("pt-BR", opts);
+  return new Date(`${s}T12:00:00Z`).toLocaleDateString("pt-BR", { ...opts, timeZone: TIME_ZONE });
 }
 
 export function hora(value: unknown) {
@@ -57,16 +65,22 @@ export function horas(value: unknown) {
 
 export function mesLabel(ym: string, long = false) {
   const [y = 2000, m = 1] = ym.split("-").map(Number);
-  const d = new Date(y, m - 1, 1);
-  return d.toLocaleDateString("pt-BR", { month: long ? "long" : "short", year: long ? "numeric" : "2-digit" }).replace(".", "");
+  const d = new Date(Date.UTC(y, m - 1, 1, 12));
+  return d
+    .toLocaleDateString("pt-BR", {
+      month: long ? "long" : "short",
+      year: long ? "numeric" : "2-digit",
+      timeZone: TIME_ZONE,
+    })
+    .replace(".", "");
 }
 
-export function ultimosMeses(n: number) {
+export function ultimosMeses(n: number, referencia = hojeBrasilia()) {
   const out: string[] = [];
-  const now = new Date();
+  const [year, month] = referencia.split("-").map(Number);
   for (let i = 0; i < n; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+    const d = new Date(Date.UTC(year!, month! - 1 - i, 1, 12));
+    out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
   }
   return out;
 }
@@ -74,16 +88,22 @@ export function ultimosMeses(n: number) {
 export const mesAtual = (): string => ultimosMeses(1)[0] ?? "";
 
 export function saudacao() {
-  const h = new Date().getHours();
+  const h = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: TIME_ZONE,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(agora()),
+  );
   return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
 }
 
 export function diasAte(value: unknown) {
   const s = String(value || "").slice(0, 10);
-  if (!s) return null;
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-  return Math.round((new Date(`${s}T00:00:00`).getTime() - hoje.getTime()) / 86_400_000);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const valueMs = Date.parse(`${s}T00:00:00Z`);
+  if (!Number.isFinite(valueMs)) return null;
+  return Math.round((valueMs - Date.parse(`${hojeBrasilia()}T00:00:00Z`)) / 86_400_000);
 }
 
 export function imagemAeronave(url: unknown) {

@@ -10,44 +10,31 @@ export type PortalUser = {
   principal_id: string | null;
   permissoes: Array<"agendamento" | "financeiro" | "aeronave" | "manutencao"> | null;
 };
-
-export type PortalSession = { token: string; expires_at: string; user: PortalUser };
-
-const KEY = "share-portal-session";
+export type PortalSession = { expires_at?: string; user: PortalUser };
 const listeners = new Set<() => void>();
-let cache: PortalSession | null | undefined;
-
-function read(): PortalSession | null {
-  if (typeof window === "undefined") return null;
-  if (cache !== undefined) return cache;
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    const parsed = raw ? (JSON.parse(raw) as PortalSession) : null;
-    cache = parsed && Date.parse(parsed.expires_at) > Date.now() ? parsed : null;
-  } catch {
-    cache = null;
-  }
+let cache: PortalSession | null = null;
+export function getSession() {
   return cache;
 }
-
-export function getSession() {
-  return read();
-}
-
 export function setSession(session: PortalSession | null) {
   cache = session;
-  if (session) window.localStorage.setItem(KEY, JSON.stringify(session));
-  else window.localStorage.removeItem(KEY);
-  listeners.forEach((l) => l());
+  // Remove o token legado. A sessão nova existe somente no cookie httpOnly.
+  try {
+    window.localStorage.removeItem("share-portal-session");
+  } catch {
+    /* armazenamento bloqueado */
+  }
+  listeners.forEach((fn) => fn());
 }
-
 export function useSession() {
   return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
+    (fn) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
     },
-    read,
+    getSession,
     () => null,
   );
 }

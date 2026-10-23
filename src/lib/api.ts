@@ -1,4 +1,6 @@
 import { getSession, setSession, type PortalSession } from "./session";
+import { syncServerClock } from "./clock";
+import { parseApiResponse } from "./api-schemas";
 
 export class ApiError extends Error {
   constructor(
@@ -10,6 +12,10 @@ export class ApiError extends Error {
 }
 
 const MENSAGENS: Record<string, string> = {
+  resposta_api_invalida:
+    "O servidor retornou dados inválidos. Tente novamente ou contate a Share Brasil.",
+  logout_nao_confirmado:
+    "Você saiu deste aparelho, mas o servidor não confirmou a revogação da sessão.",
   credenciais_invalidas: "Login ou senha incorretos.",
   login_e_senha_obrigatorios: "Informe login e senha.",
   muitas_tentativas: "Muitas tentativas. Aguarde um minuto e tente novamente.",
@@ -46,11 +52,17 @@ export function mensagemErro(error: unknown) {
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const session = getSession();
   const headers = new Headers(init.headers);
-  if (session) headers.set("authorization", `Bearer ${session.token}`);
+  headers.delete("authorization");
   if (init.body && !(init.body instanceof FormData) && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
-  const res = await fetch(`/api/portal/${path}`, { ...init, headers });
+  const res = await fetch(`/api/portal/${path}`, {
+    ...init,
+    headers,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  syncServerClock(res.headers.get("x-portal-time"));
   if (res.status === 401 && session && path !== "login") {
     setSession(null);
     if (typeof window !== "undefined") window.location.href = "/";
@@ -63,16 +75,41 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
         : (body.error ?? `http_${res.status}`);
     throw new ApiError(res.status, code === "Not Found" ? "rota_indisponivel" : code);
   }
-  return (await res.json()) as T;
+  if (res.status === 204) return undefined as T;
+  try {
+    return parseApiResponse(path, await res.json()) as T;
+  } catch {
+    throw new ApiError(502, "resposta_api_invalida");
+  }
 }
 
-export async function apiBlobUrl(path: string) {
-  const session = getSession();
+export async function apiBlob(path: string, signal?: AbortSignal) {
   const res = await fetch(`/api/portal/${path}`, {
-    headers: session ? { authorization: `Bearer ${session.token}` } : {},
+    credentials: "same-origin",
+    cache: "no-store",
+    ...(signal ? { signal } : {}),
   });
+  syncServerClock(res.headers.get("x-portal-time"));
   if (!res.ok) throw new ApiError(res.status, "arquivo_nao_encontrado");
-  return URL.createObjectURL(await res.blob());
+  const blob = await res.blob();
+  if (
+    !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(blob.type.split(";")[0]!)
+  ) {
+    throw new ApiError(415, "tipo_arquivo_nao_permitido");
+  }
+  return blob;
+}
+
+export async function ensureSession() {
+  if (getSession()) return getSession();
+  try {
+    const data = await api<PortalSession>("me");
+    setSession(data);
+    return data;
+  } catch {
+    setSession(null);
+    return null;
+  }
 }
 
 export async function login(login: string, senha: string) {

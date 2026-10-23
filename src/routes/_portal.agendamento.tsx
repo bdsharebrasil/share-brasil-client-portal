@@ -1,12 +1,7 @@
+import { adicionarDias, hojeBrasilia, usePortalClock, TIME_ZONE } from "@/lib/clock";
+import { centavos } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -27,17 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Empty,
-  PageHeader,
-  Skeleton,
-  StatusBadge,
-  Tabs,
-} from "@/components/portal/ui";
-import {
-  SearchableCombobox,
-  type ComboboxItem,
-} from "@/components/ui/searchable-combobox";
+import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/portal/ui";
+import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
 import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
@@ -49,12 +35,7 @@ export const Route = createFileRoute("/_portal/agendamento")({
     const t = s["tab"];
     return {
       tab:
-        t === "historico" ||
-        t === "diario" ||
-        t === "agendar" ||
-        t === "simulador"
-          ? t
-          : undefined,
+        t === "historico" || t === "diario" || t === "agendar" || t === "simulador" ? t : undefined,
     };
   },
   head: () => ({
@@ -91,9 +72,7 @@ function Agendamento() {
           description="Solicite um voo, acompanhe o status e consulte seu diário de bordo."
         />
       )}
-      <div
-        className={`px-4 sm:px-8 ${tab === "simulador" ? "pt-5 sm:pt-7" : ""}`}
-      >
+      <div className={`px-4 sm:px-8 ${tab === "simulador" ? "pt-5 sm:pt-7" : ""}`}>
         <Tabs
           value={tab}
           onChange={(v) => navigate({ search: { tab: v }, replace: true })}
@@ -107,9 +86,7 @@ function Agendamento() {
       </div>
       <div className="px-4 py-5 sm:px-8 sm:py-6">
         {tab === "agendar" && (
-          <NovoAgendamento
-            onDone={() => navigate({ search: { tab: "historico" } })}
-          />
+          <NovoAgendamento onDone={() => navigate({ search: { tab: "historico" } })} />
         )}
         {tab === "historico" && <Historico />}
         {tab === "diario" && <DiarioBordo />}
@@ -118,9 +95,6 @@ function Agendamento() {
     </div>
   );
 }
-
-const iso = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function AerodromoInput({
   label,
@@ -218,9 +192,9 @@ function Contador({
 }
 
 function NovoAgendamento({ onDone }: { onDone: () => void }) {
-  const hoje = new Date();
-  const de = iso(hoje);
-  const ate = iso(new Date(hoje.getTime() + 365 * 86_400_000));
+  usePortalClock();
+  const de = hojeBrasilia();
+  const ate = adicionarDias(de, 365);
   const { data: disp, isLoading } = useDisponibilidade(de, ate);
   const qc = useQueryClient();
   const [aeronave, setAeronave] = useState("");
@@ -240,9 +214,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
     const set = new Set<string>();
     for (const r of disp?.reservas ?? []) {
       if (r.aeronave_id !== aeronaveId) continue;
-      const start = new Date(`${r.data_agendada.slice(0, 10)}T12:00:00`);
-      for (let i = 0; i < (r.dias_duracao || 1); i++)
-        set.add(iso(new Date(start.getTime() + i * 86_400_000)));
+      const start = r.data_agendada.slice(0, 10);
+      for (let i = 0; i < (r.dias_duracao || 1); i++) set.add(adicionarDias(start, i));
     }
     return set;
   }, [disp, aeronaveId]);
@@ -474,12 +447,18 @@ function MobileDatePicker({
   maxDate: string;
   occupied: Set<string>;
 }) {
-  const [month, setMonth] = useState(() => new Date(`${minDate}T12:00:00`));
-  const first = new Date(month.getFullYear(), month.getMonth(), 1, 12),
-    offset = (first.getDay() + 6) % 7;
-  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const title = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(first);
-  const ym = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
+  const [month, setMonth] = useState(() => new Date(`${minDate}T12:00:00Z`));
+  const first = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1, 12)),
+    offset = (first.getUTCDay() + 6) % 7;
+  const days = new Date(
+    Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0, 12),
+  ).getUTCDate();
+  const title = new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: TIME_ZONE,
+  }).format(first);
+  const ym = `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, "0")}`;
   return (
     <div className="rounded-2xl border border-border bg-background/30 p-3 sm:p-4">
       <div className="mb-3 flex items-center justify-between">
@@ -487,7 +466,9 @@ function MobileDatePicker({
           type="button"
           aria-label="Mês anterior"
           disabled={ym <= minDate.slice(0, 7)}
-          onClick={() => setMonth(new Date(first.getFullYear(), first.getMonth() - 1, 1, 12))}
+          onClick={() =>
+            setMonth(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() - 1, 1, 12)))
+          }
           className="grid size-10 place-items-center rounded-xl border border-border disabled:opacity-30"
         >
           <ChevronLeft className="size-4" />
@@ -500,7 +481,9 @@ function MobileDatePicker({
           type="button"
           aria-label="Próximo mês"
           disabled={ym >= maxDate.slice(0, 7)}
-          onClick={() => setMonth(new Date(first.getFullYear(), first.getMonth() + 1, 1, 12))}
+          onClick={() =>
+            setMonth(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1, 12)))
+          }
           className="grid size-10 place-items-center rounded-xl border border-border disabled:opacity-30"
         >
           <ChevronRight className="size-4" />
@@ -519,8 +502,8 @@ function MobileDatePicker({
           <span key={`blank-${i}`} />
         ))}
         {Array.from({ length: days }, (_, i) => {
-          const date = new Date(first.getFullYear(), first.getMonth(), i + 1, 12),
-            key = iso(date),
+          const date = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), i + 1, 12)),
+            key = date.toISOString().slice(0, 10),
             busy = occupied.has(key),
             blocked = key < minDate || key > maxDate || busy,
             active = key === selected;
@@ -553,130 +536,11 @@ type Airport = {
 
 type AirportChoice = Airport & { code: string; name: string };
 
-const simulationMoney = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-  maximumFractionDigits: 0,
-});
-
-function simulationNumber(value: unknown): number {
-  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
-  const raw = String(value ?? "").trim();
-  const normalized = raw.includes(",")
-    ? raw.replace(/\./g, "").replace(",", ".")
-    : raw;
-  const number = Number(normalized);
-  return Number.isFinite(number) ? number : 0;
-}
-
-// Aceita pares decimais e coordenadas DMS. Nunca interpreta DMS como graus decimais.
-function simulationCoordinates(value?: string | null): [number, number] | null {
-  if (!value) return null;
-  const raw = value.trim().toUpperCase();
-  const dms = [
-    ...raw.matchAll(
-      /(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['′]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″]?\s*([NSWE])/g,
-    ),
-  ];
-  const compact = [
-    ...raw.matchAll(/\b(\d{2,3})(\d{2})(\d{2}(?:\.\d+)?)\s*([NSWE])\b/g),
-  ];
-  const matches = dms.length === 2 ? dms : compact;
-  let lat: number | undefined;
-  let lon: number | undefined;
-  if (matches.length === 2) {
-    for (const match of matches) {
-      const degrees = Number(match[1]);
-      const minutes = Number(match[2]);
-      const seconds = Number(match[3]?.replace(",", "."));
-      if (minutes >= 60 || seconds >= 60) return null;
-      const hemisphere = match[4];
-      const coordinate =
-        (degrees + minutes / 60 + seconds / 3600) *
-        (hemisphere === "S" || hemisphere === "W" ? -1 : 1);
-      if (hemisphere === "N" || hemisphere === "S") lat = coordinate;
-      else lon = coordinate;
-    }
-  } else {
-    if (/[NSWE°º'′"″]/.test(raw)) return null;
-    const numbers = raw.match(/[-+]?\d+(?:\.\d+)?/g)?.map(Number);
-    if (numbers?.length !== 2) return null;
-    [lat, lon] = numbers;
-  }
-  if (
-    lat === undefined ||
-    lon === undefined ||
-    !Number.isFinite(lat) ||
-    !Number.isFinite(lon)
-  )
-    return null;
-  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lat, lon] : null;
-}
-
-function simulationDistance(a: [number, number], b: [number, number]): number {
-  const rad = Math.PI / 180;
-  const haversine =
-    Math.sin(((b[0] - a[0]) * rad) / 2) ** 2 +
-    Math.cos(a[0] * rad) *
-      Math.cos(b[0] * rad) *
-      Math.sin(((b[1] - a[1]) * rad) / 2) ** 2;
-  return (
-    3440.065 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, haversine))))
-  );
-}
-
 function simulationDuration(hours: number): string {
   const minutes = Math.max(1, Math.round(hours * 60));
   return minutes < 60
     ? `${minutes} min`
     : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
-}
-
-// Regras do simulador original, mantidas apenas na camada de cálculo.
-function simulationCost(
-  hours: number,
-  distance: number,
-  burn: number,
-  fuelPrice: number,
-  weight: number,
-  category: string,
-): number {
-  const tons =
-    weight > 0
-      ? weight / 1000
-      : category === "JATO"
-        ? 8
-        : category === "TURBOELICE"
-          ? 4
-          : 1.5;
-  const limits = [1, 2, 4, 6, 12, 24, 48, 100, 200, 300];
-  const band = (values: number[]) => {
-    const index = limits.findIndex((limit) => tons <= limit);
-    return values[index < 0 ? values.length - 1 : index] ?? 0;
-  };
-  const crew = ((15_000 * 12) / 400) * hours;
-  const maintenance =
-    (category === "JATO" ? 2_400 : category === "TURBOELICE" ? 1_200 : 600) *
-    hours;
-  const fuel = hours * burn * fuelPrice;
-  const navigation =
-    band([
-      49.91, 71.33, 111.5, 147.69, 295.75, 591.93, 1183.52, 2219.21, 4438.64,
-      8440.09, 10268.96,
-    ]) *
-      Math.max(0.5, distance / 100) +
-    2 *
-      band([
-        6.55, 9.65, 14.82, 23.64, 58.85, 118.21, 176.71, 236.06, 294.93, 369.13,
-        594.32,
-      ]);
-  const airport =
-    2 *
-    band([
-      180.18, 180.18, 218.74, 442.51, 576.34, 1309.08, 3359.24, 3976.47,
-      6490.16, 10245.62, 17124.23,
-    ]);
-  return crew + 375 + maintenance + fuel + navigation + airport;
 }
 
 function useSimulationSearch(value: string) {
@@ -697,7 +561,7 @@ function AirportCombobox({
   label: string;
   value: AirportChoice | null;
   onChange: (value: AirportChoice) => void;
-  excludedCode?: string;
+  excludedCode?: string | undefined;
 }) {
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -709,10 +573,7 @@ function AirportCombobox({
   const debounced = useSimulationSearch(search);
   const query = useQuery({
     queryKey: ["simulador-aerodromos", debounced],
-    queryFn: () =>
-      api<{ aerodromos: Airport[] }>(
-        `aerodromos?q=${encodeURIComponent(debounced)}`,
-      ),
+    queryFn: () => api<{ aerodromos: Airport[] }>(`aerodromos?q=${encodeURIComponent(debounced)}`),
     enabled: open && debounced.length >= 2,
     staleTime: 60_000,
     retry: 1,
@@ -721,9 +582,7 @@ function AirportCombobox({
   const choices = useMemo(() => {
     const unique = new Map<string, AirportChoice>();
     for (const airport of query.data?.aerodromos ?? []) {
-      const code = (airport.designativo_icao || airport.id)
-        .trim()
-        .toUpperCase();
+      const code = (airport.designativo_icao || airport.id).trim().toUpperCase();
       if (code && code !== excludedCode && !unique.has(code)) {
         unique.set(code, {
           ...airport,
@@ -734,10 +593,8 @@ function AirportCombobox({
     }
     return [...unique.values()];
   }, [query.data, excludedCode]);
-  const loading =
-    search.trim().length >= 2 && (pendingSearch || query.isFetching);
-  const visibleChoices =
-    search.trim().length >= 2 && !loading && !query.isError ? choices : [];
+  const loading = search.trim().length >= 2 && (pendingSearch || query.isFetching);
+  const visibleChoices = search.trim().length >= 2 && !loading && !query.isError ? choices : [];
   const activeChoice = visibleChoices[activeIndex];
 
   useEffect(() => {
@@ -745,20 +602,19 @@ function AirportCombobox({
   }, [search, query.data, excludedCode]);
   useEffect(() => {
     if (activeIndex >= 0)
-      document
-        .getElementById(`${id}-option-${activeIndex}`)
-        ?.scrollIntoView({ block: "nearest" });
+      document.getElementById(`${id}-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
   }, [activeIndex, id]);
 
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
+    const trigger = triggerRef.current;
     document.body.style.overflow = "hidden";
     const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
     return () => {
       window.cancelAnimationFrame(frame);
       document.body.style.overflow = previousOverflow;
-      triggerRef.current?.focus({ preventScroll: true });
+      trigger?.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -790,14 +646,10 @@ function AirportCombobox({
         </span>
         <span className="sv-airport-copy">
           <span className="sv-label">{label}</span>
-          <span
-            className={`sv-airport-code ${!value ? "sv-airport-code--empty" : ""}`}
-          >
+          <span className={`sv-airport-code ${!value ? "sv-airport-code--empty" : ""}`}>
             {value?.code || "Selecionar aeroporto"}
           </span>
-          <span className="sv-airport-name">
-            {value?.name || "Busque pelo nome ou código"}
-          </span>
+          <span className="sv-airport-name">{value?.name || "Busque pelo nome ou código"}</span>
         </span>
         <ChevronRight size={18} className="sv-muted" aria-hidden="true" />
       </button>
@@ -834,10 +686,7 @@ function AirportCombobox({
                   if (event.shiftKey && document.activeElement === first) {
                     event.preventDefault();
                     last?.focus();
-                  } else if (
-                    !event.shiftKey &&
-                    document.activeElement === last
-                  ) {
+                  } else if (!event.shiftKey && document.activeElement === last) {
                     event.preventDefault();
                     first?.focus();
                   }
@@ -849,9 +698,7 @@ function AirportCombobox({
                 <div>
                   <p className="sv-kicker">Sua próxima rota</p>
                   <h3 id={`${id}-title`}>
-                    {label === "Origem"
-                      ? "De onde vamos sair?"
-                      : "Para onde vamos?"}
+                    {label === "Origem" ? "De onde vamos sair?" : "Para onde vamos?"}
                   </h3>
                 </div>
                 <button
@@ -873,9 +720,7 @@ function AirportCombobox({
                   aria-autocomplete="list"
                   aria-expanded={true}
                   aria-controls={`${id}-list`}
-                  aria-activedescendant={
-                    activeChoice ? `${id}-option-${activeIndex}` : undefined
-                  }
+                  aria-activedescendant={activeChoice ? `${id}-option-${activeIndex}` : undefined}
                   aria-describedby={`${id}-hint`}
                   autoComplete="off"
                   autoCorrect="off"
@@ -891,8 +736,7 @@ function AirportCombobox({
                       setActiveIndex((current) =>
                         event.key === "ArrowDown"
                           ? (current + 1) % visibleChoices.length
-                          : (current <= 0 ? visibleChoices.length : current) -
-                            1,
+                          : (current <= 0 ? visibleChoices.length : current) - 1,
                       );
                     }
                     if (event.key === "Enter") {
@@ -928,11 +772,7 @@ function AirportCombobox({
                     </>
                   ) : loading ? (
                     <>
-                      <Loader2
-                        className="sv-spin"
-                        size={24}
-                        aria-hidden="true"
-                      />
+                      <Loader2 className="sv-spin" size={24} aria-hidden="true" />
                       <p>Buscando aeroportos…</p>
                     </>
                   ) : query.isError ? (
@@ -955,9 +795,7 @@ function AirportCombobox({
                       <span>Tente outro nome ou código.</span>
                     </>
                   ) : (
-                    <span className="sv-sr-only">
-                      {choices.length} aeroportos encontrados.
-                    </span>
+                    <span className="sv-sr-only">{choices.length} aeroportos encontrados.</span>
                   )}
                 </div>
                 <div
@@ -987,11 +825,7 @@ function AirportCombobox({
                       {value?.code === airport.code ? (
                         <Check size={20} aria-hidden="true" />
                       ) : (
-                        <ChevronRight
-                          size={17}
-                          className="sv-muted"
-                          aria-hidden="true"
-                        />
+                        <ChevronRight size={17} className="sv-muted" aria-hidden="true" />
                       )}
                     </div>
                   ))}
@@ -1007,62 +841,42 @@ function AirportCombobox({
 
 function SimuladorVoo() {
   const [period] = useState(() => ({
-    de: iso(new Date()),
-    ate: iso(new Date(Date.now() + 365 * 86_400_000)),
+    de: hojeBrasilia(),
+    ate: adicionarDias(hojeBrasilia(), 365),
   }));
   const availability = useDisponibilidade(period.de, period.ate);
   const aircraft = availability.data?.aeronaves[0];
   const [origin, setOrigin] = useState<AirportChoice | null>(null);
   const [destination, setDestination] = useState<AirportChoice | null>(null);
-  const fuelType = aircraft?.tipo_aeronave === "PISTAO" ? "AVGAS" : "JET";
-  const hasRoute = Boolean(
-    origin && destination && origin.code !== destination.code,
-  );
-  const fuelQuery = useQuery({
-    queryKey: ["simulador-combustivel", origin?.code, fuelType],
+  const hasRoute = Boolean(origin && destination && origin.code !== destination.code);
+  const simulation = useQuery({
+    queryKey: ["simulador-voo", aircraft?.id, origin?.code, destination?.code],
     queryFn: () =>
-      api<{ preco_medio: number | null }>(
-        `simulador/combustivel?icao=${encodeURIComponent(origin!.code)}&tipo=${fuelType}`,
+      api<{ total_centavos: number; distancia_nm: number; tempo_voo_minutos: number }>(
+        "simulador/voo",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            aeronave_id: aircraft!.id,
+            origem: origin!.code,
+            destino: destination!.code,
+          }),
+        },
       ),
     enabled: hasRoute && Boolean(aircraft),
-    staleTime: 5 * 60_000,
-    retry: 1,
+    staleTime: 60_000,
+    retry: false,
   });
-  const coordinatesA = simulationCoordinates(origin?.coordenadas);
-  const coordinatesB = simulationCoordinates(destination?.coordenadas);
-  const distance =
-    coordinatesA && coordinatesB
-      ? simulationDistance(coordinatesA, coordinatesB)
-      : 0;
-  const speed =
-    simulationNumber(aircraft?.velocidade_cruzeiro_kt) ||
-    simulationNumber(aircraft?.velocidade_cruzeiro);
-  const burn = simulationNumber(aircraft?.consumo_combustivel);
-  const price = simulationNumber(fuelQuery.data?.preco_medio);
-  const hours = speed > 0 ? distance / speed : 0;
-  const waiting =
-    hasRoute &&
-    (availability.isLoading || (!fuelQuery.data && fuelQuery.isFetching));
+  const distance = simulation.data?.distancia_nm ?? 0;
+  const hours = (simulation.data?.tempo_voo_minutos ?? 0) / 60;
+  const waiting = hasRoute && (availability.isLoading || simulation.isFetching);
   const ready =
     hasRoute &&
     !availability.isError &&
-    !fuelQuery.isError &&
+    !simulation.isError &&
     !waiting &&
-    Boolean(aircraft) &&
-    distance > 0 &&
-    speed > 0 &&
-    burn > 0 &&
-    price > 0;
-  const total = ready
-    ? simulationCost(
-        hours,
-        distance,
-        burn,
-        price,
-        simulationNumber(aircraft?.peso_maximo_decolagem),
-        aircraft?.tipo_aeronave || "PISTAO",
-      )
-    : 0;
+    Boolean(simulation.data);
+  const total = simulation.data?.total_centavos ?? 0;
   const resultKey = `${origin?.code ?? ""}-${destination?.code ?? ""}-${ready ? total : waiting ? "loading" : "idle"}`;
 
   return (
@@ -1158,10 +972,7 @@ function SimuladorVoo() {
             )}
           </div>
         </div>
-        <div
-          className={`sv-result ${ready ? "sv-result--ready" : ""}`}
-          aria-busy={waiting}
-        >
+        <div className={`sv-result ${ready ? "sv-result--ready" : ""}`} aria-busy={waiting}>
           <div className="sv-result-glow" aria-hidden="true" />
           <div className="sv-result-content" key={resultKey}>
             <div className="sv-result-top">
@@ -1179,20 +990,13 @@ function SimuladorVoo() {
                 </div>
                 <span />
               </div>
-              <span className="sv-visual-code">
-                {destination?.code || "DESTINO"}
-              </span>
+              <span className="sv-visual-code">{destination?.code || "DESTINO"}</span>
             </div>
-            <div
-              className="sv-result-body"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-            >
+            <div className="sv-result-body" role="status" aria-live="polite" aria-atomic="true">
               {ready ? (
                 <>
                   <p className="sv-result-label">Total estimado</p>
-                  <p className="sv-total">{simulationMoney.format(total)}</p>
+                  <p className="sv-total">{centavos(total)}</p>
                   <span className="sv-result-subtitle">Seu voo de ida</span>
                   <dl className="sv-metrics">
                     <div>
@@ -1222,19 +1026,23 @@ function SimuladorVoo() {
               ) : hasRoute ? (
                 <div className="sv-result-state">
                   <h3>Vamos tentar novamente?</h3>
-                  <p>Não foi possível concluir esta simulação.</p>
-                  {fuelQuery.isError && (
+                  <p>
+                    {simulation.error
+                      ? mensagemErro(simulation.error)
+                      : "Não foi possível concluir esta simulação."}
+                  </p>
+                  {simulation.isError && (
                     <button
                       type="button"
                       className="sv-retry"
                       onClick={() => {
-                        void fuelQuery.refetch();
+                        void simulation.refetch();
                       }}
                     >
                       Tentar novamente
                     </button>
                   )}
-                  {!fuelQuery.isError && !availability.isError && (
+                  {!simulation.isError && !availability.isError && (
                     <p>Escolha outra rota ou fale com a coordenação.</p>
                   )}
                 </div>
@@ -1288,9 +1096,10 @@ const SIMULATOR_STYLES = `
 `;
 
 function Historico() {
+  usePortalClock();
   const { data: lista, isLoading } = useSolicitacoes();
   const [filtro, setFiltro] = useState<"proximos" | "todos">("proximos");
-  const hoje = iso(new Date());
+  const hoje = hojeBrasilia();
   const itens = (lista ?? []).filter(
     (s) => filtro === "todos" || s.data_agendada.slice(0, 10) >= hoje,
   );
@@ -1363,8 +1172,6 @@ function Historico() {
   );
 }
 
-const anoAtualDiario = new Date().getFullYear();
-const anosDiario = Array.from({ length: 6 }, (_, index) => anoAtualDiario - index);
 const mesesDiario = [
   "Janeiro",
   "Fevereiro",
@@ -1386,6 +1193,8 @@ function noPeriodo(dataRegistro: string, ano: number, mes: number | null) {
 }
 
 function DiarioBordo() {
+  const anoAtualDiario = Number(hojeBrasilia().slice(0, 4));
+  const anosDiario = Array.from({ length: 6 }, (_, index) => anoAtualDiario - index);
   const [subTab, setSubTab] = useState<"voos" | "emprestimos">("voos");
   const [ano, setAno] = useState(anoAtualDiario);
   const [mes, setMes] = useState<number | null>(null);
@@ -1430,11 +1239,7 @@ function DiarioBordo() {
           </select>
         </div>
       </div>
-      {subTab === "voos" ? (
-        <Diario ano={ano} mes={mes} />
-      ) : (
-        <VoosEmprestimo ano={ano} mes={mes} />
-      )}
+      {subTab === "voos" ? <Diario ano={ano} mes={mes} /> : <VoosEmprestimo ano={ano} mes={mes} />}
     </div>
   );
 }
@@ -1556,9 +1361,7 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
         <Empty icon={BookOpen} title="Banco de horas indisponível" text={mensagemErro(error)} />
       </div>
     );
-  const voos = (res?.voos_emprestimo ?? []).filter((voo) =>
-    noPeriodo(voo.data_registro, ano, mes),
-  );
+  const voos = (res?.voos_emprestimo ?? []).filter((voo) => noPeriodo(voo.data_registro, ano, mes));
   const totalHoras = voos.reduce(
     (total, voo) => total + Number(voo.tempo_total || voo.tempo_voo || 0),
     0,
