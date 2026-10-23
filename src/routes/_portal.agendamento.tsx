@@ -17,6 +17,7 @@ import {
   Plane,
   Plus,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/portal/ui";
@@ -1003,6 +1004,41 @@ function DiarioBordo() {
   );
 }
 
+function LancamentoCard({
+  icon: Icon,
+  eyebrow,
+  aside,
+  title,
+  rows,
+}: {
+  icon: LucideIcon;
+  eyebrow: string;
+  aside: string;
+  title: string;
+  rows: { label: string; value: string }[];
+}) {
+  return (
+    <li className="panel p-4">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2 text-primary">
+          <Icon className="size-4 shrink-0" />
+          <span className="truncate text-xs font-semibold uppercase tracking-wider">{eyebrow}</span>
+        </div>
+        <span className="num shrink-0 text-xs font-semibold text-muted-foreground">{aside}</span>
+      </div>
+      <p className="text-sm font-semibold">{title}</p>
+      <div className="mt-3 space-y-1.5 border-t border-border/60 pt-3">
+        {rows.map((row) => (
+          <div key={row.label} className="flex justify-between gap-3 text-xs">
+            <span className="text-muted-foreground">{row.label}</span>
+            <span className="max-w-[60%] truncate text-right font-medium">{row.value}</span>
+          </div>
+        ))}
+      </div>
+    </li>
+  );
+}
+
 function Diario({ ano, mes }: { ano: number; mes: number | null }) {
   const { data: res, isLoading, error } = useDiario();
   if (isLoading) return <Skeleton className="h-64" />;
@@ -1040,28 +1076,25 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
         </div>
       ) : (
         <>
-          {/* Mobile */}
-          <ul className="space-y-2 md:hidden">
+          <ul className="space-y-3 md:hidden">
             {voos.map((v) => (
-              <li key={v.id} className="panel flex items-center gap-3 p-3.5">
-                <div className="w-12 shrink-0 text-center">
-                  <p className="num text-lg font-semibold leading-none">
-                    {data(v.data_registro, { day: "2-digit" })}
-                  </p>
-                  <p className="text-[10px] uppercase text-muted-foreground">
-                    {data(v.data_registro, { month: "short" }).replace(".", "")}
-                  </p>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">
-                    {v.aerodromo_partida} → {v.aerodromo_chegada}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {horaBrasilia(v.tempo_dep)}–{horaBrasilia(v.tempo_pou)} · {v.pic_nome || "—"}
-                  </p>
-                </div>
-                <p className="num text-sm font-medium">{horas(v.tempo_voo || v.tempo_total)}</p>
-              </li>
+              <LancamentoCard
+                key={v.id}
+                icon={Plane}
+                eyebrow={data(v.data_registro)}
+                aside={horas(v.tempo_voo || v.tempo_total)}
+                title={`${v.aerodromo_partida} → ${v.aerodromo_chegada}`}
+                rows={[
+                  { label: "Voo", value: v.numero_voo || "—" },
+                  {
+                    label: "Decolagem / pouso",
+                    value: `${horaBrasilia(v.tempo_dep)} – ${horaBrasilia(v.tempo_pou)}`,
+                  },
+                  { label: "Pousos", value: String(v.pousos_total ?? 0) },
+                  { label: "Comandante", value: v.pic_nome || "—" },
+                  { label: "Aeronave", value: v.matricula_registro || "—" },
+                ]}
+              />
             ))}
           </ul>
           {/* Desktop */}
@@ -1162,30 +1195,23 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
         </div>
       ) : (
         <>
-          <ul className="space-y-2 md:hidden">
+          <ul className="space-y-3 md:hidden">
             {voos.map((voo) => (
-              <li key={voo.id} className="panel flex items-center gap-3 p-3.5">
-                <div className="w-12 shrink-0 text-center">
-                  <p className="num text-lg font-semibold leading-none">
-                    {data(voo.data_registro, { day: "2-digit" })}
-                  </p>
-                  <p className="text-[10px] uppercase text-muted-foreground">
-                    {data(voo.data_registro, { month: "short" }).replace(".", "")}
-                  </p>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">
-                    {voo.aerodromo_partida} → {voo.aerodromo_chegada}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    Utilizado por {voo.utilizado_por || voo.pic_nome || "Não identificado"}
-                    {voo.matricula_registro ? ` · ${voo.matricula_registro}` : ""}
-                  </p>
-                </div>
-                <p className="num shrink-0 text-sm font-medium">
-                  {horas(voo.tempo_total || voo.tempo_voo)}
-                </p>
-              </li>
+              <LancamentoCard
+                key={voo.id}
+                icon={ArrowRightLeft}
+                eyebrow={data(voo.data_registro)}
+                aside={horas(voo.tempo_total || voo.tempo_voo)}
+                title={`${voo.aerodromo_partida} → ${voo.aerodromo_chegada}`}
+                rows={[
+                  { label: "Voo", value: voo.numero_voo || "—" },
+                  {
+                    label: "Utilizado por",
+                    value: voo.utilizado_por || voo.pic_nome || "Não identificado",
+                  },
+                  { label: "Aeronave", value: voo.matricula_registro || "—" },
+                ]}
+              />
             ))}
           </ul>
           <div className="panel hidden overflow-hidden md:block">
