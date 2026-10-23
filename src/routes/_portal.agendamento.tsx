@@ -42,7 +42,7 @@ import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
 import { useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
 
-type Tab = "agendar" | "historico" | "diario" | "emprestimos" | "simulador";
+type Tab = "agendar" | "historico" | "diario" | "simulador";
 
 export const Route = createFileRoute("/_portal/agendamento")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } => {
@@ -51,7 +51,6 @@ export const Route = createFileRoute("/_portal/agendamento")({
       tab:
         t === "historico" ||
         t === "diario" ||
-        t === "emprestimos" ||
         t === "agendar" ||
         t === "simulador"
           ? t
@@ -102,7 +101,6 @@ function Agendamento() {
             { value: "agendar", label: "Agendar" },
             { value: "historico", label: "Minhas solicitações" },
             { value: "diario", label: "Diário de bordo" },
-            { value: "emprestimos", label: "Voos de empréstimo" },
             { value: "simulador", label: "Simulador" },
           ]}
         />
@@ -114,8 +112,7 @@ function Agendamento() {
           />
         )}
         {tab === "historico" && <Historico />}
-        {tab === "diario" && <Diario />}
-        {tab === "emprestimos" && <VoosEmprestimo />}
+        {tab === "diario" && <DiarioBordo />}
         {tab === "simulador" && <SimuladorVoo />}
       </div>
     </div>
@@ -1362,6 +1359,23 @@ function Historico() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function DiarioBordo() {
+  const [subTab, setSubTab] = useState<"voos" | "emprestimos">("voos");
+  return (
+    <div className="space-y-4">
+      <Tabs
+        value={subTab}
+        onChange={setSubTab}
+        items={[
+          { value: "voos", label: "Voos realizados" },
+          { value: "emprestimos", label: "Voos de empréstimo" },
+        ]}
+      />
+      {subTab === "voos" ? <Diario /> : <VoosEmprestimo />}
     </div>
   );
 }
