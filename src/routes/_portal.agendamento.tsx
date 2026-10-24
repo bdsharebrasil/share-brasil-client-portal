@@ -24,6 +24,7 @@ import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/por
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
+import { urlMapaRastreio, vooConfirmadoAtivo } from "@/lib/flight-tracking";
 import { useAeronaveRastreio, useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
 type Tab = "agendar" | "historico" | "diario" | "simulador";
 
@@ -823,24 +824,11 @@ function Historico() {
   );
 }
 
-function vooConfirmadoAtivo(
-  solicitacao: { status: string; data_agendada: string; dias_duracao: number },
-  hoje: string,
-) {
-  const status = solicitacao.status.trim().toLocaleLowerCase("pt-BR");
-  if (!["aprovada", "confirmada", "em_voo", "em voo", "em_rota", "em rota"].includes(status)) {
-    return false;
-  }
-  const inicio = solicitacao.data_agendada.slice(0, 10);
-  const duracao = Math.max(1, Number(solicitacao.dias_duracao) || 1);
-  const fim = adicionarDias(inicio, duracao - 1);
-  return inicio <= hoje && hoje <= fim;
-}
-
 function RastreioVoo({ aeronaveId }: { aeronaveId: string }) {
   const rastreio = useAeronaveRastreio(aeronaveId);
   const posicao = rastreio.data?.posicao;
   const mapa = posicao ? `https://www.google.com/maps?q=${posicao.lat},${posicao.lon}` : null;
+  const mapaEmbutido = posicao ? urlMapaRastreio(posicao) : null;
   return (
     <section className="rounded-xl border border-border/70 bg-surface/70 p-3.5" aria-live="polite">
       <div className="flex items-center justify-between gap-3">
@@ -875,6 +863,17 @@ function RastreioVoo({ aeronaveId }: { aeronaveId: string }) {
         <p className="mt-2 text-xs text-muted-foreground">
           Voo confirmado; sinal de posição ainda indisponível.
         </p>
+      )}
+      {mapaEmbutido && (
+        <div className="mt-3 overflow-hidden rounded-lg border border-border">
+          <iframe
+            className="block h-56 w-full"
+            src={mapaEmbutido}
+            title="Mapa da posição atual da aeronave"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+          />
+        </div>
       )}
       {posicao && (
         <div className="mt-2 space-y-1.5 text-xs text-muted-foreground">
