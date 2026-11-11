@@ -4,12 +4,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowRight,
   ArrowRightLeft,
   BookOpen,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
-  Check,
   Clock,
   Loader2,
   MapPin,
@@ -20,7 +20,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Empty, PageHeader, Skeleton, StatusBadge, Tabs } from "@/components/portal/ui";
+import {
+  AircraftImage,
+  Empty,
+  PageHeader,
+  Skeleton,
+  StatusBadge,
+  Tabs,
+} from "@/components/portal/ui";
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
@@ -97,11 +104,13 @@ function AerodromoInput({
   value,
   selectedLabel,
   onChange,
+  className = "",
 }: {
   label: string;
   value: string;
   selectedLabel: string;
   onChange: (v: string, label: string) => void;
+  className?: string;
 }) {
   const [q, setQ] = useState("");
   const { data: res, isLoading } = useQuery({
@@ -127,6 +136,7 @@ function AerodromoInput({
         selectedLabel={selectedLabel}
         onChange={onChange}
         onSearchChange={setQ}
+        className={className}
         isLoading={isLoading && q.trim().length >= 2}
         placeholder="Selecione o aeródromo"
         searchPlaceholder="Buscar por ICAO ou nome..."
@@ -161,7 +171,7 @@ function Contador({
   return (
     <div>
       <label className="eyebrow mb-1.5 block">{label}</label>
-      <div className="flex h-12 items-center justify-between rounded-xl border border-input bg-background/40 px-1.5">
+      <div className="flex h-12 items-center justify-between rounded-2xl bg-background/60 px-1">
         <button
           type="button"
           onClick={() => onChange(Math.max(min, value - 1))}
@@ -266,9 +276,9 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   return (
     <form
       onSubmit={enviar}
-      className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
+      className="mx-auto grid w-full min-w-0 max-w-md grid-cols-1 gap-4 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
-      <div className="panel min-w-0 space-y-5 p-4 sm:p-6">
+      <div className="min-w-0 space-y-5 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
         {disp.aeronaves.length > 1 && (
           <div>
             <label className="eyebrow mb-1.5 block">Aeronave</label>
@@ -288,14 +298,26 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         )}
 
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 sm:gap-3">
+        <div className="relative rounded-2xl bg-background/40 px-4">
           <AerodromoInput
             label="Origem"
+            className="h-16 border-0 bg-transparent px-0 pr-14 hover:bg-transparent"
             value={origem}
             selectedLabel={origemLabel}
             onChange={(value, label) => {
               setOrigem(value);
               setOrigemLabel(label);
+            }}
+          />
+          <span className="block h-px bg-border" />
+          <AerodromoInput
+            label="Destino"
+            className="h-16 border-0 bg-transparent px-0 pr-14 hover:bg-transparent"
+            value={destino}
+            selectedLabel={destinoLabel}
+            onChange={(value, label) => {
+              setDestino(value);
+              setDestinoLabel(label);
             }}
           />
           <button
@@ -306,20 +328,11 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(destinoLabel);
               setDestinoLabel(origemLabel);
             }}
-            className="mb-1.5 grid size-9 place-items-center rounded-full border border-border text-muted-foreground hover:text-primary"
+            className="absolute right-4 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:opacity-90"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />
           </button>
-          <AerodromoInput
-            label="Destino"
-            value={destino}
-            selectedLabel={destinoLabel}
-            onChange={(value, label) => {
-              setDestino(value);
-              setDestinoLabel(label);
-            }}
-          />
         </div>
 
         <div className="min-w-0">
@@ -347,10 +360,10 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="col-span-2 sm:col-span-1">
+        <div className="grid grid-cols-3 gap-2">
+          <div className="min-w-0">
             <label className="eyebrow mb-1.5 block">Horário previsto</label>
-            <div className="flex h-12 items-center gap-2 rounded-xl border border-input bg-background/40 px-3.5 focus-within:border-primary">
+            <div className="flex h-12 items-center gap-2 rounded-2xl bg-background/60 px-3 focus-within:ring-1 focus-within:ring-primary">
               <Clock className="size-4 text-muted-foreground" />
               <input
                 type="time"
@@ -392,17 +405,22 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       </div>
 
       {/* Resumo */}
-      <aside className="panel h-fit space-y-4 p-5 lg:sticky lg:top-6">
-        <p className="eyebrow">Resumo da solicitação</p>
-        <div className="flex items-center gap-3">
-          <span className="font-display text-2xl font-semibold">{origem || "----"}</span>
-          <div className="flex flex-1 items-center gap-1.5 text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            <Plane className="size-4 text-primary" />
-            <span className="h-px flex-1 bg-border" />
+      <aside className="h-fit overflow-hidden rounded-3xl border border-border bg-surface shadow-lg lg:sticky lg:top-6">
+        <div className="relative h-44">
+          <AircraftImage url={null} alt="Aeronave selecionada" className="absolute inset-0 h-full w-full" />
+          <div className="absolute inset-0" style={{ background: "var(--gradient-hero-fade)" }} />
+          <div className="absolute inset-x-5 bottom-4 flex items-end gap-3">
+            <span className="font-display text-3xl font-semibold">{origem || "----"}</span>
+            <div className="mb-2 flex flex-1 items-center gap-2 text-foreground/70">
+              <span className="h-px flex-1 border-t border-dashed border-foreground/40" />
+              <Plane className="size-4 text-primary" />
+              <span className="h-px flex-1 border-t border-dashed border-foreground/40" />
+            </div>
+            <span className="font-display text-3xl font-semibold">{destino || "----"}</span>
           </div>
-          <span className="font-display text-2xl font-semibold">{destino || "----"}</span>
         </div>
+        <div className="space-y-5 px-5 pb-5">
+        <p className="eyebrow">Resumo da solicitação</p>
         <dl className="space-y-2.5 text-sm">
           {[
             ["Aeronave", disp.aeronaves.find((a) => a.id === aeronaveId)?.matricula_registro],
@@ -420,14 +438,17 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
         <button
           type="submit"
           disabled={enviando}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60"
+          className="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
         >
-          {enviando ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
           Solicitar voo
+          <span className="grid size-9 place-items-center rounded-full bg-background text-foreground">
+            {enviando ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
+          </span>
         </button>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           A solicitação fica pendente até a confirmação da coordenação de voo da Share Brasil.
         </p>
+        </div>
       </aside>
     </form>
   );
