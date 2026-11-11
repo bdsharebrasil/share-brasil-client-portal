@@ -32,7 +32,13 @@ import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchabl
 import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
 import { urlMapaRastreio, vooConfirmadoAtivo } from "@/lib/flight-tracking";
-import { useAeronaveRastreio, useDiario, useDisponibilidade, useSolicitacoes } from "@/lib/queries";
+import {
+  useAeronaveRastreio,
+  useContexto,
+  useDiario,
+  useDisponibilidade,
+  useSolicitacoes,
+} from "@/lib/queries";
 type Tab = "agendar" | "historico" | "diario" | "simulador";
 
 export const Route = createFileRoute("/_portal/agendamento")({
@@ -202,6 +208,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const de = hojeBrasilia();
   const ate = adicionarDias(de, 365);
   const { data: disp, isLoading } = useDisponibilidade(de, ate);
+  const { data: ctx } = useContexto();
   const qc = useQueryClient();
   const [aeronave, setAeronave] = useState("");
   const [origem, setOrigem] = useState("");
@@ -216,6 +223,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const [enviando, setEnviando] = useState(false);
 
   const aeronaveId = aeronave || disp?.aeronaves[0]?.id || "";
+  const imagemAeronave = ctx?.participacoes.find((p) => p.aeronave_id === aeronaveId)?.url_imagem ?? null;
   const ocupados = useMemo(() => {
     const set = new Set<string>();
     for (const r of disp?.reservas ?? []) {
@@ -407,7 +415,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       {/* Resumo */}
       <aside className="h-fit overflow-hidden rounded-3xl border border-border bg-surface shadow-lg lg:sticky lg:top-6">
         <div className="relative h-44">
-          <AircraftImage url={null} alt="Aeronave selecionada" className="absolute inset-0 h-full w-full" />
+          <AircraftImage url={imagemAeronave} alt={disp.aeronaves.find((a) => a.id === aeronaveId)?.matricula_registro ?? "Aeronave selecionada"} className="absolute inset-0 h-full w-full" />
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-fade)" }} />
           <div className="absolute inset-x-5 bottom-4 flex items-end gap-3">
             <span className="font-display text-3xl font-semibold">{origem || "----"}</span>
