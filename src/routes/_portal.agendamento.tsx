@@ -415,7 +415,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       {/* Resumo */}
       <aside className="h-fit overflow-hidden rounded-3xl border border-border bg-surface shadow-lg lg:sticky lg:top-6">
         <div className="relative h-44">
-          <AircraftImage url={imagemAeronave} alt={disp.aeronaves.find((a) => a.id === aeronaveId)?.matricula_registro ?? "Aeronave selecionada"} className="absolute inset-0 h-full w-full" />
+          <AircraftImage key={aeronaveId} url={imagemAeronave} alt={disp.aeronaves.find((a) => a.id === aeronaveId)?.matricula_registro ?? "Aeronave selecionada"} className="absolute inset-0 h-full w-full" />
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-fade)" }} />
           <div className="absolute inset-x-5 bottom-4 flex items-end gap-3">
             <span className="font-display text-3xl font-semibold">{origem || "----"}</span>
