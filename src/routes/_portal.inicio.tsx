@@ -13,7 +13,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { AircraftImage, Empty, Skeleton, StatusBadge } from "@/components/portal/ui";
-import { centavos, data, diasAte, hora, horas, saudacao } from "@/lib/format";
+import { centavos, data, diasAte, hora, horas, mesAtual, saudacao } from "@/lib/format";
 import { nomeCliente, useContexto, useFinanceiro, useOverview, usePortalMe } from "@/lib/queries";
 
 export const Route = createFileRoute("/_portal/inicio")({
@@ -45,20 +45,37 @@ function Inicio() {
   const podeAeronave = podeVer("aeronave");
   const { data: ctx } = useContexto();
   const { data: ov, isLoading: loadOv } = useOverview();
-  const { data: fin } = useFinanceiro(podeFinanceiro);
+  const { data: fin, isLoading: loadFin } = useFinanceiro(podeFinanceiro);
   const [idx, setIdx] = useState(0);
   const aeronaves = podeAeronave ? (ctx?.participacoes ?? []) : [];
   const atual = aeronaves[idx];
+  const aeronaveId = atual?.aeronave_id;
+
+  const despesasAtuais = useMemo(() => {
+    const todas = fin?.despesas ?? [];
+    return aeronaveId ? todas.filter((d) => d.aeronave_id === aeronaveId) : todas;
+  }, [fin, aeronaveId]);
 
   const pendentes = useMemo(
     () =>
-      (fin?.despesas ?? [])
+      despesasAtuais
         .filter((d) => !estaPago(d.status))
         .sort((a, b) =>
           String(a.data_vencimento || "9").localeCompare(String(b.data_vencimento || "9")),
         ),
-    [fin],
+    [despesasAtuais],
   );
+  const resumoFinanceiro = useMemo(() => {
+    const mes = mesAtual();
+    const mesCentavos = despesasAtuais
+      .filter((d) => d.data_emissao?.slice(0, 7) === mes)
+      .reduce((soma, d) => soma + d.valor_rateado_centavos, 0);
+    const abertoCentavos = pendentes.reduce(
+      (soma, d) => soma + Math.max(0, d.valor_rateado_centavos - d.valor_pago_real_centavos),
+      0,
+    );
+    return { abertoCentavos, abertas: pendentes.length, mesCentavos };
+  }, [despesasAtuais, pendentes]);
   const vencidas = pendentes.filter((d) => (diasAte(d.data_vencimento) ?? 1) < 0);
   const proxima = pendentes[0];
   const dias = diasAte(ov?.proximoVoo?.data_agendada);
@@ -124,18 +141,18 @@ function Inicio() {
                 <p className="eyebrow">Atenção financeira</p>
                 <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-primary" />
               </div>
-              {loadOv ? (
+              {loadFin ? (
                 <Skeleton className="h-16" />
               ) : (
                 <>
                   <div className="flex items-baseline gap-3">
                     <p
-                      className={`num text-3xl font-semibold ${ov?.resumo.abertoCentavos ? "text-warning" : "text-success"}`}
+                      className={`num text-3xl font-semibold ${resumoFinanceiro.abertoCentavos ? "text-warning" : "text-success"}`}
                     >
-                      {centavos(ov?.resumo.abertoCentavos)}
+                      {centavos(resumoFinanceiro.abertoCentavos)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      em aberto · {ov?.resumo.abertas ?? 0} lançamentos
+                      em aberto · {resumoFinanceiro.abertas} lançamentos
                     </p>
                   </div>
                   {proxima ? (
@@ -167,7 +184,7 @@ function Inicio() {
                   <p className="text-xs text-muted-foreground">
                     Lançado neste mês:{" "}
                     <span className="num font-medium text-foreground">
-                      {centavos(ov?.resumo.mesCentavos)}
+                      {centavos(resumoFinanceiro.mesCentavos)}
                     </span>
                   </p>
                 </>
