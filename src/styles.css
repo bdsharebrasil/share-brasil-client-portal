@@ -323,10 +323,12 @@
   padding: 0 12px 10px;
 }
 
+.side-nav a,
 .side-nav button {
   position: relative;
   display: flex;
   width: 100%;
+  text-decoration: none;
   align-items: center;
   gap: 12px;
   border-radius: 12px;
@@ -337,16 +339,20 @@
   text-align: left;
 }
 
+.side-nav a:hover,
+.side-nav a.active,
 .side-nav button:hover,
 .side-nav button.active {
   background: var(--surface-2);
   color: var(--text);
 }
 
+.side-nav a.active svg,
 .side-nav button.active svg {
   color: var(--accent);
 }
 
+.side-nav a i,
 .side-nav button i {
   position: absolute;
   right: 0;
@@ -930,8 +936,10 @@
   backdrop-filter: blur(18px);
 }
 
+.bottom-nav a,
 .bottom-nav button {
   display: flex;
+  text-decoration: none;
   min-width: 0;
   flex: 1;
   flex-direction: column;
@@ -942,6 +950,7 @@
   font-size: 8px;
 }
 
+.bottom-nav a.active,
 .bottom-nav button.active {
   color: var(--accent);
 }
