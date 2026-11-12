@@ -394,9 +394,6 @@ function Financeiro() {
       <div className="sf-page">
         <header className="sf-header">
           <div>
-            <div className="sf-eyebrow">
-              <Plane size={13} aria-hidden="true" /> SHARE BRASIL <span>/</span> SUA COTA
-            </div>
             <h1>
               Financeiro<span>.</span>
             </h1>
@@ -937,10 +934,6 @@ function Financeiro() {
             </>
           )}
         </main>
-        <footer className="sf-page-footer">
-          <span>SHARE BRASIL</span>
-          <span>.</span>
-        </footer>
       </div>
 
       <Sheet

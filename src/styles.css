@@ -324,6 +324,7 @@
   inset: 0 auto 0 0;
   display: flex;
   width: min(86vw, 300px);
+  margin: -7px 0;
   flex-direction: column;
   border-right: 1px solid var(--line);
   background: var(--sidebar);
@@ -340,7 +341,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 2px 7px 30px;
+  margin: 55px 0;
+  padding: 12px 7px 0;
 }
 
 .brand > div {
@@ -425,6 +427,16 @@
   color: var(--muted);
 }
 
+.collapse-toggle {
+  display: none;
+  width: 38px;
+  height: 38px;
+  margin-left: auto;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--muted);
+}
+
 .nav-label,
 .eyebrow {
   color: var(--muted);
@@ -438,6 +450,8 @@
   flex: 1;
   flex-direction: column;
   gap: 5px;
+  margin: -25px 0 -13px;
+  padding: 0;
 }
 
 .side-nav > .nav-label {
@@ -536,19 +550,6 @@
   color: var(--muted);
 }
 
-.account-avatar {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #141a10;
-  font-size: 10px;
-  font-weight: 800;
-}
-
 .account-card button {
   display: grid;
   width: 34px;
@@ -581,10 +582,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  background: rgba(5, 9, 12, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(8, 12, 17, 0.84);
   padding: calc(env(safe-area-inset-top) + 12px) 17px 12px;
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }
 
 .mobile-header > button {
@@ -1100,6 +1103,48 @@
   line-height: 1.1;
   white-space: normal;
 }
+.agendamento-tabs .scroll-x {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  margin: -4px 0;
+  padding: 0 3px;
+}
+.agendamento-page .glass-radio {
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: rgba(243, 245, 242, 0.67);
+  box-shadow: inset 0 0 3px 1px #050c11;
+}
+.agendamento-page .glass-radio-glider {
+  left: 5px;
+  border: 1px solid rgba(32, 42, 48, 0.85);
+  border-radius: 15px;
+  color: rgba(243, 245, 242, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(44, 43, 43, 0.15);
+}
+.agendamento-page .glass-radio button {
+  background: transparent;
+}
+.agendamento-page .glass-radio button.is-active {
+  border: 1px solid rgba(73, 85, 73, 0.64);
+  border-radius: 13px;
+  background: rgba(2, 3, 2, 0.89);
+  box-shadow: 1px 1px 3px 0 rgba(37, 35, 35, 0.33);
+  color: #b7e963;
+  line-height: 8.2px;
+  overflow: hidden;
+}
+.agendamento-page h1 {
+  margin: 14px 0;
+  font-size: 23px;
+}
+.agendamento-page h1 + p {
+  font-size: 10px;
+}
 .flight-submit-button {
   position: relative;
   isolation: isolate;
@@ -1249,6 +1294,53 @@
 
   .aircraft-feature {
     min-height: 100%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .collapse-toggle {
+    display: grid;
+  }
+
+  .portal-shell > .portal-sidebar.portal-sidebar-collapsed {
+    width: 64px;
+    flex-basis: 64px;
+    padding-inline: 12px;
+    border-radius: 32px;
+  }
+
+  .portal-sidebar-collapsed .brand {
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 0 0;
+  }
+
+  .portal-sidebar-collapsed .brand > div,
+  .portal-sidebar-collapsed .nav-label,
+  .portal-sidebar-collapsed .account-card > div {
+    display: none;
+  }
+
+  .portal-sidebar-collapsed .side-nav {
+    align-items: center;
+  }
+
+  .portal-sidebar-collapsed .side-nav a {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .portal-sidebar-collapsed .side-nav a > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .portal-sidebar-collapsed .account-card {
+    justify-content: center;
+    padding-inline: 0;
   }
 }
 

@@ -10,7 +10,6 @@ import {
   Plane,
   PlaneTakeoff,
   Wallet,
-  Wrench,
 } from "lucide-react";
 import { AircraftImage, Empty, Skeleton, StatusBadge } from "@/components/portal/ui";
 import { centavos, data, diasAte, hora, horas, mesAtual, saudacao } from "@/lib/format";
@@ -94,7 +93,7 @@ function Inicio() {
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-side)" }} />
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-fade)" }} />
         </div>
-        <div className="relative flex min-h-[225px] flex-col justify-between px-4 pb-6 pt-8 sm:px-8 sm:pt-12">
+        <div className="relative -mb-[13px] -mt-[13px] flex min-h-[225px] flex-col justify-between overflow-hidden rounded-lg border border-[rgba(9,12,14,1)] px-4 pb-6 pt-8 sm:px-8 sm:pt-12">
           <div>
             <p className="text-base text-foreground/80 sm:text-lg">{saudacao()},</p>
             <h1 className="mt-1 max-w-xl text-3xl font-semibold leading-tight sm:text-5xl">
@@ -249,7 +248,7 @@ function Inicio() {
         </div>
 
         {/* Acesso rápido */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {[
             {
               to: "/agendamento",
@@ -257,6 +256,7 @@ function Inicio() {
               t: "Agendamento",
               d: "Reserve e acompanhe voos",
               feature: "agendamento" as const,
+              tile: "rgba(0,0,0,0.04)",
             },
             {
               to: "/financeiro",
@@ -264,20 +264,7 @@ function Inicio() {
               t: "Financeiro",
               d: "Despesas, balanço e gráficos",
               feature: "financeiro" as const,
-            },
-            {
-              to: "/aeronave",
-              icon: Plane,
-              t: "Sua Aeronave",
-              d: "Dados e documentos",
-              feature: "aeronave" as const,
-            },
-            {
-              to: "/manutencao",
-              icon: Wrench,
-              t: "Manutenção",
-              d: "Histórico e controle",
-              feature: "manutencao" as const,
+              tile: "rgba(0,0,0,0.03)",
             },
           ]
             .filter((c) => podeVer(c.feature))
@@ -285,9 +272,15 @@ function Inicio() {
               <Link
                 key={c.to}
                 to={c.to}
-                className="panel group p-4 transition-colors hover:border-primary/30 sm:p-5"
+                className="panel group relative p-4 transition-colors hover:border-primary/30 sm:p-5"
               >
-                <div className="mb-4 grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
+                <span className="absolute right-3 top-3 grid size-7 place-items-center rounded-full border border-[rgba(86,138,31,0.85)] bg-neutral-900 text-white transition group-hover:bg-primary">
+                  <ArrowUpRight className="size-3.5" />
+                </span>
+                <div
+                  className="mb-4 grid size-10 place-items-center rounded-xl bg-primary/12 text-primary"
+                  style={{ background: c.tile }}
+                >
                   <c.icon className="size-5" />
                 </div>
                 <p className="text-sm font-semibold">{c.t}</p>
@@ -298,7 +291,14 @@ function Inicio() {
 
         {/* Voos recentes */}
         {podeAgendamento && (
-          <section className="panel overflow-hidden">
+          <section
+            className="panel overflow-hidden"
+            style={{
+              borderColor: "rgba(35,56,14,0.43)",
+              borderStyle: "inset",
+              borderRadius: "21px",
+            }}
+          >
             <div className="flex items-center justify-between px-5 py-4">
               <div className="flex items-center gap-2.5">
                 <PlaneTakeoff className="size-4 text-primary" />
