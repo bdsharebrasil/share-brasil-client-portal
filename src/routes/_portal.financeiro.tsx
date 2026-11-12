@@ -744,6 +744,13 @@ function Financeiro() {
                         />
                       )}
                     </div>
+                  ) : tab === "visao" ? (
+                    <ExpenseTable
+                      rows={orderedExpenses.slice(0, visible)}
+                      money={money}
+                      onSelect={setSelected}
+                      requests={requests}
+                    />
                   ) : (
                     <ExpenseList
                       rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(
@@ -1270,6 +1277,61 @@ function ExpenseList({
           <ChevronRight size={15} className="sf-row-chevron" />
         </button>
       ))}
+    </div>
+  );
+}
+
+function ExpenseTable({
+  rows,
+  money,
+  onSelect,
+  requests,
+}: {
+  rows: (Despesa | LancamentoBalanco)[];
+  money: (value: unknown) => string;
+  onSelect: (row: Despesa | LancamentoBalanco) => void;
+  requests: Set<string>;
+}) {
+  if (!rows.length) return <EmptyState title="Nenhum lançamento encontrado" />;
+  return (
+    <div className="sf-table-wrap">
+      <table className="sf-data-table">
+        <caption className="sf-sr-only">Seus lançamentos do período</caption>
+        <thead>
+          <tr>
+            <th scope="col">Emissão</th>
+            <th scope="col">Descrição</th>
+            <th scope="col">Aeronave</th>
+            <th scope="col" className="sf-num">Seu rateio</th>
+            <th scope="col" className="sf-num">Em aberto</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d) => (
+            <tr key={d.id}>
+              <td>{data(d.data_emissao)}</td>
+              <td>
+                <button
+                  type="button"
+                  className="sf-data-row-button"
+                  onClick={() => onSelect(d)}
+                  aria-label={`Ver detalhes de ${titleOf(d)}`}
+                >
+                  <strong>{titleOf(d)}</strong>
+                  <small>{d.categoria_nome || "Outros"}</small>
+                </button>
+              </td>
+              <td>{"matricula_registro" in d ? String(d.matricula_registro || "—") : "—"}</td>
+              <td className="sf-num">{money(d.valor_rateado_centavos)}</td>
+              <td className="sf-num">{restante(d) > 0 ? money(restante(d)) : "—"}</td>
+              <td>
+                <Badge status={d.status} sent={!pago(d.status) && requests.has(d.id)} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -2229,6 +2291,96 @@ const STYLES = String.raw`
 .sf-badge.is-sent {
   color: #5b7795;
   background: #eff4f9;
+}
+.sf-table-wrap {
+  overflow-x: auto;
+}
+.sf-data-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: #fff;
+}
+.sf-data-table th,
+.sf-data-table td {
+  padding: 14px 16px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid #f0f1f3;
+}
+.sf-data-table th {
+  background: #fafbfc;
+  border-top: 1px solid #eff1f3;
+  border-bottom: 1px solid #eff1f3;
+  color: #87909a;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sf-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sf-data-table tbody tr:hover {
+  background: #f9fbfa;
+}
+.sf-data-table td {
+  color: #667481;
+  white-space: nowrap;
+}
+.sf-data-table .sf-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sf-data-row-button {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sf-data-row-button strong {
+  display: block;
+  color: #1f2a33;
+  font-size: 12px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sf-data-row-button small {
+  display: block;
+  margin-top: 4px;
+  color: var(--sf-muted);
+  font-size: 10px;
+}
+.sf-data-row-button:focus-visible {
+  outline: 2px solid #39aaff;
+  outline-offset: 3px;
+}
+.sf .sf-data-table {
+  background: #182129;
+}
+.sf .sf-data-table th {
+  background: #182129;
+  border-color: var(--sf-line);
+  color: var(--sf-muted);
+}
+.sf .sf-data-table th,
+.sf .sf-data-table td {
+  border-color: var(--sf-line);
+}
+.sf .sf-data-table td {
+  color: var(--sf-ink);
+}
+.sf .sf-data-table tbody tr:hover {
+  background: #1d2a34;
+}
+.sf .sf-data-row-button strong {
+  color: var(--sf-ink);
 }
 .sf-ledger-footer {
   display: flex;
