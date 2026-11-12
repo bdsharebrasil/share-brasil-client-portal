@@ -215,9 +215,10 @@ function Financeiro() {
       (status === "atrasado" && !paid && days !== null && days < 0)
     );
   }
+  const ledgerAircraft = aircraft || aircraftOptions[0] || "";
   const periodExpenses = allExpenses.filter(
     (d) =>
-      months.includes(monthOf(d.data_emissao)) && (!aircraft || d.matricula_registro === aircraft),
+      months.includes(monthOf(d.data_emissao)) && d.matricula_registro === ledgerAircraft,
   );
   const expenses = periodExpenses.filter(
     (d) =>
@@ -813,8 +814,11 @@ function Financeiro() {
           {tab !== "balanco" && (
             <label>
               Aeronave
-              <select value={aircraft} onChange={(e) => setAircraft(e.target.value)}>
-                <option value="">Todas as aeronaves</option>
+              <select
+                value={tab === "visao" ? ledgerAircraft : aircraft}
+                onChange={(e) => setAircraft(e.target.value)}
+              >
+                {tab !== "visao" && <option value="">Todas as aeronaves</option>}
                 {aircraftOptions.map((a) => (
                   <option key={a}>{a}</option>
                 ))}
