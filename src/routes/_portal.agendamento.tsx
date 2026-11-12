@@ -1,7 +1,7 @@
 import { adicionarDias, hojeBrasilia, usePortalClock, TIME_ZONE } from "@/lib/clock";
 import { centavos } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -15,6 +15,8 @@ import {
   MapPin,
   Minus,
   Plane,
+  PlaneLanding,
+  PlaneTakeoff,
   Plus,
   Users,
   type LucideIcon,
@@ -111,14 +113,16 @@ function AerodromoInput({
   selectedLabel,
   onChange,
   className = "",
-  wrapperClassName = "",
+  placeholder,
+  icon,
 }: {
   label: string;
   value: string;
   selectedLabel: string;
   onChange: (v: string, label: string) => void;
   className?: string;
-  wrapperClassName?: string;
+  placeholder: string;
+  icon: ReactNode;
 }) {
   const [q, setQ] = useState("");
   const { data: res, isLoading } = useQuery({
@@ -136,8 +140,8 @@ function AerodromoInput({
     descricao: a.nome,
   }));
   return (
-    <div className={`relative min-w-0 ${wrapperClassName}`}>
-      <label className="eyebrow mb-1.5 block">{label}</label>
+    <div className="relative min-w-0">
+      <label className="mb-1.5 block text-sm text-muted-foreground">{label}</label>
       <SearchableCombobox
         items={items}
         value={value}
@@ -146,7 +150,7 @@ function AerodromoInput({
         onSearchChange={setQ}
         className={className}
         isLoading={isLoading && q.trim().length >= 2}
-        placeholder="Selecione a cidade"
+        placeholder={placeholder}
         searchPlaceholder="Buscar por ICAO ou nome..."
         emptyMessage={
           q.trim().length < 2
@@ -154,7 +158,7 @@ function AerodromoInput({
             : "Nenhuma cidade encontrada."
         }
         loadingMessage="Buscando cidades na base..."
-        icon={<MapPin className="size-4" />}
+        icon={icon}
         clearable
       />
     </div>
@@ -308,11 +312,12 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         )}
 
-        <div className="relative -ml-3.5 -mr-[13px] -mt-[19px] mb-[35px] overflow-hidden rounded-[21px] bg-background/40 px-5 py-[26px]">
+        <div className="relative grid grid-cols-2 gap-3">
           <AerodromoInput
-            label="Origem"
-            wrapperClassName="-my-1"
-            className="-my-1 h-16 border-0 bg-transparent px-0 pr-14 hover:bg-transparent"
+            label="Saindo de"
+            placeholder="De onde você deseja partir?"
+            icon={<PlaneTakeoff className="size-5 shrink-0" />}
+            className="h-14"
             value={origem}
             selectedLabel={origemLabel}
             onChange={(value, label) => {
@@ -320,10 +325,11 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(label);
             }}
           />
-          <span className="my-[29px] block h-px bg-border" />
           <AerodromoInput
-            label="Destino"
-            className="h-16 border-0 bg-transparent px-0 pr-14 hover:bg-transparent"
+            label="Indo para"
+            placeholder="Para onde você quer ir?"
+            icon={<PlaneLanding className="size-5 shrink-0" />}
+            className="h-14"
             value={destino}
             selectedLabel={destinoLabel}
             onChange={(value, label) => {
@@ -339,7 +345,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(destinoLabel);
               setDestinoLabel(origemLabel);
             }}
-            className="absolute right-4 top-1/2 -my-1.5 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-primary py-1 text-primary-foreground shadow-lg transition hover:opacity-90"
+            className="absolute left-1/2 top-[54px] z-10 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-border bg-surface text-foreground shadow-sm transition hover:bg-surface-2"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />
