@@ -37,8 +37,9 @@ import { hojeBrasilia, TIME_ZONE, usePortalClock } from "@/lib/clock";
 import { ApiError, mensagemErro } from "@/lib/api";
 import { centavos, data as formatData, horas } from "@/lib/format";
 import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
-import { useAeronaveDashboard, useContexto } from "@/lib/queries";
-import type { AeronaveDashboard as DashboardData } from "@/lib/portal-types";
+import { useAeronaveDashboard, useContexto, useDiario } from "@/lib/queries";
+import type { AeronaveDashboard as DashboardData, VooDiario } from "@/lib/portal-types";
+import { CuriosidadesVooCotista } from "@/components/portal/CuriosidadesVooCotista";
 import { Route } from "@/routes/_portal.aeronave";
 import { PageHeader, Skeleton as SkeletonBlock } from "@/components/portal/ui";
 
@@ -235,7 +236,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
                 { value: "panorama", label: "Panorama", icon: Gauge },
                 { value: "projecao", label: "Simular custos", icon: Wallet },
                 { value: "diario", label: "Diário de bordo", icon: Plane },
-                { value: "curiosidades", label: "Seu período em voo", icon: Timer },
+                { value: "curiosidades", label: "Seu período de voo", icon: Timer },
               ] as const
             ).map((item) => (
               <button
@@ -369,7 +370,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
                 ) : tab === "diario" ? (
                   diarioContent
                 ) : (
-                  <FlightPeriod data={dashboard.data} year={year} selectedMonths={selectedMonths} />
+                  <FlightPeriod year={year} selectedMonths={selectedMonths} />
                 )}
               </div>
             </>
@@ -1413,50 +1414,33 @@ function Skeleton() {
   );
 }
 
-function FlightPeriod({
-  data,
-  year,
-  selectedMonths,
-}: {
-  data: DashboardData;
-  year: number;
-  selectedMonths: number[];
-}) {
-  const stats = data.estatisticas;
-  const period = selectedMonths.length
-    ? selectedMonths
-        .map((month) => monthLabel(`${year}-${String(month).padStart(2, "0")}`, true))
-        .join(", ")
+const VARIAVEIS_CURIOSIDADES = {
+  "--bcp-card": "#141e22",
+  "--bcp-border": "#ffffff1f",
+  "--bcp-fg": "#edf1f5",
+  "--bcp-muted": "#99a8b5",
+  "--bcp-soft": "#ffffff0d",
+  "--bcp-accent": "#c9f23b",
+  "--bcp-heading": "#c9f23b",
+} as CSSProperties;
+
+function FlightPeriod({ year, selectedMonths }: { year: number; selectedMonths: number[] }) {
+  const { aeronave } = useAeronaveSelecionada();
+  const diary = useDiario();
+  const meses = selectedMonths.map((month) => `${year}-${String(month).padStart(2, "0")}`);
+  const voos = (diary.data?.voos ?? []).filter(
+    (voo: VooDiario) =>
+      voo.matricula_registro === aeronave?.matricula_registro &&
+      (meses.length
+        ? meses.includes(voo.data_registro.slice(0, 7))
+        : voo.data_registro.startsWith(`${year}-`)),
+  );
+  const periodo = meses.length
+    ? meses.map((mes) => monthLabel(mes, true)).join(" · ")
     : `Ano completo · ${year}`;
-  const cards = [
-    {
-      label: "Horas voadas",
-      value: horas(stats.horas),
-      note: "Tempo de voo registrado no período",
-    },
-    {
-      label: "Etapas realizadas",
-      value: number.format(stats.voos),
-      note: "Voos registrados no diário",
-    },
-    { label: "Pousos", value: number.format(stats.pousos), note: "Pousos contabilizados" },
-    { label: "Destino mais visitado", value: stats.destinoMaisVisitado || "—", note: period },
-  ];
   return (
-    <div className="space-y-5">
-      <Panel title="Seu período em voo" subtitle={`Curiosidades e utilização · ${period}`}>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {cards.map((item) => (
-            <article key={item.label} className="panel-inset min-w-0 p-4 sm:p-5">
-              <span className="text-xs text-muted-foreground">{item.label}</span>
-              <strong className="mt-3 block break-words text-xl font-semibold tracking-tight">
-                {item.value}
-              </strong>
-              <small className="mt-1 block text-[11px] text-muted-foreground">{item.note}</small>
-            </article>
-          ))}
-        </div>
-      </Panel>
+    <div className="bcp" style={VARIAVEIS_CURIOSIDADES}>
+      <CuriosidadesVooCotista voos={voos} horas={null} periodo={periodo} />
     </div>
   );
 }

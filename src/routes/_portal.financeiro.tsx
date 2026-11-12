@@ -54,11 +54,9 @@ import {
   useAbastecimentos,
   useBaixas,
   useBalanco,
-  useDiario,
   useFinanceiro,
 } from "@/lib/queries";
-import { CuriosidadesVooCotista } from "@/components/portal/CuriosidadesVooCotista";
-import type { Abastecimento, Despesa, LancamentoBalanco, VooDiario } from "@/lib/portal-types";
+import type { Abastecimento, Despesa, LancamentoBalanco } from "@/lib/portal-types";
 
 type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
 type Status = "todos" | "aberto" | "atrasado" | "pago" | "enviado";
@@ -151,7 +149,6 @@ function Financeiro() {
   const financial = useFinanceiro();
   const settlements = useBaixas();
   const balance = useBalanco(months);
-  const diary = useDiario();
   const fuel = useAbastecimentos(months);
   // Período anterior de igual tamanho, sem sobreposição. Meses avulsos usam a mesma
   // distância do intervalo completo; o rótulo deixa explícita a comparação.
@@ -233,14 +230,6 @@ function Financeiro() {
   );
   const aircraftCotistas = (balance.data?.cotistas ?? []).filter(
     (c) => c.matricula_registro === aeronaveMatricula,
-  );
-  const aircraftFlights = useMemo(
-    () =>
-      (diary.data?.voos ?? []).filter(
-        (v: VooDiario) =>
-          v.matricula_registro === aeronaveMatricula && months.includes(monthOf(v.data_registro)),
-      ),
-    [diary.data?.voos, aeronaveMatricula, months],
   );
   const selectedBalance = aircraftBalanceRows.filter(
     (d) =>
@@ -458,13 +447,6 @@ function Financeiro() {
               {tab === "balanco" && (
                 <>
                   <BalanceOverview rows={aircraftBalanceRows} money={money} />
-                  <div className="bcp sf-flight-wrap">
-                    <CuriosidadesVooCotista
-                      voos={aircraftFlights}
-                      horas={null}
-                      periodo={months.map((mes) => mesLabel(mes, true)).join(" · ")}
-                    />
-                  </div>
                   <section className="sf-panel">
                     <SectionTitle
                       title="Entre cotistas"
@@ -3845,7 +3827,6 @@ const STYLES = String.raw`
     background-position: -100% 0;
   }
 }
-.sf-flight-wrap { --bcp-card:#141e22; --bcp-border:#ffffff1f; --bcp-fg:#edf1f5; --bcp-muted:#99a8b5; --bcp-soft:#ffffff0d; --bcp-accent:#c9f23b; --bcp-heading:#c9f23b; }
 .sf-balance-overview { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(260px,.92fr); gap:18px; }
 .sf-balance-hero { min-height:188px; display:flex; flex-direction:column; justify-content:space-between; padding:22px; border:1px solid #c9f23b32; border-radius:18px; color:#f1f5f4; background:radial-gradient(ellipse at 88% 5%,#c9f23b1f,transparent 34%),linear-gradient(135deg,#10191d,#1a2527); box-shadow:0 18px 44px #0003; }
 .sf-balance-hero small,.sf-balance-hero span { color:#a8b5b1; }
