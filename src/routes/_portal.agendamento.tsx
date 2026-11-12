@@ -83,15 +83,15 @@ function Agendamento() {
         title="Agendamento de voo"
         description="Solicite um voo, acompanhe o status e consulte seu diário de bordo."
       />
-      <div className="w-full px-4 sm:px-8">
+      <div className="agendamento-tabs w-full px-2 sm:px-8">
         <Tabs
           value={tab}
           onChange={(v) => navigate({ search: { tab: v }, replace: true })}
           items={[
             { value: "agendar", label: "Agendar" },
-            { value: "historico", label: "Minhas solicitações" },
-            { value: "diario", label: "Diário de bordo" },
-            { value: "simulador", label: "Simulador" },
+            { value: "historico", label: "Solicitações" },
+            { value: "diario", label: "Diário" },
+            { value: "simulador", label: "Simular" },
           ]}
         />
       </div>
@@ -227,9 +227,9 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const [origemLabel, setOrigemLabel] = useState("");
   const [destino, setDestino] = useState("");
   const [destinoLabel, setDestinoLabel] = useState("");
-  const [dia, setDia] = useState("");
+  const [inicio, setInicio] = useState("");
+  const [fim, setFim] = useState("");
   const [horario, setHorario] = useState("09:00");
-  const [dias, setDias] = useState(1);
   const [pax, setPax] = useState(1);
   const [obs, setObs] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -246,11 +246,21 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
     }
     return set;
   }, [disp, aeronaveId]);
+  const dias =
+    inicio && fim
+      ? Math.round(
+          (Date.parse(`${fim}T12:00:00Z`) - Date.parse(`${inicio}T12:00:00Z`)) / 86400000,
+        ) + 1
+      : 0;
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    if (!aeronaveId || !dia || !origem || !destino) {
-      toast.error("Selecione a aeronave, a origem, o destino e a data do voo.");
+    if (!aeronaveId || !inicio || !fim || !origem || !destino) {
+      toast.error("Selecione a aeronave, a origem, o destino e o período do voo.");
+      return;
+    }
+    if (fim < inicio) {
+      toast.error("A data final precisa ser igual ou posterior à data inicial.");
       return;
     }
     setEnviando(true);
@@ -261,7 +271,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           aeronave_id: aeronaveId,
           origem: origem.trim(),
           destino: destino.trim(),
-          data_agendada: dia,
+          data_agendada: inicio,
           horario_previsto_agendamento: horario || null,
           dias_duracao: dias,
           numero_passageiros: pax,
@@ -355,7 +365,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(destinoLabel);
               setDestinoLabel(origemLabel);
             }}
-            className="relative z-10 order-3 mx-auto grid size-9 place-items-center rounded-full border border-[#7ed321] bg-[#b7e963] text-[#112504] shadow-sm transition hover:bg-surface-2 sm:absolute sm:left-1/2 sm:top-[54px] sm:-translate-x-1/2 sm:-translate-y-1/2"
+            className="relative z-10 order-3 mx-auto grid size-9 place-items-center rounded-full border border-[#459404] bg-[#459404] text-white shadow-sm transition hover:brightness-110 sm:absolute sm:left-1/2 sm:top-[54px] sm:-translate-x-1/2 sm:-translate-y-1/2"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />
@@ -375,8 +385,19 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
             </div>
           </div>
           <MobileDatePicker
-            selected={dia}
-            onSelect={setDia}
+            start={inicio}
+            end={fim}
+            onSelect={(date) => {
+              if (!inicio || (inicio && fim)) {
+                setInicio(date);
+                setFim("");
+              } else if (date < inicio) {
+                setInicio(date);
+                setFim(inicio);
+              } else {
+                setFim(date);
+              }
+            }}
             minDate={de}
             maxDate={ate}
             occupied={ocupados}
@@ -387,9 +408,9 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="min-w-0">
-            <label className="eyebrow mb-1.5 block">Horário previsto</label>
+            <label className="eyebrow mb-1.5 block">Horário previsto · Brasília</label>
             <div className="flex h-12 items-center gap-2 rounded-2xl bg-background/60 px-3 focus-within:ring-1 focus-within:ring-primary">
               <Clock className="size-4 text-muted-foreground" />
               <input
@@ -400,14 +421,6 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               />
             </div>
           </div>
-          <Contador
-            label="Duração (dias)"
-            icon={CalendarClock}
-            value={dias}
-            onChange={setDias}
-            min={1}
-            max={30}
-          />
           <Contador
             label="Passageiros"
             icon={Users}
@@ -459,9 +472,16 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           <dl className="space-y-2.5 text-sm">
             {[
               ["Aeronave", disp.aeronaves.find((a) => a.id === aeronaveId)?.matricula_registro],
-              ["Data", dia ? data(dia, { weekday: "long", day: "2-digit", month: "long" }) : "—"],
+              [
+                "Período",
+                inicio && fim
+                  ? `${data(inicio)} → ${data(fim)}`
+                  : inicio
+                    ? `${data(inicio)} → selecione o fim`
+                    : "—",
+              ],
               ["Horário", horario || "—"],
-              ["Duração", `${dias} dia(s)`],
+              ["Duração", dias > 0 ? `${dias} dia(s)` : "—"],
               ["Passageiros", pax],
             ].map(([k, v]) => (
               <div key={String(k)} className="flex justify-between gap-4">
@@ -473,7 +493,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           <button
             type="submit"
             disabled={enviando}
-            className="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+            className="flight-submit-button flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
           >
             Solicitar voo
             <span className="grid size-9 place-items-center rounded-full bg-background text-foreground">
@@ -494,13 +514,15 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
 }
 
 function MobileDatePicker({
-  selected,
+  start,
+  end,
   onSelect,
   minDate,
   maxDate,
   occupied,
 }: {
-  selected: string;
+  start: string;
+  end: string;
   onSelect: (value: string) => void;
   minDate: string;
   maxDate: string;
@@ -534,7 +556,7 @@ function MobileDatePicker({
         </button>
         <div className="text-center">
           <p className="font-display text-base font-semibold capitalize">{title}</p>
-          <p className="text-[11px] text-muted-foreground">Selecione o dia do voo</p>
+          <p className="text-[11px] text-muted-foreground">Selecione início e fim</p>
         </div>
         <button
           type="button"
@@ -565,7 +587,8 @@ function MobileDatePicker({
             key = date.toISOString().slice(0, 10),
             busy = occupied.has(key),
             blocked = key < minDate || key > maxDate || busy,
-            active = key === selected;
+            active = key === start || key === end;
+          const inRange = Boolean(start && end && key > start && key < end);
           return (
             <button
               key={key}
@@ -573,7 +596,7 @@ function MobileDatePicker({
               disabled={blocked}
               aria-pressed={active}
               onClick={() => onSelect(key)}
-              className={`relative mx-auto grid aspect-square w-full max-w-12 place-items-center rounded-2xl text-sm font-semibold transition ${active ? "bg-primary text-primary-foreground shadow-lg" : blocked ? "text-muted-foreground/40" : "hover:bg-surface-2 active:scale-95"}`}
+              className={`relative mx-auto grid aspect-square w-full max-w-12 place-items-center rounded-2xl text-sm font-semibold transition ${active ? "bg-primary text-primary-foreground shadow-lg" : inRange ? "bg-primary/20 text-primary" : blocked ? "text-muted-foreground/40" : "hover:bg-surface-2 active:scale-95"}`}
             >
               {i + 1}
               {busy && <span className="absolute bottom-1 size-1 rounded-full bg-destructive" />}

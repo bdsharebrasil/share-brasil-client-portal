@@ -7,7 +7,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarClock,
   Home,
@@ -24,7 +24,7 @@ import icon from "@/assets/share-icon.png";
 import { api, ApiError, ensureSession, mensagemErro } from "@/lib/api";
 import { toast } from "sonner";
 import { getSession, setSession } from "@/lib/session";
-import { nomeCliente, useContexto, usePortalMe } from "@/lib/queries";
+import { nomeCliente, useContexto, useOverview, usePortalMe, useSolicitacoes } from "@/lib/queries";
 
 export const Route = createFileRoute("/_portal")({
   ssr: false,
@@ -92,6 +92,7 @@ function PortalLayout() {
         .toUpperCase()
     : "";
   const principal = Boolean(user && !user.principal_id);
+  useRealtimeNotifications(Boolean(identity?.user));
   const canSee = (feature: (typeof NAV)[number]["feature"]) =>
     !feature ||
     Boolean(user && (principal || user.permissoes == null || user.permissoes.includes(feature)));
@@ -187,11 +188,10 @@ function PortalLayout() {
           <button aria-label="Abrir menu" onClick={() => setMenuAberto(true)} type="button">
             <Menu size={22} />
           </button>
-          <div className="mobile-brand">
+          <div className="mobile-brand mobile-brand-centered">
             <img src={icon} alt="" className="size-[30px] rounded-lg object-contain" />
             <strong>Share Brasil</strong>
           </div>
-          <span className="account-avatar">{iniciais || "…"}</span>
         </header>
 
         <main className="overflow-hidden bg-[#050c11] pb-28 lg:rounded-[26px] lg:border lg:border-[#0c0f16] lg:pb-0">
@@ -253,4 +253,54 @@ function PortalLayout() {
       </nav>
     </div>
   );
+}
+
+function useRealtimeNotifications(enabled: boolean) {
+  const overview = useOverview();
+  const solicitacoes = useSolicitacoes();
+  const previous = useRef<Map<string, string> | null>(null);
+  const previousFlightStatus = useRef<string | null>(null);
+  const flightStatus = overview.data?.proximoVoo?.status;
+  const flightRoute = overview.data?.proximoVoo
+    ? `${overview.data.proximoVoo.origem} → ${overview.data.proximoVoo.destino}`
+    : "";
+
+  useEffect(() => {
+    if (!enabled || !solicitacoes.data) return;
+    const current = new Map(solicitacoes.data.map((item) => [item.id, item.status]));
+    if (!previous.current) {
+      previous.current = current;
+      return;
+    }
+    for (const item of solicitacoes.data) {
+      const oldStatus = previous.current.get(item.id);
+      if (oldStatus && oldStatus !== item.status) {
+        const route = `${item.origem} → ${item.destino}`;
+        toast.info(`Atualização no voo ${route}`, { description: `Status: ${item.status}` });
+      }
+    }
+    const known = previous.current;
+    for (const item of solicitacoes.data) {
+      if (!known.has(item.id)) {
+        toast.success("Nova solicitação de voo", {
+          description: `${item.origem} → ${item.destino} foi adicionada ao seu portal.`,
+        });
+      }
+    }
+    previous.current = current;
+  }, [enabled, solicitacoes.data]);
+
+  useEffect(() => {
+    if (!enabled || !flightStatus) return;
+    if (previousFlightStatus.current === null) {
+      previousFlightStatus.current = flightStatus;
+      return;
+    }
+    const changed = previousFlightStatus.current !== flightStatus;
+    previousFlightStatus.current = flightStatus;
+    if (!changed) return;
+    if (flightStatus === "em_voo" || flightStatus === "EM_VOO") {
+      toast.info("Sua aeronave está em voo", { description: flightRoute });
+    }
+  }, [enabled, flightRoute, flightStatus]);
 }

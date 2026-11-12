@@ -31,11 +31,21 @@ export const useContexto = () =>
     staleTime: 5 * 60_000,
   });
 export const useOverview = () =>
-  useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("overview") });
+  useQuery({
+    queryKey: ["overview"],
+    queryFn: () => api<Overview>("overview"),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
 export const useFinanceiro = (enabled = true) =>
   useQuery({ queryKey: ["financeiro"], queryFn: () => api<Financeiro>("financeiro"), enabled });
 export const useSolicitacoes = () =>
-  useQuery({ queryKey: ["solicitacoes"], queryFn: () => api<Solicitacao[]>("solicitacoes") });
+  useQuery({
+    queryKey: ["solicitacoes"],
+    queryFn: () => api<Solicitacao[]>("solicitacoes"),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
 export const useDiario = () =>
   useQuery({
     queryKey: ["diario"],

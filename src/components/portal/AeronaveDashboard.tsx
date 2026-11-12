@@ -11,6 +11,8 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -36,7 +38,7 @@ import {
 import { hojeBrasilia, TIME_ZONE, usePortalClock } from "@/lib/clock";
 import { ApiError, mensagemErro } from "@/lib/api";
 import { centavos, data as formatData, horas } from "@/lib/format";
-import { useAeronaveDashboard, useContexto } from "@/lib/queries";
+import { useAeronaveDashboard, useAeronaveRastreio, useContexto } from "@/lib/queries";
 import type { AeronaveDashboard as DashboardData } from "@/lib/portal-types";
 import { Route } from "@/routes/_portal.aeronave";
 import { PageHeader, Skeleton as SkeletonBlock } from "@/components/portal/ui";
@@ -108,7 +110,12 @@ export function AeronaveDashboard() {
     : (aircraft[0]?.id ?? "");
   const [selectedMonths, setSelectedMonths] = useState<number[]>([]);
   const [sumMonths, setSumMonths] = useState(false);
+  const [monthFilterOpen, setMonthFilterOpen] = useState(false);
   const dashboard = useAeronaveDashboard(aircraftId, year, selectedMonths);
+  const telemetry = useAeronaveRastreio(aircraftId);
+  const [telemetryHistory, setTelemetryHistory] = useState<
+    Array<{ t: string; altitude: number; speed: number; heading: number }>
+  >([]);
   const id = useId();
   const tabs = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
@@ -117,6 +124,21 @@ export function AeronaveDashboard() {
     const timer = window.setTimeout(() => setNotice(""), 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
+  useEffect(() => {
+    const point = telemetry.data?.posicao;
+    if (!point) return;
+    setTelemetryHistory((current) =>
+      [
+        ...current,
+        {
+          t: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+          altitude: Number(point.altitude_ft ?? 0),
+          speed: Number(point.velocidade_kt ?? 0),
+          heading: Number(point.rumo_graus ?? 0),
+        },
+      ].slice(-18),
+    );
+  }, [telemetry.data?.posicao]);
   const setTab = (value: Tab) =>
     void navigate({ search: (previous) => ({ ...previous, tab: value }), replace: true });
   const setYear = (value: number) => {
@@ -127,6 +149,10 @@ export function AeronaveDashboard() {
   const monthsAvailable = year === currentYear() ? Number(hojeBrasilia().slice(5, 7)) : 12;
   const toggleMonth = (month: number) => {
     if (!sumMonths) {
+      if (selectedMonths[0] === month) {
+        setSelectedMonths([]);
+        return;
+      }
       setSelectedMonths([month]);
       return;
     }
@@ -282,8 +308,15 @@ export function AeronaveDashboard() {
           className="panel flex flex-col gap-4 p-4 sm:p-5"
           aria-label="Filtro mensal da aeronave"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-            <strong className="font-semibold">Filtrar por mês</strong>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <button
+              type="button"
+              className="font-semibold transition-colors hover:text-primary"
+              onClick={() => setMonthFilterOpen((open) => !open)}
+              aria-expanded={monthFilterOpen}
+            >
+              Filtrar por mês {monthFilterOpen ? "−" : "+"}
+            </button>
             <span className="text-xs text-muted-foreground">
               {selectedMonths.length
                 ? `${selectedMonths.length} ${selectedMonths.length === 1 ? "mês selecionado" : "meses selecionados"}${sumMonths ? " · soma ativada" : " · mês único"}`
@@ -294,38 +327,29 @@ export function AeronaveDashboard() {
             <span>Somar vários meses</span>
             <Switch checked={sumMonths} label="Somar vários meses" onClick={toggleSumMonths} />
           </div>
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="group"
-            aria-label={sumMonths ? "Selecione meses para somar" : "Selecione um mês"}
-          >
-            <button
-              type="button"
-              aria-pressed={selectedMonths.length === 0}
-              onClick={() => {
-                setSelectedMonths([]);
-                setSumMonths(false);
-              }}
-              className={chipButton(selectedMonths.length === 0)}
+          {monthFilterOpen && (
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label={sumMonths ? "Selecione meses para somar" : "Selecione um mês"}
             >
-              Ano todo
-            </button>
-            {Array.from({ length: monthsAvailable }, (_, index) => index + 1).map((month) => {
-              const monthKey = `${year}-${String(month).padStart(2, "0")}`;
-              return (
-                <button
-                  key={monthKey}
-                  type="button"
-                  aria-label={monthLabel(monthKey, true)}
-                  aria-pressed={selectedMonths.includes(month)}
-                  onClick={() => toggleMonth(month)}
-                  className={chipButton(selectedMonths.includes(month))}
-                >
-                  {monthLabel(monthKey)}
-                </button>
-              );
-            })}
-          </div>
+              {Array.from({ length: monthsAvailable }, (_, index) => index + 1).map((month) => {
+                const monthKey = `${year}-${String(month).padStart(2, "0")}`;
+                return (
+                  <button
+                    key={monthKey}
+                    type="button"
+                    aria-label={monthLabel(monthKey, true)}
+                    aria-pressed={selectedMonths.includes(month)}
+                    onClick={() => toggleMonth(month)}
+                    className={chipButton(selectedMonths.includes(month))}
+                  >
+                    {monthLabel(monthKey)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
         <main
           id={`${id}-panel`}
@@ -334,6 +358,11 @@ export function AeronaveDashboard() {
           aria-busy={loading}
           className="space-y-5 aircraft-motion-panel"
         >
+          <TelemetryPanel
+            data={telemetryHistory}
+            live={telemetry.data?.status === "em_voo"}
+            loading={telemetry.isLoading}
+          />
           {context.isLoading && !context.data ? (
             <Skeleton />
           ) : context.isError && !context.data ? (
@@ -438,6 +467,106 @@ function Switch({
     </button>
   );
 }
+function TelemetryPanel({
+  data,
+  live,
+  loading,
+}: {
+  data: Array<{ t: string; altitude: number; speed: number; heading: number }>;
+  live: boolean;
+  loading: boolean;
+}) {
+  const latest = data.at(-1);
+  const chart = data.length > 1 ? data : [{ t: "—", altitude: 0, speed: 0, heading: 0 }];
+  return (
+    <section className="panel overflow-hidden p-4 sm:p-6" aria-label="Telemetria ao vivo">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`size-2 rounded-full ${live ? "animate-pulse bg-primary" : "bg-muted-foreground"}`}
+            />
+            <p className="eyebrow">Telemetria avançada</p>
+          </div>
+          <h2 className="mt-2 text-lg font-semibold">Sinal operacional</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Amostras locais atualizadas a cada 30 segundos.
+          </p>
+        </div>
+        <span
+          className={`rounded-full px-3 py-1.5 text-xs font-semibold ${live ? "bg-primary/12 text-primary" : "bg-surface-2 text-muted-foreground"}`}
+        >
+          {loading ? "Conectando…" : live ? "Ao vivo" : "Em espera"}
+        </span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          ["Altitude", latest ? `${Math.round(latest.altitude).toLocaleString("pt-BR")} ft` : "—"],
+          ["Velocidade", latest ? `${Math.round(latest.speed)} kt` : "—"],
+          ["Rumo", latest ? `${Math.round(latest.heading)}°` : "—"],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-2xl bg-surface-2 p-3.5">
+            <span className="text-[11px] text-muted-foreground">{label}</span>
+            <strong className="mt-1 block text-xl font-semibold num">{value}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <TelemetryChart
+          title="Altitude"
+          data={chart}
+          dataKey="altitude"
+          color="#b7e963"
+          unit="ft"
+        />
+        <TelemetryChart title="Velocidade" data={chart} dataKey="speed" color="#7dc7ff" unit="kt" />
+        <TelemetryChart title="Rumo" data={chart} dataKey="heading" color="#f5c86a" unit="°" />
+      </div>
+    </section>
+  );
+}
+
+function TelemetryChart({
+  title,
+  data,
+  dataKey,
+  color,
+  unit,
+}: {
+  title: string;
+  data: Array<{ t: string; altitude: number; speed: number; heading: number }>;
+  dataKey: "altitude" | "speed" | "heading";
+  color: string;
+  unit: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-border/70 bg-background/40 p-3">
+      <div className="mb-2 flex items-center justify-between text-xs">
+        <span className="text-muted-foreground">{title}</span>
+        <span style={{ color }}>{unit}</span>
+      </div>
+      <div className="h-28 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 4, right: 2, left: -28, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
+            <XAxis dataKey="t" hide />
+            <YAxis hide domain={["auto", "auto"]} />
+            <Tooltip content={<ChartTooltip />} />
+            <Line
+              type="monotone"
+              dataKey={dataKey}
+              stroke={color}
+              strokeWidth={2.5}
+              dot={false}
+              isAnimationActive
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 function Panel({
   title,
   subtitle,
