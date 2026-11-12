@@ -370,6 +370,9 @@ function Financeiro() {
           <div>
             <h1>
               Financeiro<span>.</span>
+              {aeronave?.matricula_registro && (
+                <small className="sf-title-aircraft">{aeronave.matricula_registro}</small>
+              )}
             </h1>
             <p>{subtitle}</p>
           </div>
@@ -3682,6 +3685,7 @@ const STYLES = String.raw`
 .sf-page { padding-top: clamp(28px, 4vw, 52px); }
 .sf-header h1 { font-size: clamp(34px, 4.5vw, 58px); letter-spacing: -0.07em; }
 .sf-header h1 > span { color: var(--sf-green); }
+.sf-title-aircraft { display: block; margin-top: 8px; font-size: 16px; letter-spacing: 0; color: var(--sf-muted); font-weight: 500; }
 .sf-header-actions .sf-icon-button,
 .sf-header-actions .sf-button,
 .sf-period { border-color: #ffffff18; background: #14232d; }
