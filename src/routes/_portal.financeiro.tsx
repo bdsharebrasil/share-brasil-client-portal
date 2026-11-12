@@ -1,5 +1,6 @@
 // Substitui integralmente a rota financeira enviada. CSS isolado no próprio arquivo.
 import { createFileRoute } from "@tanstack/react-router";
+import { PeriodPicker } from "@/components/portal/PeriodPicker";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Area,
@@ -17,7 +18,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
@@ -429,7 +429,7 @@ function Financeiro() {
               </button>
             ))}
           </nav>
-          <PeriodPicker months={months} currentMonth={currentMonth} onChange={setMonths} />
+          <PeriodFilter months={months} currentMonth={currentMonth} onChange={setMonths} />
         </div>
 
         <main
@@ -1084,7 +1084,7 @@ function Sheet({
   );
 }
 
-function PeriodPicker({
+function PeriodFilter({
   months,
   currentMonth,
   onChange,
@@ -1093,93 +1093,21 @@ function PeriodPicker({
   currentMonth: string;
   onChange: (value: string[]) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(months);
-  const options = [...new Set([...ultimosMeses(18, `${currentMonth}-01`), ...months])]
-    .sort()
-    .reverse();
+  const options = [...new Set([...ultimosMeses(18, `${currentMonth}-01`), ...months])];
   const first = [...months].sort()[0]!;
   return (
-    <>
-      <button
-        type="button"
-        className="sf-button sf-period"
-        onClick={() => {
-          setDraft(months);
-          setOpen(true);
-        }}
-      >
-        <span>{periodLabel(months)}</span>
-        <ChevronDown size={15} />
-      </button>
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Período de consulta"
-        description="Escolha um ou mais meses. A seleção vale para todas as seções."
-      >
-        <div className="sf-period-shortcuts">
-          {[
-            { label: "Este mês", count: 1 },
-            { label: "3 meses", count: 3 },
-            { label: "6 meses", count: 6 },
-            { label: "12 meses", count: 12 },
-          ].map((item) => (
-            <button
-              type="button"
-              className="sf-button"
-              key={item.count}
-              onClick={() => setDraft(ultimosMeses(item.count, `${currentMonth}-01`))}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <div className="sf-months">
-          {options.map((m) => (
-            <button
-              type="button"
-              key={m}
-              aria-pressed={draft.includes(m)}
-              className={draft.includes(m) ? "is-active" : ""}
-              onClick={() =>
-                setDraft((prev) =>
-                  prev.includes(m)
-                    ? prev.length > 1
-                      ? prev.filter((v) => v !== m)
-                      : prev
-                    : [...prev, m],
-                )
-              }
-            >
-              <span>{mesLabel(m)}</span>
-              {draft.includes(m) && <Check size={14} />}
-            </button>
-          ))}
-        </div>
-        <div className="sf-sheet-actions">
-          <button
-            type="button"
-            className="sf-button"
-            onClick={() => setDraft([previousMonth(first)])}
-          >
-            <ChevronLeft size={15} />
-            Mês anterior
-          </button>
-          <button
-            type="button"
-            className="sf-button sf-primary"
-            onClick={() => {
-              onChange([...draft].sort());
-              setOpen(false);
-            }}
-          >
-            Aplicar período
-            <Check size={15} />
-          </button>
-        </div>
-      </Sheet>
-    </>
+    <PeriodPicker
+      value={months}
+      options={options}
+      atalhos={[1, 3, 6, 12].map((count) => ({
+        label: count === 1 ? "Este mês" : `${count} meses`,
+        meses: ultimosMeses(count, `${currentMonth}-01`),
+      }))}
+      rotulo={periodLabel(months)}
+      minimo={1}
+      mesAnterior={previousMonth(first)}
+      onChange={onChange}
+    />
   );
 }
 
@@ -1745,10 +1673,10 @@ const STYLES = String.raw`
 .sf-tabs button.is-active {
   background: #fff;
   color: #253b34;
-  box-shadow: 0 1px 5px #202d3a12;
+  box-shadow: inset 0 0 0 1px #b7e963, 0 1px 5px #202d3a12;
 }
 .sf-tabs button:hover:not(.is-active) {
-  color: #243b35;
+  color: #b7e963;
   background: #ffffff60;
 }
 .sf-label-mobile {
@@ -3668,12 +3596,15 @@ const STYLES = String.raw`
   background: #29443a;
   border-color: #89c9ad55;
   color: #d9f1e3;
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px #b7e963;
 }
 .sf .sf-tabs button:hover:not(.is-active), .sf .sf-expense-row:hover,
 .sf .sf-panel-link:hover, .sf .sf-icon-button:hover, .sf .sf-button:hover {
   background-color: #2b3944;
   color: var(--sf-ink);
+}
+.sf .sf-tabs button:hover:not(.is-active) {
+  color: #b7e963;
 }
 .sf {
   --sf-green: #c9f23b;
