@@ -1157,7 +1157,7 @@ function DiarioBordo() {
             aria-label="Selecionar mês"
             value={mes ?? ""}
             onChange={(e) => setMes(e.target.value ? Number(e.target.value) : null)}
-            className={seletorClasse}
+            className={`${seletorClasse} rounded-[11px]`}
           >
             <option value="">Todos os meses</option>
             {mesesDiario.map((nome, index) => (
@@ -1170,7 +1170,7 @@ function DiarioBordo() {
             aria-label="Selecionar ano"
             value={ano}
             onChange={(e) => setAno(Number(e.target.value))}
-            className={seletorClasse}
+            className={`${seletorClasse} rounded-[8px]`}
           >
             {anosDiario.map((a) => (
               <option key={a} value={a}>
@@ -1377,7 +1377,6 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
           <Empty
             icon={BookOpen}
             title="Nenhum voo de empréstimo registrado em sua cota"
-            text="Quando um voo for lançado como empréstimo cedido por você, ele aparecerá aqui."
           />
         </div>
       ) : (
