@@ -157,7 +157,7 @@ function AerodromoInput({
         className={className}
         isLoading={isLoading && q.trim().length >= 2}
         placeholder={placeholder}
-        searchPlaceholder="Buscar por ICAO ou nome..."
+        searchPlaceholder="Buscar ..."
         emptyMessage={
           q.trim().length < 2
             ? "Digite ao menos 2 caracteres para buscar."
