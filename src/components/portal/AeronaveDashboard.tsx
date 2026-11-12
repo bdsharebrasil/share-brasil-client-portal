@@ -604,7 +604,7 @@ function Panorama({
                   <div className="relative h-px min-w-8 flex-1 bg-border">
                     <Plane
                       size={19}
-                      className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 rotate-90 bg-surface text-primary"
+                      className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 bg-surface text-primary"
                     />
                   </div>
                   <span className="min-w-0 break-words text-right text-xl font-semibold tracking-tight">
