@@ -256,6 +256,7 @@ function Inicio() {
               t: "Agendamento",
               d: "Reserve e acompanhe voos",
               feature: "agendamento" as const,
+              tile: "rgba(0,0,0,0.04)",
             },
             {
               to: "/financeiro",
@@ -263,6 +264,7 @@ function Inicio() {
               t: "Financeiro",
               d: "Despesas, balanço e gráficos",
               feature: "financeiro" as const,
+              tile: "rgba(0,0,0,0.03)",
             },
           ]
             .filter((c) => podeVer(c.feature))
@@ -272,10 +274,13 @@ function Inicio() {
                 to={c.to}
                 className="panel group relative p-4 transition-colors hover:border-primary/30 sm:p-5"
               >
-                <span className="absolute right-3 top-3 grid size-7 place-items-center rounded-full bg-neutral-900 text-white transition group-hover:bg-primary">
+                <span className="absolute right-3 top-3 grid size-7 place-items-center rounded-full border border-[rgba(86,138,31,0.85)] bg-neutral-900 text-white transition group-hover:bg-primary">
                   <ArrowUpRight className="size-3.5" />
                 </span>
-                <div className="mb-4 grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
+                <div
+                  className="mb-4 grid size-10 place-items-center rounded-xl bg-primary/12 text-primary"
+                  style={{ background: c.tile }}
+                >
                   <c.icon className="size-5" />
                 </div>
                 <p className="text-sm font-semibold">{c.t}</p>
@@ -286,7 +291,14 @@ function Inicio() {
 
         {/* Voos recentes */}
         {podeAgendamento && (
-          <section className="panel overflow-hidden">
+          <section
+            className="panel overflow-hidden"
+            style={{
+              borderColor: "rgba(35,56,14,0.43)",
+              borderStyle: "inset",
+              borderRadius: "21px",
+            }}
+          >
             <div className="flex items-center justify-between px-5 py-4">
               <div className="flex items-center gap-2.5">
                 <PlaneTakeoff className="size-4 text-primary" />
