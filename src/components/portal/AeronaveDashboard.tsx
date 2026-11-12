@@ -24,6 +24,7 @@ import {
   Download,
   Gauge,
   Info,
+  MapPin,
   Minus,
   Plane,
   PlaneLanding,
@@ -33,6 +34,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import heroAircraft from "@/assets/hero-aircraft.jpg";
 import { hojeBrasilia, TIME_ZONE, usePortalClock } from "@/lib/clock";
 import { ApiError, mensagemErro } from "@/lib/api";
 import { centavos, data as formatData, horas } from "@/lib/format";
@@ -195,18 +197,21 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
             role="tablist"
             aria-label="Visão da aeronave"
             ref={tabs}
-            className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
+            className="aircraft-tab-list scroll-x"
             onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
               event.preventDefault();
+              const tabOptions: Tab[] = ["panorama", "projecao", "diario", "curiosidades"];
+              const currentIndex = tabOptions.indexOf(tab);
               const next =
                 event.key === "Home"
-                  ? "panorama"
+                  ? tabOptions[0]!
                   : event.key === "End"
-                    ? "projecao"
-                    : tab === "panorama"
-                      ? "projecao"
-                      : "panorama";
+                    ? tabOptions[tabOptions.length - 1]!
+                    : tabOptions[
+                        (currentIndex + (event.key === "ArrowRight" ? 1 : -1) + tabOptions.length) %
+                          tabOptions.length
+                      ]!;
               setTab(next);
               tabs.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
             }}
@@ -229,7 +234,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
                 aria-controls={`${id}-panel`}
                 tabIndex={tab === item.value ? 0 : -1}
                 onClick={() => setTab(item.value)}
-                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
               >
                 <item.icon size={16} aria-hidden="true" />
                 {item.label}
@@ -458,6 +463,7 @@ function Panorama({
   const flight = stats.vooMaisLongo;
   return (
     <div className="space-y-5">
+      <AircraftIdentity aircraft={data.aeronave} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Metric
           icon={Timer}
@@ -617,6 +623,51 @@ function Panorama({
         </div>
       </div>
     </div>
+  );
+}
+
+function AircraftIdentity({ aircraft }: { aircraft: DashboardData["aeronave"] }) {
+  const model = [aircraft.fabricante, aircraft.modelo].filter(Boolean).join(" ");
+  const image = aircraft.url_imagem?.trim() || heroAircraft;
+  return (
+    <section className="aircraft-profile" aria-label="Identificação da aeronave">
+      <img
+        className="aircraft-profile-image"
+        src={image}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        onError={(event) => {
+          if (!event.currentTarget.dataset.fallback) {
+            event.currentTarget.dataset.fallback = "true";
+            event.currentTarget.src = heroAircraft;
+          }
+        }}
+      />
+      <div className="aircraft-profile-overlay" aria-hidden="true" />
+      <div className="aircraft-profile-main">
+        <span className="aircraft-profile-kicker">Aeronave da sua cota</span>
+        <h2>{model || aircraft.tipo_aeronave || "Aeronave vinculada"}</h2>
+        <div className="aircraft-profile-meta">
+          <span className="aircraft-profile-registration">
+            <Plane size={14} aria-hidden="true" />
+            {aircraft.matricula_registro || "Matrícula não informada"}
+          </span>
+          {aircraft.base && (
+            <span>
+              <MapPin size={14} aria-hidden="true" />
+              {aircraft.base}
+            </span>
+          )}
+          {aircraft.ano && <span>Ano {aircraft.ano}</span>}
+        </div>
+      </div>
+      <div className="aircraft-profile-share">
+        <span>Participação</span>
+        <strong>{pct(safe(aircraft.percentual_sociedade))}</strong>
+        <small>{aircraft.status || "Vinculada ao seu acesso"}</small>
+      </div>
+    </section>
   );
 }
 
