@@ -31,7 +31,7 @@ import {
   Tabs,
 } from "@/components/portal/ui";
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
-import { api, mensagemErro } from "@/lib/api";
+import { api, ApiError, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas } from "@/lib/format";
 import { urlMapaRastreio, vooConfirmadoAtivo } from "@/lib/flight-tracking";
 import {
@@ -643,12 +643,14 @@ function SimuladorVoo() {
   const aircraft = aeronaves.find((a) => a.id === aircraftPick) ?? aeronaves[0];
   const [origin, setOrigin] = useState<RouteAirport | null>(null);
   const [destination, setDestination] = useState<RouteAirport | null>(null);
+  const [idaEVolta, setIdaEVolta] = useState(false);
+  const [diasFora, setDiasFora] = useState(0);
   const hasRoute = Boolean(origin && destination && origin.code !== destination.code);
 
   const simulation = useQuery({
-    queryKey: ["simulador-voo", aircraft?.id, origin?.code, destination?.code],
+    queryKey: ["simulador-voo", aircraft?.id, origin?.code, destination?.code, idaEVolta, diasFora],
     queryFn: () =>
-      api<{ total_centavos: number; distancia_nm: number; tempo_voo_minutos: number }>(
+      api<{ total_centavos: number; distancia_nm: number; tempo_voo_minutos: number; ida_e_volta: boolean; aviso: string | null; componentes: { combustivel_centavos: number; manutencao_reservas_centavos: number; taxas_centavos: number; pernoite_centavos: number } }>(
         "simulador/voo",
         {
           method: "POST",
@@ -656,6 +658,8 @@ function SimuladorVoo() {
             aeronave_id: aircraft!.id,
             origem: origin!.code,
             destino: destination!.code,
+            ida_e_volta: idaEVolta,
+            dias_fora: idaEVolta ? diasFora : 0,
           }),
         },
       ),
@@ -717,6 +721,14 @@ function SimuladorVoo() {
           onChange={setDestination}
           excluded={origin?.code}
         />
+        <div className="grid gap-3 rounded-xl bg-surface-2 p-3.5 sm:grid-cols-[1fr_auto] sm:items-center">
+          <div><p className="text-sm font-semibold">Tipo de rota</p><p className="text-xs text-muted-foreground">Inclua o retorno e os dias fora da base.</p></div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <button type="button" aria-pressed={!idaEVolta} onClick={() => { setIdaEVolta(false); setDiasFora(0); }} className={`rounded-lg border px-3 py-2 ${!idaEVolta ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>Só ida</button>
+            <button type="button" aria-pressed={idaEVolta} onClick={() => setIdaEVolta(true)} className={`rounded-lg border px-3 py-2 ${idaEVolta ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>Ida e volta</button>
+          </div>
+          {idaEVolta && <label className="flex items-center gap-2 text-sm sm:col-span-2"><span>Dias fora</span><input type="number" min={0} max={30} value={diasFora} onChange={event => setDiasFora(Math.min(30, Math.max(0, Number(event.target.value) || 0)))} className="w-20 rounded-lg border border-border bg-surface px-2 py-2 text-center" /></label>}
+        </div>
 
         {availability.isError && (
           <button
@@ -757,7 +769,13 @@ function SimuladorVoo() {
                 </dd>
               </div>
             </dl>
-            <p className="text-xs text-muted-foreground">Valor estimado, sujeito a variações.</p>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-4 text-sm">
+              <dt className="text-muted-foreground">Combustível</dt><dd className="num text-right font-semibold">{centavos(simulation.data!.componentes.combustivel_centavos)}</dd>
+              <dt className="text-muted-foreground">Manutenção e reservas</dt><dd className="num text-right font-semibold">{centavos(simulation.data!.componentes.manutencao_reservas_centavos)}</dd>
+              <dt className="text-muted-foreground">Taxas</dt><dd className="num text-right font-semibold">{centavos(simulation.data!.componentes.taxas_centavos)}</dd>
+              <dt className="text-muted-foreground">Pernoite</dt><dd className="num text-right font-semibold">{centavos(simulation.data!.componentes.pernoite_centavos)}</dd>
+            </dl>
+            <p className="text-xs text-muted-foreground">{simulation.data!.aviso === "estimativa parcial" ? "Estimativa parcial: apenas os custos cadastrados estão incluídos." : "Valor estimado, sujeito a variações."}</p>
           </div>
         ) : waiting ? (
           <div className="flex flex-col items-center gap-2 text-center">
@@ -767,9 +785,7 @@ function SimuladorVoo() {
         ) : hasRoute ? (
           <div className="flex flex-col items-center gap-3 text-center">
             <p className="font-semibold">Não foi possível estimar esta rota.</p>
-            <p className="text-sm text-muted-foreground">
-              Tente outra rota ou fale com a coordenação.
-            </p>
+            <p className="text-sm text-muted-foreground">{simulation.error instanceof ApiError ? simulation.error.code : "Falha de conexão. Verifique sua internet."}</p>
             {simulation.isError && (
               <button
                 type="button"
