@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Clock3, Globe, MapPin, Shuffle } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Clock3, Globe, MapPin, Plane } from "lucide-react";
 
 const NM_EM_KM = 1.852;
 const CIRCUNFERENCIA_TERRA_KM = 40075;
@@ -122,6 +122,103 @@ function AnelTerra({ fracao }: { fracao: number }) {
   );
 }
 
+const ROTA_CURIOSIDADES = "M 24 92 C 70 8, 120 118, 168 56 S 262 14, 296 62";
+const DURACAO_VOO_MS = 900;
+
+function TrajetoCuriosidades({ fatos }: { fatos: string[] }) {
+  const trilhaRef = useRef<SVGPathElement>(null);
+  const posicaoRef = useRef(0);
+  const [comprimento, setComprimento] = useState(0);
+  const [indice, setIndice] = useState(0);
+  const [posicao, setPosicao] = useState(0);
+  const paradas = fatos.length;
+  const atual = indice % paradas;
+
+  useLayoutEffect(() => {
+    setComprimento(trilhaRef.current?.getTotalLength() ?? 0);
+  }, []);
+
+  useEffect(() => {
+    if (!comprimento) return;
+    const fracao = paradas > 1 ? atual / (paradas - 1) : 0.5;
+    const alvo = fracao * comprimento;
+    const origem = posicaoRef.current;
+    const reduzido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let quadro = 0;
+    const inicio = performance.now();
+    const passo = (agora: number) => {
+      const progresso = reduzido ? 1 : Math.min(1, (agora - inicio) / DURACAO_VOO_MS);
+      const valor = origem + (alvo - origem) * (1 - Math.pow(1 - progresso, 3));
+      posicaoRef.current = valor;
+      setPosicao(valor);
+      if (progresso < 1) quadro = requestAnimationFrame(passo);
+    };
+    quadro = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(quadro);
+  }, [atual, comprimento, paradas]);
+
+  const trilha = trilhaRef.current;
+  const pronto = Boolean(comprimento && trilha);
+  const ponto = pronto && trilha ? trilha.getPointAtLength(posicao) : null;
+  let angulo = 0;
+  if (ponto && trilha) {
+    const antes = trilha.getPointAtLength(Math.max(0, posicao - 1));
+    const depois = trilha.getPointAtLength(Math.min(comprimento, posicao + 1));
+    angulo = (Math.atan2(depois.y - antes.y, depois.x - antes.x) * 180) / Math.PI;
+  }
+  const paradasNaRota =
+    pronto && trilha
+      ? fatos.map((_, i) =>
+          trilha.getPointAtLength((paradas > 1 ? i / (paradas - 1) : 0.5) * comprimento),
+        )
+      : [];
+
+  const avancar = () => setIndice((i) => i + 1);
+
+  return (
+    <>
+      <div className="bcp-rota">
+        <svg viewBox="0 0 320 120" aria-hidden="true">
+          <path ref={trilhaRef} d={ROTA_CURIOSIDADES} className="bcp-rota-trilha" />
+          {paradasNaRota.map((p, i) => (
+            <circle
+              key={i}
+              cx={p.x}
+              cy={p.y}
+              r={3.5}
+              className={`bcp-rota-parada${i === atual ? " ativa" : ""}`}
+            />
+          ))}
+          <g
+            className="bcp-aviao"
+            role="button"
+            tabIndex={0}
+            aria-label="Mostrar a próxima curiosidade"
+            style={{ opacity: ponto ? 1 : 0 }}
+            transform={ponto ? `translate(${ponto.x} ${ponto.y}) rotate(${angulo + 45})` : undefined}
+            onClick={avancar}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              avancar();
+            }}
+          >
+            <Plane x={-12} y={-12} width={24} height={24} />
+          </g>
+        </svg>
+      </div>
+      <footer className="bcp-cur-fato" aria-live="polite">
+        <p><b>Você sabia?</b> {fatos[atual]}</p>
+        {paradas > 1 && (
+          <span className="bcp-cur-contagem">
+            {atual + 1}/{paradas} · toque no avião
+          </span>
+        )}
+      </footer>
+    </>
+  );
+}
+
 export function CuriosidadesVooCotista({
   voos,
   horas,
@@ -129,7 +226,6 @@ export function CuriosidadesVooCotista({
   ignorarAerodromos = [],
 }: Props) {
   const [unidade, setUnidade] = useState<Unidade>("km");
-  const [indiceFato, setIndiceFato] = useState(0);
   const chaveIgnorados = ignorarAerodromos.join("|");
 
   const dados = useMemo(() => {
@@ -231,7 +327,6 @@ export function CuriosidadesVooCotista({
 
   if (!dados.quantidade && !horasExibidas) return null;
 
-  const fatoAtual = fatos.length ? fatos[indiceFato % fatos.length] : null;
   const voltas = fracaoTerra >= 1;
 
   return (
@@ -325,20 +420,7 @@ export function CuriosidadesVooCotista({
         </article>
       </div>
 
-      {fatoAtual && (
-        <footer className="bcp-cur-fato" aria-live="polite">
-          <p><b>Você sabia?</b> {fatoAtual}</p>
-          {fatos.length > 1 && (
-            <button
-              type="button"
-              className="bcp-no-print"
-              onClick={() => setIndiceFato((atual) => atual + 1)}
-            >
-              <Shuffle size={13} aria-hidden="true" /> Outra curiosidade
-            </button>
-          )}
-        </footer>
-      )}
+      {fatos.length > 0 && <TrajetoCuriosidades fatos={fatos} />}
     </section>
   );
 }
@@ -376,8 +458,15 @@ const CSS_CURIOSIDADES = `
 .bcp .bcp-cur-fato{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;border:1px dashed var(--bcp-border);font-size:13px}
 .bcp .bcp-cur-fato p{min-width:0;flex:1 1 260px}
 .bcp .bcp-cur-fato b{color:var(--bcp-accent);font-weight:600}
-.bcp .bcp-cur-fato button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bcp-border);background:var(--bcp-card);border-radius:8px;padding:7px 11px;font-size:12px}
-.bcp .bcp-cur-fato button:hover{background:var(--bcp-soft)}
+.bcp .bcp-cur-contagem{font-size:11px;color:var(--bcp-muted);white-space:nowrap}
+.bcp .bcp-rota{width:100%;padding-top:4px}
+.bcp .bcp-rota svg{display:block;width:100%;height:auto;overflow:visible}
+.bcp .bcp-rota-trilha{fill:none;stroke:var(--bcp-border);stroke-width:1.5;stroke-dasharray:4 6}
+.bcp .bcp-rota-parada{fill:var(--bcp-muted)}
+.bcp .bcp-rota-parada.ativa{fill:var(--bcp-accent)}
+.bcp .bcp-aviao{cursor:pointer;color:var(--bcp-accent);outline:none;transition:opacity .2s ease}
+.bcp .bcp-aviao:hover{opacity:.8}
+.bcp .bcp-aviao:focus-visible{filter:drop-shadow(0 0 4px var(--bcp-accent))}
 @container(max-width:900px){.bcp .bcp-cur-grade{grid-template-columns:repeat(2,minmax(0,1fr))}.bcp .bcp-cur-grade>:last-child{grid-column:1 / -1}}
 @container(max-width:560px){.bcp .bcp-cur{padding:14px}.bcp .bcp-cur-grade{grid-template-columns:minmax(0,1fr)}.bcp .bcp-cur-numero{font-size:26px}}
 @media(prefers-reduced-motion:no-preference){.bcp .bcp-cur-anel-valor{transition:stroke-dashoffset .9s cubic-bezier(.4,0,.2,1)}}
