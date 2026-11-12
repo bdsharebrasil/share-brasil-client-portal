@@ -82,15 +82,6 @@ function PortalLayout() {
   const navigate = useNavigate();
   const [menuAberto, setMenuAberto] = useState(false);
   const nome = nomeCliente(ctx);
-  const iniciais = nome
-    ? nome
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((parte) => parte[0])
-        .join("")
-        .toUpperCase()
-    : "";
   const principal = Boolean(user && !user.principal_id);
   useRealtimeNotifications(Boolean(identity?.user));
   const canSee = (feature: (typeof NAV)[number]["feature"]) =>
@@ -163,8 +154,7 @@ function PortalLayout() {
         </nav>
 
         <div className="account-card">
-          <span className="account-avatar">{iniciais || "…"}</span>
-          <div>
+          <div className="mx-2">
             <strong>{nome || "Carregando…"}</strong>
             <small>Cliente Share Brasil</small>
           </div>
