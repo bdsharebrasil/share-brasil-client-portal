@@ -1130,10 +1130,10 @@
   background: transparent;
 }
 .agendamento-page .glass-radio button.is-active {
-  border: 1px solid rgba(8, 41, 5, 0.64);
+  border: 1px solid rgba(73, 85, 73, 0.64);
   border-radius: 13px;
   background: rgba(2, 3, 2, 0.89);
-  box-shadow: 1px 1px 3px 0 rgba(37, 35, 35, 0.19);
+  box-shadow: 1px 1px 3px 0 rgba(37, 35, 35, 0.33);
   color: #b7e963;
   line-height: 8.2px;
   overflow: hidden;
