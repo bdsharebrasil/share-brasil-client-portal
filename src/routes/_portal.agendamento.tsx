@@ -146,14 +146,14 @@ function AerodromoInput({
         onSearchChange={setQ}
         className={className}
         isLoading={isLoading && q.trim().length >= 2}
-        placeholder="Selecione o aeródromo"
+        placeholder="Selecione a cidade"
         searchPlaceholder="Buscar por ICAO ou nome..."
         emptyMessage={
           q.trim().length < 2
             ? "Digite ao menos 2 caracteres para buscar."
-            : "Nenhum aeródromo encontrado."
+            : "Nenhuma cidade encontrada."
         }
-        loadingMessage="Buscando aeródromos na base..."
+        loadingMessage="Buscando cidades na base..."
         icon={<MapPin className="size-4" />}
         clearable
       />
@@ -604,14 +604,14 @@ function AerodromoRota({
         onChange={(code, text) => onChange(code ? { code, label: text } : null)}
         onSearchChange={setQ}
         isLoading={isLoading && q.trim().length >= 2}
-        placeholder="Selecione o aeródromo"
+        placeholder="Selecione a cidade"
         searchPlaceholder="Buscar por ICAO ou nome..."
         emptyMessage={
           q.trim().length < 2
             ? "Digite ao menos 2 caracteres para buscar."
-            : "Nenhum aeródromo encontrado."
+            : "Nenhuma cidade encontrada."
         }
-        loadingMessage="Buscando aeródromos na base..."
+        loadingMessage="Buscando cidades na base..."
         icon={<MapPin className="size-4" />}
         clearable
       />
