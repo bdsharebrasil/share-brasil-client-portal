@@ -194,7 +194,7 @@ function PortalLayout() {
           <span className="account-avatar">{iniciais || "…"}</span>
         </header>
 
-        <main className="overflow-hidden rounded-[26px] border border-[#0c0f16] bg-[#050c11] pb-28 lg:pb-0">
+        <main className="overflow-hidden bg-[#050c11] pb-28 lg:rounded-[26px] lg:border lg:border-[#0c0f16] lg:pb-0">
           {!identity ? (
             <section className="mx-4 my-8 flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-8 text-center sm:mx-8">
               {identityError ? (
