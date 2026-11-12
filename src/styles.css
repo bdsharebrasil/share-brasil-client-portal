@@ -1112,14 +1112,17 @@
   margin: -4px 0;
   padding: 0 3px;
 }
-.agendamento-tabs .glass-radio {
+.agendamento-page .glass-radio {
   background: transparent;
   box-shadow: inset 0 0 3px 1px rgba(255, 255, 255, 0.06);
 }
-.agendamento-tabs .glass-radio-glider {
+.agendamento-page .glass-radio-glider {
   box-shadow: inset 0 0 0 1px rgba(44, 43, 43, 0.15);
 }
-.agendamento-tabs .glass-radio button.is-active {
+.agendamento-page .glass-radio button {
+  background: transparent;
+}
+.agendamento-page .glass-radio button.is-active {
   border: 1px solid rgba(8, 41, 5, 0.64);
   border-radius: 13px;
   background: rgba(2, 3, 2, 0.89);
