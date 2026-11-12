@@ -427,7 +427,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
             <span className="font-display text-3xl font-semibold">{destino || "----"}</span>
           </div>
         </div>
-        <div className="space-y-5 px-5 pb-5">
+        <div className="space-y-5 px-5 pb-5 pt-3">
         <p className="eyebrow">Resumo da solicitação</p>
         <dl className="space-y-2.5 text-sm">
           {[
