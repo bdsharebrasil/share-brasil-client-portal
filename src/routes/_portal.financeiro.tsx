@@ -1,5 +1,7 @@
 // Substitui integralmente a rota financeira enviada. CSS isolado no próprio arquivo.
 import { createFileRoute } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { CustosBalanco } from "@/components/portal/CustosBalanco";
 import { PeriodPicker } from "@/components/portal/PeriodPicker";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -130,6 +132,7 @@ function periodLabel(months: string[]) {
   return months.length === 1 ? mesLabel(months[0]!, true) : `${months.length} meses selecionados`;
 }
 function Financeiro() {
+  const queryClient = useQueryClient();
   usePortalClock();
   const { tab = "visao" } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -318,6 +321,9 @@ function Financeiro() {
         balance.refetch(),
         fuel.refetch(),
         history.refetch(),
+        queryClient
+          .invalidateQueries({ queryKey: ["financeiro-custos"] }, { throwOnError: true })
+          .then(() => ({ isError: false })),
       ]);
       if (result.some((r) => r.isError))
         toast.error("Alguns dados não foram atualizados. Tente novamente.");
@@ -449,7 +455,13 @@ function Financeiro() {
             <>
               {tab === "balanco" && (
                 <>
-                  <BalanceOverview rows={aircraftBalanceRows} money={money} />
+                  <CustosBalanco
+                    aeronaveId={aeronave?.aeronave_id ?? ""}
+                    meses={months}
+                    money={money}
+                    hidden={hidden}
+                    onSelectMonth={(mes) => setMonths([mes])}
+                  />
                   <section className="sf-panel">
                     <SectionTitle
                       title="Entre cotistas"
