@@ -144,8 +144,8 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
         title="Minha aeronave"
         description="Operação e custos, em perspectiva."
         action={
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-medium">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-center">
+            <span className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 truncate rounded-xl border border-border bg-surface px-3 text-sm font-medium">
               <Plane size={17} aria-hidden="true" className="text-primary" />
               {aeronave ? aircraftLabel(aeronave, 0) : "Aeronave"}
             </span>
@@ -192,7 +192,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
         }
       />
       <div className="space-y-5 px-4 pb-8 sm:px-8">
-        <div className="flex items-center justify-center gap-4">
+        <div className="flex min-w-0 items-center justify-start gap-4 sm:justify-center">
           <div
             role="tablist"
             aria-label="Visão da aeronave"
@@ -464,7 +464,7 @@ function Panorama({
   return (
     <div className="space-y-5">
       <AircraftIdentity aircraft={data.aeronave} />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         <Metric
           icon={Timer}
           title="Tempo em voo"
