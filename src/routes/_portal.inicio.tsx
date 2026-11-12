@@ -270,8 +270,11 @@ function Inicio() {
               <Link
                 key={c.to}
                 to={c.to}
-                className="panel group p-4 transition-colors hover:border-primary/30 sm:p-5"
+                className="panel group relative p-4 transition-colors hover:border-primary/30 sm:p-5"
               >
+                <span className="absolute right-3 top-3 grid size-7 place-items-center rounded-full bg-neutral-900 text-white transition group-hover:bg-primary">
+                  <ArrowUpRight className="size-3.5" />
+                </span>
                 <div className="mb-4 grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
                   <c.icon className="size-5" />
                 </div>
