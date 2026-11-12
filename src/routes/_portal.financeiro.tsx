@@ -248,11 +248,7 @@ function Financeiro() {
   const analysisRows = allHistory.filter(
     (d) => months.includes(d.mes) && d.matricula_registro === aeronaveMatricula,
   );
-  const priorRows = allHistory.filter(
-    (d) => previousMonths.includes(d.mes) && d.matricula_registro === aeronaveMatricula,
-  );
   const analysisTotal = sum(analysisRows, (d) => d.valor_rateado_centavos);
-  const priorTotal = sum(priorRows, (d) => d.valor_rateado_centavos);
   const travelRows = analysisRows.filter((d) =>
     /viagem|voo|a[eé]reo|passagem|aeroportu|taxa/i.test(
       `${d.categoria_nome || ""} ${d.descricao_despesa || ""}`,
@@ -512,21 +508,6 @@ function Financeiro() {
 
               {tab === "graficos" && (
                 <>
-                  <div className="sf-analysis-summary">
-                    <div>
-                      <span className="sf-caption">CUSTO RATEADO NO PERÍODO</span>
-                      <strong className="sf-analysis-value">{money(analysisTotal)}</strong>
-                      <p>
-                        {periodLabel(months)} · {analysisRows.length} lançamentos
-                      </p>
-                    </div>
-                    <div className="sf-comparison">
-                      <small>
-                        Período anterior · {previousMonths.map((m) => mesLabel(m)).join(", ")}
-                      </small>
-                      <span className="sf-muted">{money(priorTotal)} no período anterior</span>
-                    </div>
-                  </div>
                   <div className="sf-stat-grid sf-analysis-stats">
                     <Metric
                       label="Média por mês"
