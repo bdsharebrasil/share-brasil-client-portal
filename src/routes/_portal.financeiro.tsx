@@ -70,7 +70,7 @@ const TABS = [
     short: "Lançamentos",
     icon: LayoutDashboard,
   },
-  { value: "balanco", label: "Meu balanço", short: "Balanço", icon: Wallet },
+  { value: "balanco", label: "Balanço", short: "Balanço", icon: Wallet },
   { value: "custo-hora", label: "Custo por hora", short: "Custo/h", icon: BarChart3 },
   {
     value: "graficos",
