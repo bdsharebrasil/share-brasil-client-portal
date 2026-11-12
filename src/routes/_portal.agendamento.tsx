@@ -111,12 +111,14 @@ function AerodromoInput({
   selectedLabel,
   onChange,
   className = "",
+  wrapperClassName = "",
 }: {
   label: string;
   value: string;
   selectedLabel: string;
   onChange: (v: string, label: string) => void;
   className?: string;
+  wrapperClassName?: string;
 }) {
   const [q, setQ] = useState("");
   const { data: res, isLoading } = useQuery({
@@ -134,7 +136,7 @@ function AerodromoInput({
     descricao: a.nome,
   }));
   return (
-    <div className="relative min-w-0">
+    <div className={`relative min-w-0 ${wrapperClassName}`}>
       <label className="eyebrow mb-1.5 block">{label}</label>
       <SearchableCombobox
         items={items}
@@ -306,10 +308,11 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         )}
 
-        <div className="relative rounded-2xl bg-background/40 px-4">
+        <div className="relative -ml-3.5 -mr-[13px] -mt-[19px] mb-[35px] overflow-hidden rounded-[21px] bg-background/40 px-5 py-[26px]">
           <AerodromoInput
             label="Origem"
-            className="h-16 border-0 bg-transparent px-0 pr-14 hover:bg-transparent"
+            wrapperClassName="-my-1"
+            className="-my-1 h-16 border-0 bg-transparent px-0 pr-14 hover:bg-transparent"
             value={origem}
             selectedLabel={origemLabel}
             onChange={(value, label) => {
@@ -317,7 +320,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(label);
             }}
           />
-          <span className="block h-px bg-border" />
+          <span className="my-[29px] block h-px bg-border" />
           <AerodromoInput
             label="Destino"
             className="h-16 border-0 bg-transparent px-0 pr-14 hover:bg-transparent"
@@ -336,7 +339,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(destinoLabel);
               setDestinoLabel(origemLabel);
             }}
-            className="absolute right-4 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:opacity-90"
+            className="absolute right-4 top-1/2 -my-1.5 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-primary py-1 text-primary-foreground shadow-lg transition hover:opacity-90"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />
