@@ -30,9 +30,10 @@ import {
   StatusBadge,
   Tabs,
 } from "@/components/portal/ui";
+import { FolderCard } from "@/components/portal/FolderCard";
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, ApiError, mensagemErro } from "@/lib/api";
-import { data, hora, horaBrasilia, horas } from "@/lib/format";
+import { data, hora, horaBrasilia, horas, mesLabel } from "@/lib/format";
 import { urlMapaRastreio, vooConfirmadoAtivo } from "@/lib/flight-tracking";
 import {
   useAeronaveRastreio,
@@ -914,12 +915,67 @@ function Historico() {
   usePortalClock();
   const { data: lista, isLoading } = useSolicitacoes();
   const [filtro, setFiltro] = useState<"proximos" | "todos">("proximos");
+  const [pastaAberta, setPastaAberta] = useState<string | null>(null);
   const hoje = hojeBrasilia();
   const itens = (lista ?? []).filter(
     (s) => filtro === "todos" || s.data_agendada.slice(0, 10) >= hoje,
   );
 
   if (isLoading) return <Skeleton className="h-64" />;
+
+  const renderCard = (s: (typeof itens)[number]) => (
+    <article key={s.id} className="panel space-y-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">
+          {s.numero_voo ? `Voo ${s.numero_voo}` : s.matricula_registro}
+        </span>
+        <StatusBadge status={s.status} />
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="font-display text-xl font-semibold">{s.origem}</span>
+        <span className="h-px flex-1 bg-border" />
+        <span className="font-display text-xl font-semibold">{s.destino}</span>
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="capitalize">
+          {data(s.data_agendada, {
+            weekday: "short",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })}
+        </span>
+        <span>{hora(s.horario_previsto_agendamento)}</span>
+        <span>{s.numero_passageiros} pax</span>
+        {s.dias_duracao > 1 && <span>{s.dias_duracao} dias</span>}
+      </div>
+      {s.piloto_nome && (
+        <p className="text-xs text-muted-foreground">
+          Comandante: <span className="text-foreground">{s.piloto_nome}</span>
+        </p>
+      )}
+      {s.motivo_rejeicao && (
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {s.motivo_rejeicao}
+        </p>
+      )}
+      {vooConfirmadoAtivo(s, hoje) && <RastreioVoo aeronaveId={s.aeronave_id} />}
+    </article>
+  );
+
+  const porMes = new Map<string, typeof itens>();
+  if (filtro === "todos") {
+    for (const s of itens) {
+      const ym = s.data_agendada.slice(0, 7);
+      porMes.set(ym, [...(porMes.get(ym) ?? []), s]);
+    }
+  }
+  const anos = [...new Set([...porMes.keys()].map((ym) => ym.slice(0, 4)))];
+  const nomeMes = (ym: string) => {
+    const mes = mesLabel(ym, true).split(" de ")[0] ?? "";
+    return mes.charAt(0).toUpperCase() + mes.slice(1);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
@@ -941,48 +997,36 @@ function Historico() {
             text="Seus agendamentos aparecem aqui assim que forem enviados."
           />
         </div>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {itens.map((s) => (
-            <article key={s.id} className="panel space-y-3 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {s.numero_voo ? `Voo ${s.numero_voo}` : s.matricula_registro}
-                </span>
-                <StatusBadge status={s.status} />
+      ) : filtro === "todos" ? (
+        <div className="space-y-6">
+          {anos.map((ano) => (
+            <section key={ano} className="space-y-3">
+              <h2 className="text-sm font-semibold text-muted-foreground">{ano}</h2>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {[...porMes]
+                  .filter(([ym]) => ym.startsWith(ano))
+                  .map(([ym, grupo]) => (
+                    <FolderCard
+                      key={ym}
+                      name={nomeMes(ym)}
+                      description={ano}
+                      count={grupo.length}
+                      selected={pastaAberta === ym}
+                      isOpen={pastaAberta === ym}
+                      onClick={() => setPastaAberta(pastaAberta === ym ? null : ym)}
+                    />
+                  ))}
               </div>
-              <div className="flex items-center gap-3">
-                <span className="font-display text-xl font-semibold">{s.origem}</span>
-                <span className="h-px flex-1 bg-border" />
-                <span className="font-display text-xl font-semibold">{s.destino}</span>
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="capitalize">
-                  {data(s.data_agendada, {
-                    weekday: "short",
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </span>
-                <span>{hora(s.horario_previsto_agendamento)}</span>
-                <span>{s.numero_passageiros} pax</span>
-                {s.dias_duracao > 1 && <span>{s.dias_duracao} dias</span>}
-              </div>
-              {s.piloto_nome && (
-                <p className="text-xs text-muted-foreground">
-                  Comandante: <span className="text-foreground">{s.piloto_nome}</span>
-                </p>
-              )}
-              {s.motivo_rejeicao && (
-                <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                  {s.motivo_rejeicao}
-                </p>
-              )}
-              {vooConfirmadoAtivo(s, hoje) && <RastreioVoo aeronaveId={s.aeronave_id} />}
-            </article>
+            </section>
           ))}
+          {pastaAberta && porMes.get(pastaAberta) && (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {porMes.get(pastaAberta)?.map(renderCard)}
+            </div>
+          )}
         </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{itens.map(renderCard)}</div>
       )}
     </div>
   );
