@@ -6,7 +6,7 @@ import { imagemAeronave, mesLabel, ultimosMeses } from "@/lib/format";
 
 export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-4 px-4 pb-5 pt-6 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:pt-8">
+    <div className="flex flex-col gap-4 px-4 pb-5 pt-6 sm:flex-row sm:items-center sm:justify-center sm:px-8 sm:pt-8">
       <div className="min-w-0">
         {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
         <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
@@ -19,7 +19,7 @@ export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: 
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
   return (
-    <div className="scroll-x -mx-4 px-4 sm:mx-0 sm:px-0">
+    <div className="scroll-x mx-auto flex flex-col items-center justify-center px-4 sm:px-0">
       <div className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1">
         {items.map((it) => (
           <button

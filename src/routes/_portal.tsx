@@ -7,16 +7,18 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarClock,
   Home,
   LogOut,
   Loader2,
+  Menu,
   Plane,
   Settings,
   Wallet,
   Wrench,
+  X,
 } from "lucide-react";
 import icon from "@/assets/share-icon.png";
 import { api, ApiError, ensureSession, mensagemErro } from "@/lib/api";
@@ -78,7 +80,17 @@ function PortalLayout() {
   const user = identity?.user;
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const [menuAberto, setMenuAberto] = useState(false);
   const nome = nomeCliente(ctx);
+  const iniciais = nome
+    ? nome
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((parte) => parte[0])
+        .join("")
+        .toUpperCase()
+    : "";
   const principal = Boolean(user && !user.principal_id);
   const canSee = (feature: (typeof NAV)[number]["feature"]) =>
     !feature ||
@@ -115,64 +127,73 @@ function PortalLayout() {
   const ativo = (to: string) => path === to || path.startsWith(`${to}/`);
 
   return (
-    <div className="min-h-dvh bg-sidebar pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:flex lg:gap-3 lg:p-3">
-      {/* Sidebar desktop */}
-      <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-64 shrink-0 flex-col rounded-3xl border border-sidebar-border bg-sidebar p-4 lg:flex xl:w-72">
-        <div className="flex items-center gap-3 px-2 pb-8 pt-3">
-          <img src={icon} alt="Share Brasil" className="size-10 object-contain" />
-          <div className="leading-tight">
-            <p className="font-display text-base font-semibold">Portal Cliente</p>
-            <p className="text-[11px] text-muted-foreground">Share Brasil</p>
+    <div className="portal-shell pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <aside className={`portal-sidebar ${menuAberto ? "portal-sidebar-open" : ""}`}>
+        <div className="brand">
+          <img src={icon} alt="" className="size-[38px] rounded-xl object-contain" />
+          <div>
+            <strong>Portal Cliente</strong>
+            <span>Share Brasil</span>
           </div>
+          <button
+            aria-label="Fechar menu"
+            className="close-menu"
+            onClick={() => setMenuAberto(false)}
+            type="button"
+          >
+            <X size={21} />
+          </button>
         </div>
-        <nav className="flex flex-1 flex-col gap-1">
+
+        <nav className="side-nav" aria-label="Navegação principal">
+          <span className="nav-label">MENU PRINCIPAL</span>
           {visibleNav.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                ativo(item.to)
-                  ? "bg-sidebar-accent text-foreground"
-                  : "text-sidebar-foreground/70 hover:bg-foreground/5 hover:text-foreground"
-              }`}
+              className={ativo(item.to) ? "active" : ""}
+              onClick={() => setMenuAberto(false)}
             >
-              <item.icon className={`size-[18px] ${ativo(item.to) ? "text-primary" : ""}`} />
-              {item.label}
+              <item.icon size={18} strokeWidth={1.8} />
+              <span>{item.label}</span>
+              {ativo(item.to) && <i />}
             </Link>
           ))}
         </nav>
-        <div className="mt-4 flex items-center gap-2 rounded-2xl border border-sidebar-border p-3">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{nome || "Carregando…"}</p>
+
+        <div className="account-card">
+          <span className="account-avatar">{iniciais || "…"}</span>
+          <div>
+            <strong>{nome || "Carregando…"}</strong>
+            <small>Cliente Share Brasil</small>
           </div>
-          <button
-            onClick={sair}
-            className="rounded-lg p-2 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-            aria-label="Sair"
-          >
-            <LogOut className="size-4" />
+          <button aria-label="Sair da conta" onClick={sair} type="button">
+            <LogOut size={17} />
           </button>
         </div>
       </aside>
 
-      {/* Conteúdo */}
-      <div className="min-w-0 flex-1 bg-background lg:rounded-3xl lg:border lg:border-border">
-        {/* Topo mobile */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] lg:hidden">
-          <div className="flex items-center gap-2.5">
-            <img src={icon} alt="" className="size-8 object-contain" />
-            <span className="font-display text-sm font-semibold">Portal Cliente</span>
-          </div>
-          <button
-            type="button"
-            onClick={sair}
-            className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-            aria-label="Sair da conta"
-          >
-            <LogOut className="size-4" />
-            <span>Sair</span>
+      {menuAberto && (
+        <button
+          aria-label="Fechar menu"
+          className="menu-backdrop"
+          onClick={() => setMenuAberto(false)}
+          type="button"
+        />
+      )}
+
+      <div className="portal-content">
+        <header className="mobile-header">
+          <button aria-label="Abrir menu" onClick={() => setMenuAberto(true)} type="button">
+            <Menu size={22} />
           </button>
+          <div className="mobile-brand">
+            <img src={icon} alt="" className="size-[30px] rounded-lg object-contain" />
+            <strong>Share Brasil</strong>
+          </div>
+          <span className="account-avatar">{iniciais || "…"}</span>
         </header>
+
         <main className="overflow-hidden rounded-[26px] border border-[#0c0f16] bg-[#050c11] pb-28 lg:pb-0">
           {!identity ? (
             <section className="mx-4 my-8 flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-8 text-center sm:mx-8">
@@ -217,20 +238,18 @@ function PortalLayout() {
         </main>
       </div>
 
-      {/* Barra inferior mobile */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-border bg-sidebar lg:hidden">
-        <div className="mx-auto flex max-w-lg">
-          {visibleNav.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${ativo(item.to) ? "text-primary" : "text-muted-foreground"}`}
-            >
-              <item.icon className="size-5" />
-              <span className="max-w-full truncate">{item.short}</span>
-            </Link>
-          ))}
-        </div>
+      <nav className="bottom-nav" aria-label="Navegação móvel">
+        {visibleNav.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            className={ativo(item.to) ? "active" : ""}
+            onClick={() => setMenuAberto(false)}
+          >
+            <item.icon size={19} />
+            <span>{item.short}</span>
+          </Link>
+        ))}
       </nav>
     </div>
   );
