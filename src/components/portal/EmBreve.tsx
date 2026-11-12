@@ -1,7 +1,17 @@
 import type { LucideIcon } from "lucide-react";
 import { PageHeader } from "./ui";
 
-export function EmBreve({ title, eyebrow, icon: Icon, text }: { title: string; eyebrow: string; icon: LucideIcon; text: string }) {
+export function EmBreve({
+  title,
+  eyebrow,
+  icon: Icon,
+  text,
+}: {
+  title: string;
+  eyebrow: string;
+  icon: LucideIcon;
+  text: string;
+}) {
   return (
     <div className="animate-rise">
       <PageHeader eyebrow={eyebrow} title={title} />

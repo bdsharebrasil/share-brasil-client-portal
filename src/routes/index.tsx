@@ -1,13 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import {
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  User,
-  ArrowRight,
-} from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, User, ArrowRight } from "lucide-react";
 
 import logo from "@/assets/logo-share-branco.png";
 import sky from "@/assets/hero-aircraft.jpg";
@@ -87,10 +80,7 @@ function LoginPage() {
   return (
     <main className="relative isolate flex min-h-dvh w-full items-center justify-center overflow-x-hidden bg-[#071522] px-4 py-6 max-sm:p-0 sm:px-6 sm:py-10">
       {/* Imagem e iluminação de fundo */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-32 -top-32 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl" />
 
         <div className="absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-blue-400/10 blur-3xl" />
@@ -101,9 +91,7 @@ function LoginPage() {
       {/* Área central */}
       <div
         className={`relative z-10 flex w-full max-w-[430px] flex-col items-center transition-all duration-700 ${
-          acessoConcedido
-            ? "scale-[0.98] opacity-80"
-            : "scale-100 opacity-100"
+          acessoConcedido ? "scale-[0.98] opacity-80" : "scale-100 opacity-100"
         }`}
       >
         {/* Moldura externa da janela */}
@@ -156,8 +144,7 @@ function LoginPage() {
                 </h1>
 
                 <p className="mt-3 max-w-[280px] text-sm leading-relaxed text-white/70">
-                  Acesse sua conta para acompanhar seus voos e gerenciar sua
-                  participação.
+                  Acesse sua conta para acompanhar seus voos e gerenciar sua participação.
                 </p>
               </header>
 
@@ -165,10 +152,7 @@ function LoginPage() {
               <form onSubmit={onSubmit} className="flex flex-col gap-4">
                 {/* Usuário */}
                 <div className="flex flex-col gap-2">
-                  <label
-                    htmlFor="usuario"
-                    className="ml-1 text-xs font-medium text-white/85"
-                  >
+                  <label htmlFor="usuario" className="ml-1 text-xs font-medium text-white/85">
                     Login
                   </label>
 
@@ -197,10 +181,7 @@ function LoginPage() {
 
                 {/* Senha */}
                 <div className="flex flex-col gap-2">
-                  <label
-                    htmlFor="senha"
-                    className="ml-1 text-xs font-medium text-white/85"
-                  >
+                  <label htmlFor="senha" className="ml-1 text-xs font-medium text-white/85">
                     Senha
                   </label>
 
@@ -227,9 +208,7 @@ function LoginPage() {
                       type="button"
                       onClick={() => setVerSenha((atual) => !atual)}
                       disabled={loading}
-                      aria-label={
-                        verSenha ? "Ocultar senha" : "Mostrar senha"
-                      }
+                      aria-label={verSenha ? "Ocultar senha" : "Mostrar senha"}
                       aria-pressed={verSenha}
                       className="flex size-8 shrink-0 items-center justify-center rounded-lg text-white/55 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:opacity-50"
                     >
@@ -263,9 +242,7 @@ function LoginPage() {
                     <>
                       <Loader2 className="size-4 animate-spin" />
                       <span>
-                        {acessoConcedido
-                          ? "Acessando o portal..."
-                          : "Verificando acesso..."}
+                        {acessoConcedido ? "Acessando o portal..." : "Verificando acesso..."}
                       </span>
                     </>
                   ) : (

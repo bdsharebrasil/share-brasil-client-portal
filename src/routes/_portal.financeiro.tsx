@@ -1,13 +1,6 @@
 // Substitui integralmente a rota financeira enviada. CSS isolado no próprio arquivo.
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Area,
   AreaChart,
@@ -43,14 +36,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DocumentoDialog } from "@/components/portal/DocumentoDialog";
-import {
-  ComprovanteDialog,
-  type AlvoComprovante,
-} from "@/components/portal/ComprovanteDialog";
-import {
-  useUploadComprovante,
-  COMPROVANTE_ACCEPT,
-} from "@/hooks/useUploadComprovante";
+import { ComprovanteDialog, type AlvoComprovante } from "@/components/portal/ComprovanteDialog";
+import { useUploadComprovante, COMPROVANTE_ACCEPT } from "@/hooks/useUploadComprovante";
 import { estaPago } from "@/lib/financeiro";
 import { usePortalClock } from "@/lib/clock";
 import { mensagemErro } from "@/lib/api";
@@ -63,17 +50,8 @@ import {
   mesLabel,
   ultimosMeses,
 } from "@/lib/format";
-import {
-  useAbastecimentos,
-  useBaixas,
-  useBalanco,
-  useFinanceiro,
-} from "@/lib/queries";
-import type {
-  Abastecimento,
-  Despesa,
-  LancamentoBalanco,
-} from "@/lib/portal-types";
+import { useAbastecimentos, useBaixas, useBalanco, useFinanceiro } from "@/lib/queries";
+import type { Abastecimento, Despesa, LancamentoBalanco } from "@/lib/portal-types";
 
 type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
 type Status = "todos" | "aberto" | "atrasado" | "pago" | "enviado";
@@ -116,10 +94,8 @@ export const Route = createFileRoute("/_portal/financeiro")({
 });
 
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-const restante = (d: {
-  valor_rateado_centavos: number;
-  valor_pago_real_centavos: number;
-}) => Math.max(0, n(d.valor_rateado_centavos) - n(d.valor_pago_real_centavos));
+const restante = (d: { valor_rateado_centavos: number; valor_pago_real_centavos: number }) =>
+  Math.max(0, n(d.valor_rateado_centavos) - n(d.valor_pago_real_centavos));
 const pago = (status: unknown) =>
   estaPago(
     String(status || "")
@@ -131,15 +107,11 @@ const fold = (s: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-const pct = (v: number) =>
-  `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
-const qty = (v: number) =>
-  v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const pct = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+const qty = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const monthOf = (v: unknown) => String(v || "").slice(0, 7);
 const dueOf = (d: Despesa | LancamentoBalanco): string | undefined =>
-  "data_vencimento" in d && typeof d.data_vencimento === "string"
-    ? d.data_vencimento
-    : undefined;
+  "data_vencimento" in d && typeof d.data_vencimento === "string" ? d.data_vencimento : undefined;
 const titleOf = (d: Despesa | LancamentoBalanco) =>
   d.descricao_despesa || d.categoria_nome || "Despesa";
 const sum = <T,>(rows: T[], get: (item: T) => unknown) =>
@@ -150,9 +122,7 @@ function previousMonth(month: string, offset = 1) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 function periodLabel(months: string[]) {
-  return months.length === 1
-    ? mesLabel(months[0]!, true)
-    : `${months.length} meses selecionados`;
+  return months.length === 1 ? mesLabel(months[0]!, true) : `${months.length} meses selecionados`;
 }
 function Financeiro() {
   usePortalClock();
@@ -167,9 +137,7 @@ function Financeiro() {
   const [status, setStatus] = useState<Status>("todos");
   const [sort, setSort] = useState<Sort>("recente");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selected, setSelected] = useState<Despesa | LancamentoBalanco | null>(
-    null,
-  );
+  const [selected, setSelected] = useState<Despesa | LancamentoBalanco | null>(null);
   const [target, setTarget] = useState<AlvoComprovante | null>(null);
   const [documentPath, setDocumentPath] = useState<string | null>(null);
   const [allPending, setAllPending] = useState(false);
@@ -193,24 +161,17 @@ function Financeiro() {
   const historyMonths = useMemo(
     () =>
       [
-        ...new Set([
-          ...ultimosMeses(12, `${currentMonth}-01`),
-          ...months,
-          ...previousMonths,
-        ]),
+        ...new Set([...ultimosMeses(12, `${currentMonth}-01`), ...months, ...previousMonths]),
       ].sort(),
     [currentMonth, months, previousMonths],
   );
   const history = useBalanco(historyMonths);
-  const requests = useMemo(
-    () => new Set(settlements.data?.ids ?? []),
-    [settlements.data],
-  );
+  const requests = useMemo(() => new Set(settlements.data?.ids ?? []), [settlements.data]);
   const money = (value: unknown) => (hidden ? "••••••" : centavos(n(value)));
-  const allExpenses = financial.data?.despesas ?? [];
+  const allExpenses = useMemo(() => financial.data?.despesas ?? [], [financial.data?.despesas]);
   const balanceRows = balance.data?.lancamentos ?? [];
-  const fuelRows = fuel.data?.abastecimentos ?? [];
-  const allHistory = history.data?.lancamentos ?? [];
+  const fuelRows = useMemo(() => fuel.data?.abastecimentos ?? [], [fuel.data?.abastecimentos]);
+  const allHistory = useMemo(() => history.data?.lancamentos ?? [], [history.data?.lancamentos]);
   const normalizedQuery = fold(query.trim());
 
   const aircraftOptions = useMemo(
@@ -228,11 +189,7 @@ function Financeiro() {
   const categoryOptions = useMemo(
     () =>
       [
-        ...new Set(
-          allExpenses
-            .map((d) => d.categoria_nome)
-            .filter((v): v is string => Boolean(v)),
-        ),
+        ...new Set(allExpenses.map((d) => d.categoria_nome).filter((v): v is string => Boolean(v))),
       ].sort(),
     [allExpenses],
   );
@@ -257,8 +214,7 @@ function Financeiro() {
   }
   const periodExpenses = allExpenses.filter(
     (d) =>
-      months.includes(monthOf(d.data_emissao)) &&
-      (!aircraft || d.matricula_registro === aircraft),
+      months.includes(monthOf(d.data_emissao)) && (!aircraft || d.matricula_registro === aircraft),
   );
   const listBase = allPending
     ? allExpenses.filter((d) => !aircraft || d.matricula_registro === aircraft)
@@ -266,37 +222,25 @@ function Financeiro() {
   const expenses = listBase.filter(
     (d) =>
       (!category || d.categoria_nome === category) &&
-      matchesText(
-        `${titleOf(d)} ${d.categoria_nome} ${d.matricula_registro}`,
-      ) &&
+      matchesText(`${titleOf(d)} ${d.categoria_nome} ${d.matricula_registro}`) &&
       matchesStatus(d.status, requests.has(d.id), dueOf(d)),
   );
   const orderedExpenses = [...expenses].sort((a, b) => {
     if (sort === "maior" || sort === "menor")
       return (
-        (n(a.valor_rateado_centavos) - n(b.valor_rateado_centavos)) *
-        (sort === "maior" ? -1 : 1)
+        (n(a.valor_rateado_centavos) - n(b.valor_rateado_centavos)) * (sort === "maior" ? -1 : 1)
       );
     const primary =
       sort === "vencimento"
-        ? String(a.data_vencimento || "9999").localeCompare(
-            String(b.data_vencimento || "9999"),
-          )
-        : String(b.data_emissao || "").localeCompare(
-            String(a.data_emissao || ""),
-          );
+        ? String(a.data_vencimento || "9999").localeCompare(String(b.data_vencimento || "9999"))
+        : String(b.data_emissao || "").localeCompare(String(a.data_emissao || ""));
     return primary || String(a.id).localeCompare(String(b.id));
   });
   // Saldo global não é o saldo do período: mantém dívidas antigas visíveis.
   const pending = allExpenses
-    .filter(
-      (d) =>
-        !pago(d.status) && (!aircraft || d.matricula_registro === aircraft),
-    )
+    .filter((d) => !pago(d.status) && (!aircraft || d.matricula_registro === aircraft))
     .sort((a, b) =>
-      String(a.data_vencimento || "9999").localeCompare(
-        String(b.data_vencimento || "9999"),
-      ),
+      String(a.data_vencimento || "9999").localeCompare(String(b.data_vencimento || "9999")),
     );
   const overdue = pending.filter((d) => {
     const days = diasAte(d.data_vencimento);
@@ -306,9 +250,7 @@ function Financeiro() {
   const selectedPaid = sum(periodExpenses, (d) => d.valor_pago_real_centavos);
   const open = sum(pending, restante);
   const paidPercent =
-    selectedTotal > 0
-      ? Math.min(100, Math.max(0, (selectedPaid / selectedTotal) * 100))
-      : 0;
+    selectedTotal > 0 ? Math.min(100, Math.max(0, (selectedPaid / selectedTotal) * 100)) : 0;
   const selectedBalance = balanceRows.filter(
     (d) =>
       (!category || d.categoria_nome === category) &&
@@ -324,9 +266,7 @@ function Financeiro() {
       (status === "todos" ||
         (status === "pago" && pago(a.status)) ||
         (status === "aberto" && !pago(a.status)) ||
-        (status === "enviado" &&
-          !pago(a.status) &&
-          Boolean(a.baixa_solicitada))),
+        (status === "enviado" && !pago(a.status) && Boolean(a.baixa_solicitada))),
   );
   const fuelTotal = sum(selectedFuel, (a) => a.valor_total_centavos);
   const liters = sum(selectedFuel, (a) => a.litros);
@@ -365,8 +305,7 @@ function Financeiro() {
     for (const row of analysisRows)
       map.set(
         row.categoria_nome || "Outros",
-        (map.get(row.categoria_nome || "Outros") || 0) +
-          n(row.valor_rateado_centavos),
+        (map.get(row.categoria_nome || "Outros") || 0) + n(row.valor_rateado_centavos),
       );
     return [...map].sort((a, b) => b[1] - a[1]);
   }, [analysisRows]);
@@ -422,13 +361,14 @@ function Financeiro() {
     setSort("recente");
   }
   function exportCurrent() {
-    const rowCount = tab === "abastecimentos"
-      ? selectedFuel.length
-      : tab === "balanco"
-        ? selectedBalance.length
-        : tab === "graficos"
-          ? analysisRows.length
-          : orderedExpenses.length;
+    const rowCount =
+      tab === "abastecimentos"
+        ? selectedFuel.length
+        : tab === "balanco"
+          ? selectedBalance.length
+          : tab === "graficos"
+            ? analysisRows.length
+            : orderedExpenses.length;
     if (!rowCount) {
       toast.info("Nenhum resultado para exportar.");
       return;
@@ -455,8 +395,7 @@ function Financeiro() {
         <header className="sf-header">
           <div>
             <div className="sf-eyebrow">
-              <Plane size={13} aria-hidden="true" /> SHARE BRASIL <span>/</span>{" "}
-              SUA COTA
+              <Plane size={13} aria-hidden="true" /> SHARE BRASIL <span>/</span> SUA COTA
             </div>
             <h1>
               Financeiro<span>.</span>
@@ -516,11 +455,7 @@ function Financeiro() {
               </button>
             ))}
           </nav>
-          <PeriodPicker
-            months={months}
-            currentMonth={currentMonth}
-            onChange={setMonths}
-          />
+          <PeriodPicker months={months} currentMonth={currentMonth} onChange={setMonths} />
         </div>
 
         <main
@@ -530,10 +465,7 @@ function Financeiro() {
           aria-busy={activeQuery.isLoading || refreshing}
         >
           {activeQuery.error ? (
-            <ErrorState
-              error={activeQuery.error}
-              retry={() => void activeQuery.refetch()}
-            />
+            <ErrorState error={activeQuery.error} retry={() => void activeQuery.refetch()} />
           ) : activeQuery.isLoading ? (
             <LoadingState />
           ) : (
@@ -546,9 +478,7 @@ function Financeiro() {
                         <span className="sf-caption">DESPESAS DA SUA COTA</span>
                         <CreditCard size={22} strokeWidth={1.5} />
                       </div>
-                      <div className="sf-wallet-period">
-                        {periodLabel(months)}
-                      </div>
+                      <div className="sf-wallet-period">{periodLabel(months)}</div>
                       <div className="sf-big-money">{money(selectedTotal)}</div>
                       <div className="sf-wallet-footer">
                         <div>
@@ -575,9 +505,7 @@ function Financeiro() {
                         Todos os meses · {pending.length}{" "}
                         {pending.length === 1 ? "pendência" : "pendências"}
                       </p>
-                      <div
-                        className={`sf-health ${overdue.length ? "is-warning" : ""}`}
-                      >
+                      <div className={`sf-health ${overdue.length ? "is-warning" : ""}`}>
                         <span className="sf-dot" />
                         {overdue.length
                           ? `${overdue.length} ${overdue.length === 1 ? "despesa vencida" : "despesas vencidas"}`
@@ -592,9 +520,7 @@ function Financeiro() {
                       <SectionTitle
                         title="Próximos pagamentos"
                         caption="Pendências de todos os meses"
-                        aside={
-                          <span className="sf-counter">{pending.length}</span>
-                        }
+                        aside={<span className="sf-counter">{pending.length}</span>}
                       />
                       <div className="sf-upcoming">
                         {pending.slice(0, 3).map((d) => {
@@ -626,9 +552,7 @@ function Financeiro() {
                                 <Badge sent />
                               ) : settlements.isLoading || settlements.error ? (
                                 <span className="sf-muted">
-                                  {settlements.error
-                                    ? "Consulta indisponível"
-                                    : "Consultando…"}
+                                  {settlements.error ? "Consulta indisponível" : "Consultando…"}
                                 </span>
                               ) : (
                                 <UploadReceipt
@@ -669,16 +593,12 @@ function Financeiro() {
                   <div className="sf-stat-grid">
                     <Metric
                       label="Seu rateio no período"
-                      value={money(
-                        sum(balanceRows, (l) => l.valor_rateado_centavos),
-                      )}
+                      value={money(sum(balanceRows, (l) => l.valor_rateado_centavos))}
                       hint={`${balanceRows.length} lançamentos`}
                     />
                     <Metric
                       label="Seu total pago"
-                      value={money(
-                        sum(balanceRows, (l) => l.valor_pago_real_centavos),
-                      )}
+                      value={money(sum(balanceRows, (l) => l.valor_pago_real_centavos))}
                       hint="Pagamentos registrados"
                       positive
                     />
@@ -700,11 +620,7 @@ function Financeiro() {
                             n(c.total_centavos) > 0
                               ? Math.min(
                                   100,
-                                  Math.max(
-                                    0,
-                                    (n(c.pago_centavos) / n(c.total_centavos)) *
-                                      100,
-                                  ),
+                                  Math.max(0, (n(c.pago_centavos) / n(c.total_centavos)) * 100),
                                 )
                               : 0;
                           return (
@@ -715,10 +631,7 @@ function Financeiro() {
                                 </div>
                                 <div>
                                   <strong>
-                                    {c.nome}{" "}
-                                    {Boolean(c.eu) && (
-                                      <span className="sf-you">Você</span>
-                                    )}
+                                    {c.nome} {Boolean(c.eu) && <span className="sf-you">Você</span>}
                                   </strong>
                                   <span>
                                     {c.percentual_sociedade == null
@@ -735,9 +648,7 @@ function Financeiro() {
                                 </div>
                                 <div>
                                   <span>Pago</span>
-                                  <strong className="sf-positive">
-                                    {money(c.pago_centavos)}
-                                  </strong>
+                                  <strong className="sf-positive">{money(c.pago_centavos)}</strong>
                                 </div>
                               </div>
                               <div className="sf-progress">
@@ -747,12 +658,7 @@ function Financeiro() {
                                 <span>{pct(percent)} quitado</span>
                                 <span>
                                   Em aberto{" "}
-                                  {money(
-                                    Math.max(
-                                      0,
-                                      n(c.total_centavos) - n(c.pago_centavos),
-                                    ),
-                                  )}
+                                  {money(Math.max(0, n(c.total_centavos) - n(c.pago_centavos)))}
                                 </span>
                               </div>
                             </div>
@@ -773,24 +679,17 @@ function Financeiro() {
                 <>
                   <div className="sf-analysis-summary">
                     <div>
-                      <span className="sf-caption">
-                        CUSTO RATEADO NO PERÍODO
-                      </span>
-                      <strong className="sf-analysis-value">
-                        {money(analysisTotal)}
-                      </strong>
+                      <span className="sf-caption">CUSTO RATEADO NO PERÍODO</span>
+                      <strong className="sf-analysis-value">{money(analysisTotal)}</strong>
                       <p>
-                        {periodLabel(months)} · {analysisRows.length}{" "}
-                        lançamentos
+                        {periodLabel(months)} · {analysisRows.length} lançamentos
                       </p>
                     </div>
                     <div className="sf-comparison">
                       <small>
                         Período anterior · {previousMonths.map((m) => mesLabel(m)).join(", ")}
                       </small>
-                      <span className="sf-muted">
-                        {money(priorTotal)} no período anterior
-                      </span>
+                      <span className="sf-muted">{money(priorTotal)} no período anterior</span>
                     </div>
                   </div>
                   <div className="sf-stat-grid sf-analysis-stats">
@@ -801,19 +700,14 @@ function Financeiro() {
                     />
                     <Metric
                       label="Média por lançamento"
-                      value={money(
-                        analysisRows.length
-                          ? analysisTotal / analysisRows.length
-                          : 0,
-                      )}
+                      value={money(analysisRows.length ? analysisTotal / analysisRows.length : 0)}
                       hint="Sua parcela nas despesas"
                     />
                     <Metric
                       label="Ticket médio · viagem"
                       value={money(
                         travelRows.length
-                          ? sum(travelRows, (d) => d.valor_rateado_centavos) /
-                              travelRows.length
+                          ? sum(travelRows, (d) => d.valor_rateado_centavos) / travelRows.length
                           : 0,
                       )}
                       hint={`${travelRows.length} lançamentos classificados por descrição`}
@@ -822,10 +716,8 @@ function Financeiro() {
                       label="Ticket médio · combustível"
                       value={money(
                         combustionRows.length
-                          ? sum(
-                              combustionRows,
-                              (d) => d.valor_rateado_centavos,
-                            ) / combustionRows.length
+                          ? sum(combustionRows, (d) => d.valor_rateado_centavos) /
+                              combustionRows.length
                           : 0,
                       )}
                       hint={`${combustionRows.length} lançamentos classificados por descrição`}
@@ -852,19 +744,14 @@ function Financeiro() {
                       <CostChart series={series} hidden={hidden} />
                     </section>
                     <section className="sf-panel">
-                      <SectionTitle
-                        title="Por categoria"
-                        caption={periodLabel(months)}
-                      />
+                      <SectionTitle title="Por categoria" caption={periodLabel(months)} />
                       <div className="sf-category-list">
                         {categories.length ? (
                           categories.map(([name, value], index) => (
                             <div className="sf-category" key={name}>
                               <div>
                                 <span>
-                                  <small>
-                                    {String(index + 1).padStart(2, "0")}
-                                  </small>
+                                  <small>{String(index + 1).padStart(2, "0")}</small>
                                   {name}
                                 </span>
                                 <strong>{money(value)}</strong>
@@ -877,12 +764,8 @@ function Financeiro() {
                                 />
                               </div>
                               <small>
-                                {pct(
-                                  analysisTotal > 0
-                                    ? (value / analysisTotal) * 100
-                                    : 0,
-                                )}{" "}
-                                do total
+                                {pct(analysisTotal > 0 ? (value / analysisTotal) * 100 : 0)} do
+                                total
                               </small>
                             </div>
                           ))
@@ -928,11 +811,7 @@ function Financeiro() {
                           ? "Detalhamento dos rateios"
                           : "Seus lançamentos"
                     }
-                    caption={
-                      allPending
-                        ? "Pendências de todos os meses"
-                        : periodLabel(months)
-                    }
+                    caption={allPending ? "Pendências de todos os meses" : periodLabel(months)}
                     aside={
                       <span className="sf-counter">
                         {tab === "abastecimentos"
@@ -973,9 +852,7 @@ function Financeiro() {
                     >
                       <SlidersHorizontal size={16} />
                       Filtros
-                      {filterCount > 0 && (
-                        <span className="sf-filter-count">{filterCount}</span>
-                      )}
+                      {filterCount > 0 && <span className="sf-filter-count">{filterCount}</span>}
                     </button>
                   </div>
                   {(query || filterCount > 0) && (
@@ -987,11 +864,7 @@ function Financeiro() {
                           ? ` · ${STATUS_OPTIONS.find((s) => s.value === status)?.label}`
                           : ""}
                       </span>
-                      <button
-                        type="button"
-                        className="sf-text-button"
-                        onClick={resetFilters}
-                      >
+                      <button type="button" className="sf-text-button" onClick={resetFilters}>
                         Limpar
                       </button>
                     </div>
@@ -1024,23 +897,19 @@ function Financeiro() {
                         <EmptyState
                           title="Nenhum abastecimento encontrado"
                           text="Altere o período ou limpe os filtros."
-                          clear={
-                            query || filterCount ? resetFilters : undefined
-                          }
+                          clear={query || filterCount ? resetFilters : undefined}
                         />
                       )}
                     </div>
                   ) : (
                     <ExpenseList
-                      rows={(tab === "balanco"
-                        ? selectedBalance
-                        : orderedExpenses
-                      ).slice(0, visible)}
+                      rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(
+                        0,
+                        visible,
+                      )}
                       money={money}
                       onSelect={setSelected}
-                      requests={
-                        tab === "balanco" ? new Set<string>() : requests
-                      }
+                      requests={tab === "balanco" ? new Set<string>() : requests}
                       balance={tab === "balanco"}
                     />
                   )}
@@ -1083,15 +952,11 @@ function Financeiro() {
         <div className="sf-filter-form">
           <label>
             Status
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as Status)}
-            >
+            <select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
               {STATUS_OPTIONS.filter(
                 (s) =>
                   (tab !== "abastecimentos" || s.value !== "atrasado") &&
-                  (tab !== "balanco" ||
-                    (s.value !== "atrasado" && s.value !== "enviado")),
+                  (tab !== "balanco" || (s.value !== "atrasado" && s.value !== "enviado")),
               ).map((s) => (
                 <option key={s.value} value={s.value}>
                   {s.label}
@@ -1102,10 +967,7 @@ function Financeiro() {
           {tab !== "balanco" && (
             <label>
               Aeronave
-              <select
-                value={aircraft}
-                onChange={(e) => setAircraft(e.target.value)}
-              >
+              <select value={aircraft} onChange={(e) => setAircraft(e.target.value)}>
                 <option value="">Todas as aeronaves</option>
                 {aircraftOptions.map((a) => (
                   <option key={a}>{a}</option>
@@ -1116,10 +978,7 @@ function Financeiro() {
           {tab !== "abastecimentos" && (
             <label>
               Categoria
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="">Todas as categorias</option>
                 {categoryOptions.map((a) => (
                   <option key={a}>{a}</option>
@@ -1130,10 +989,7 @@ function Financeiro() {
           {tab === "visao" && (
             <label>
               Ordenar por
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as Sort)}
-              >
+              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
                 <option value="recente">Mais recentes</option>
                 <option value="vencimento">Próximo vencimento</option>
                 <option value="maior">Maior valor</option>
@@ -1169,63 +1025,36 @@ function Financeiro() {
               <strong>{money(selected.valor_rateado_centavos)}</strong>
               <Badge
                 status={selected.status}
-                sent={
-                  tab === "visao" &&
-                  !pago(selected.status) &&
-                  requests.has(selected.id)
-                }
+                sent={tab === "visao" && !pago(selected.status) && requests.has(selected.id)}
               />
             </div>
             <dl className="sf-details">
-              <Detail
-                label="Categoria"
-                value={selected.categoria_nome || "—"}
-              />
+              <Detail label="Categoria" value={selected.categoria_nome || "—"} />
               <Detail label="Emissão" value={data(selected.data_emissao)} />
               <Detail label="Vencimento" value={data(dueOf(selected))} />
-              <Detail
-                label="Pago"
-                value={money(selected.valor_pago_real_centavos)}
-              />
-              <Detail
-                label="Saldo deste lançamento"
-                value={money(restante(selected))}
-              />
+              <Detail label="Pago" value={money(selected.valor_pago_real_centavos)} />
+              <Detail label="Saldo deste lançamento" value={money(restante(selected))} />
               {"matricula_registro" in selected && (
-                <Detail
-                  label="Aeronave"
-                  value={String(selected.matricula_registro || "—")}
-                />
+                <Detail label="Aeronave" value={String(selected.matricula_registro || "—")} />
               )}
               {"fornecedor" in selected && (
-                <Detail
-                  label="Fornecedor"
-                  value={String(selected.fornecedor || "—")}
-                />
+                <Detail label="Fornecedor" value={String(selected.fornecedor || "—")} />
               )}
               {"pago_por" in selected && (
                 <Detail
                   label="Pago por"
                   value={String(
-                    selected.pago_por ||
-                      (selected.pago_diretamente ? "Pagamento direto" : "—"),
+                    selected.pago_por || (selected.pago_diretamente ? "Pagamento direto" : "—"),
                   )}
                 />
               )}
               {"valor_total_centavos" in selected && (
-                <Detail
-                  label="Valor integral"
-                  value={money(selected.valor_total_centavos)}
-                />
+                <Detail label="Valor integral" value={money(selected.valor_total_centavos)} />
               )}
               {"percentual_uso" in selected && (
                 <Detail
                   label="Percentual de uso"
-                  value={
-                    selected.percentual_uso == null
-                      ? "—"
-                      : pct(n(selected.percentual_uso))
-                  }
+                  value={selected.percentual_uso == null ? "—" : pct(n(selected.percentual_uso))}
                 />
               )}
             </dl>
@@ -1244,19 +1073,13 @@ function Financeiro() {
                       void balance.refetch();
                     }}
                   />
-                  <p>
-                    Anexe o comprovante. A quitação depende da conferência da
-                    Share Brasil.
-                  </p>
+                  <p>Anexe o comprovante. A quitação depende da conferência da Share Brasil.</p>
                 </div>
               )}
           </>
         )}
       </Sheet>
-      <DocumentoDialog
-        path={documentPath}
-        onClose={() => setDocumentPath(null)}
-      />
+      <DocumentoDialog path={documentPath} onClose={() => setDocumentPath(null)} />
       <ComprovanteDialog alvo={target} onClose={() => setTarget(null)} />
     </div>
   );
@@ -1315,18 +1138,10 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
     </div>
   );
 }
-function Badge({
-  status = "PENDENTE",
-  sent,
-}: {
-  status?: unknown;
-  sent?: boolean;
-}) {
+function Badge({ status = "PENDENTE", sent }: { status?: unknown; sent?: boolean }) {
   const isPaid = pago(status);
   return (
-    <span
-      className={`sf-badge ${isPaid ? "is-paid" : sent ? "is-sent" : "is-pending"}`}
-    >
+    <span className={`sf-badge ${isPaid ? "is-paid" : sent ? "is-sent" : "is-pending"}`}>
       {isPaid ? <Check size={11} /> : <span className="sf-dot" />}
       {isPaid ? "Pago" : sent ? "Em análise" : "Em aberto"}
     </span>
@@ -1358,11 +1173,7 @@ function EmptyState({
 }
 function LoadingState() {
   return (
-    <div
-      className="sf-loading"
-      role="status"
-      aria-label="Carregando dados financeiros"
-    >
+    <div className="sf-loading" role="status" aria-label="Carregando dados financeiros">
       <div className="sf-skeleton sf-skeleton-hero" />
       <div className="sf-skeleton sf-skeleton-list" />
       <span className="sf-sr-only">Carregando dados financeiros…</span>
@@ -1468,9 +1279,7 @@ function PeriodPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(months);
-  const options = [
-    ...new Set([...ultimosMeses(18, `${currentMonth}-01`), ...months]),
-  ]
+  const options = [...new Set([...ultimosMeses(18, `${currentMonth}-01`), ...months])]
     .sort()
     .reverse();
   const first = [...months].sort()[0]!;
@@ -1504,9 +1313,7 @@ function PeriodPicker({
               type="button"
               className="sf-button"
               key={item.count}
-              onClick={() =>
-                setDraft(ultimosMeses(item.count, `${currentMonth}-01`))
-              }
+              onClick={() => setDraft(ultimosMeses(item.count, `${currentMonth}-01`))}
             >
               {item.label}
             </button>
@@ -1592,14 +1399,8 @@ function ExpenseList({
           aria-label={`Ver detalhes de ${titleOf(d)}`}
         >
           <span className="sf-expense-name">
-            <span
-              className={`sf-expense-icon ${pago(d.status) ? "is-paid" : ""}`}
-            >
-              {pago(d.status) ? (
-                <ArrowDownLeft size={18} />
-              ) : (
-                <ArrowUpRight size={18} />
-              )}
+            <span className={`sf-expense-icon ${pago(d.status) ? "is-paid" : ""}`}>
+              {pago(d.status) ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
             </span>
             <span>
               <strong>{titleOf(d)}</strong>
@@ -1622,15 +1423,10 @@ function ExpenseList({
           </span>
           <span className="sf-expense-value">
             <strong>{money(d.valor_rateado_centavos)}</strong>
-            <small>
-              {restante(d) > 0 ? `Aberto ${money(restante(d))}` : "Quitado"}
-            </small>
+            <small>{restante(d) > 0 ? `Aberto ${money(restante(d))}` : "Quitado"}</small>
           </span>
           <span className="sf-expense-status">
-            <Badge
-              status={d.status}
-              sent={!pago(d.status) && requests.has(d.id)}
-            />
+            <Badge status={d.status} sent={!pago(d.status) && requests.has(d.id)} />
           </span>
           <ChevronRight size={15} className="sf-row-chevron" />
         </button>
@@ -1662,9 +1458,7 @@ function UploadReceipt({
       });
     } catch (error) {
       toast.error(
-        error instanceof Error && !("code" in error)
-          ? error.message
-          : mensagemErro(error),
+        error instanceof Error && !("code" in error) ? error.message : mensagemErro(error),
       );
     } finally {
       lock.current = false;
@@ -1691,11 +1485,7 @@ function UploadReceipt({
         disabled={enviando}
         onClick={() => input.current?.click()}
       >
-        {enviando ? (
-          <Loader2 size={15} className="sf-spin" />
-        ) : (
-          <Upload size={15} />
-        )}
+        {enviando ? <Loader2 size={15} className="sf-spin" /> : <Upload size={15} />}
         <span>{enviando ? "Enviando…" : "Enviar comprovante"}</span>
       </button>
     </>
@@ -1730,10 +1520,7 @@ function FuelCard({
             {data(a.data)} · {a.matricula_registro || "Aeronave não informada"}
           </p>
         </div>
-        <Badge
-          status={a.status}
-          sent={!pago(a.status) && Boolean(a.baixa_solicitada)}
-        />
+        <Badge status={a.status} sent={!pago(a.status) && Boolean(a.baixa_solicitada)} />
       </div>
       {a.voo_data && (
         <div className="sf-flight">
@@ -1781,11 +1568,7 @@ function FuelCard({
           )}
         </div>
         {!pago(a.status) && !a.baixa_solicitada && (
-          <button
-            type="button"
-            className="sf-button sf-receipt"
-            onClick={onReceipt}
-          >
+          <button type="button" className="sf-button sf-receipt" onClick={onReceipt}>
             <Upload size={14} />
             Enviar comprovante
           </button>
@@ -1820,21 +1603,14 @@ function CostChart({
         aria-label="Evolução dos valores rateados e pagos por mês"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart
-            data={series}
-            margin={{ top: 12, right: 18, bottom: 0, left: -8 }}
-          >
+          <AreaChart data={series} margin={{ top: 12, right: 18, bottom: 0, left: -8 }}>
             <defs>
               <linearGradient id={`sf-area-${id}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#297b68" stopOpacity={0.14} />
                 <stop offset="100%" stopColor="#297b68" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid
-              stroke="#ffffff18"
-              vertical={false}
-              strokeDasharray="3 5"
-            />
+            <CartesianGrid stroke="#ffffff18" vertical={false} strokeDasharray="3 5" />
             <XAxis
               dataKey="label"
               tick={{ fontSize: 11, fill: "#99a8b5" }}
@@ -1847,9 +1623,7 @@ function CostChart({
               tick={{ fontSize: 10, fill: "#99a8b5" }}
               axisLine={false}
               tickLine={false}
-              tickFormatter={(v: number) =>
-                compactoCentavos(v).replace("R$", "")
-              }
+              tickFormatter={(v: number) => compactoCentavos(v).replace("R$", "")}
               width={57}
             />
             <Tooltip

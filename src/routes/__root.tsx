@@ -20,9 +20,7 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          O endereço acessado não existe.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">O endereço acessado não existe.</p>
         <div className="mt-6">
           <Link
             to="/"
@@ -49,9 +47,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           Não foi possível carregar
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Algo deu errado. Tente novamente.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Algo deu errado. Tente novamente.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -84,10 +80,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "Share Brasil" },
       { title: "Portal Cliente · Share Brasil" },
-      { name: "description", content: "Portal do cotista Share Brasil: agendamento de voos, financeiro e sua aeronave." },
+      {
+        name: "description",
+        content: "Portal do cotista Share Brasil: agendamento de voos, financeiro e sua aeronave.",
+      },
       { name: "author", content: "Share Brasil" },
       { property: "og:title", content: "Portal Cliente · Share Brasil" },
-      { property: "og:description", content: "Portal do cotista Share Brasil: agendamento de voos, financeiro e sua aeronave." },
+      {
+        property: "og:description",
+        content: "Portal do cotista Share Brasil: agendamento de voos, financeiro e sua aeronave.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -101,7 +103,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;540;580;620;650;700;750;800&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;540;580;620;650;700;750;800&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,

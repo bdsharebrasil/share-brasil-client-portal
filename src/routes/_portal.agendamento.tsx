@@ -145,7 +145,9 @@ function AerodromoInput({
   }));
   return (
     <div className={`relative min-w-0 ${fieldClassName}`}>
-      <label className={`mb-1.5 block text-sm text-muted-foreground ${labelClassName}`}>{label}</label>
+      <label className={`mb-1.5 block text-sm text-muted-foreground ${labelClassName}`}>
+        {label}
+      </label>
       <SearchableCombobox
         items={items}
         value={value}
@@ -233,7 +235,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const [enviando, setEnviando] = useState(false);
 
   const aeronaveId = aeronave || disp?.aeronaves[0]?.id || "";
-  const imagemAeronave = ctx?.participacoes.find((p) => p.aeronave_id === aeronaveId)?.url_imagem ?? null;
+  const imagemAeronave =
+    ctx?.participacoes.find((p) => p.aeronave_id === aeronaveId)?.url_imagem ?? null;
   const ocupados = useMemo(() => {
     const set = new Set<string>();
     for (const r of disp?.reservas ?? []) {
@@ -431,7 +434,15 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       {/* Resumo */}
       <aside className="h-fit overflow-hidden rounded-3xl border border-border bg-surface shadow-lg lg:sticky lg:top-6">
         <div className="relative h-44">
-          <AircraftImage key={aeronaveId} url={imagemAeronave} alt={disp.aeronaves.find((a) => a.id === aeronaveId)?.matricula_registro ?? "Aeronave selecionada"} className="absolute inset-0 h-full w-full" />
+          <AircraftImage
+            key={aeronaveId}
+            url={imagemAeronave}
+            alt={
+              disp.aeronaves.find((a) => a.id === aeronaveId)?.matricula_registro ??
+              "Aeronave selecionada"
+            }
+            className="absolute inset-0 h-full w-full"
+          />
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-fade)" }} />
           <div className="absolute inset-x-5 bottom-4 flex items-end gap-3">
             <span className="font-display text-3xl font-semibold">{origem || "----"}</span>
@@ -444,34 +455,38 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         </div>
         <div className="space-y-5 px-5 pb-5 pt-3">
-        <p className="eyebrow">Resumo da solicitação</p>
-        <dl className="space-y-2.5 text-sm">
-          {[
-            ["Aeronave", disp.aeronaves.find((a) => a.id === aeronaveId)?.matricula_registro],
-            ["Data", dia ? data(dia, { weekday: "long", day: "2-digit", month: "long" }) : "—"],
-            ["Horário", horario || "—"],
-            ["Duração", `${dias} dia(s)`],
-            ["Passageiros", pax],
-          ].map(([k, v]) => (
-            <div key={String(k)} className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">{k}</dt>
-              <dd className="text-right font-medium capitalize">{v}</dd>
-            </div>
-          ))}
-        </dl>
-        <button
-          type="submit"
-          disabled={enviando}
-          className="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-        >
-          Solicitar voo
-          <span className="grid size-9 place-items-center rounded-full bg-background text-foreground">
-            {enviando ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
-          </span>
-        </button>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          A solicitação fica pendente até a confirmação da coordenação de voo da Share Brasil.
-        </p>
+          <p className="eyebrow">Resumo da solicitação</p>
+          <dl className="space-y-2.5 text-sm">
+            {[
+              ["Aeronave", disp.aeronaves.find((a) => a.id === aeronaveId)?.matricula_registro],
+              ["Data", dia ? data(dia, { weekday: "long", day: "2-digit", month: "long" }) : "—"],
+              ["Horário", horario || "—"],
+              ["Duração", `${dias} dia(s)`],
+              ["Passageiros", pax],
+            ].map(([k, v]) => (
+              <div key={String(k)} className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="text-right font-medium capitalize">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <button
+            type="submit"
+            disabled={enviando}
+            className="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+          >
+            Solicitar voo
+            <span className="grid size-9 place-items-center rounded-full bg-background text-foreground">
+              {enviando ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <ArrowRight className="size-4" />
+              )}
+            </span>
+          </button>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            A solicitação fica pendente até a confirmação da coordenação de voo da Share Brasil.
+          </p>
         </div>
       </aside>
     </form>
@@ -650,19 +665,28 @@ function SimuladorVoo() {
   const simulation = useQuery({
     queryKey: ["simulador-voo", aircraft?.id, origin?.code, destination?.code, idaEVolta, diasFora],
     queryFn: () =>
-      api<{ total_centavos: number; distancia_nm: number; tempo_voo_minutos: number; ida_e_volta: boolean; aviso: string | null; componentes: { combustivel_centavos: number; manutencao_reservas_centavos: number; taxas_centavos: number; pernoite_centavos: number } }>(
-        "simulador/voo",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            aeronave_id: aircraft!.id,
-            origem: origin!.code,
-            destino: destination!.code,
-            ida_e_volta: idaEVolta,
-            dias_fora: idaEVolta ? diasFora : 0,
-          }),
-        },
-      ),
+      api<{
+        total_centavos: number;
+        distancia_nm: number;
+        tempo_voo_minutos: number;
+        ida_e_volta: boolean;
+        aviso: string | null;
+        componentes: {
+          combustivel_centavos: number;
+          manutencao_reservas_centavos: number;
+          taxas_centavos: number;
+          pernoite_centavos: number;
+        };
+      }>("simulador/voo", {
+        method: "POST",
+        body: JSON.stringify({
+          aeronave_id: aircraft!.id,
+          origem: origin!.code,
+          destino: destination!.code,
+          ida_e_volta: idaEVolta,
+          dias_fora: idaEVolta ? diasFora : 0,
+        }),
+      }),
     enabled: hasRoute && Boolean(aircraft),
     staleTime: 60_000,
     retry: false,
@@ -722,12 +746,48 @@ function SimuladorVoo() {
           excluded={origin?.code}
         />
         <div className="grid gap-3 rounded-xl bg-surface-2 p-3.5 sm:grid-cols-[1fr_auto] sm:items-center">
-          <div><p className="text-sm font-semibold">Tipo de rota</p><p className="text-xs text-muted-foreground">Inclua o retorno e os dias fora da base.</p></div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <button type="button" aria-pressed={!idaEVolta} onClick={() => { setIdaEVolta(false); setDiasFora(0); }} className={`rounded-lg border px-3 py-2 ${!idaEVolta ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>Só ida</button>
-            <button type="button" aria-pressed={idaEVolta} onClick={() => setIdaEVolta(true)} className={`rounded-lg border px-3 py-2 ${idaEVolta ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>Ida e volta</button>
+          <div>
+            <p className="text-sm font-semibold">Tipo de rota</p>
+            <p className="text-xs text-muted-foreground">
+              Inclua o retorno e os dias fora da base.
+            </p>
           </div>
-          {idaEVolta && <label className="flex items-center gap-2 text-sm sm:col-span-2"><span>Dias fora</span><input type="number" min={0} max={30} value={diasFora} onChange={event => setDiasFora(Math.min(30, Math.max(0, Number(event.target.value) || 0)))} className="w-20 rounded-lg border border-border bg-surface px-2 py-2 text-center" /></label>}
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <button
+              type="button"
+              aria-pressed={!idaEVolta}
+              onClick={() => {
+                setIdaEVolta(false);
+                setDiasFora(0);
+              }}
+              className={`rounded-lg border px-3 py-2 ${!idaEVolta ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
+            >
+              Só ida
+            </button>
+            <button
+              type="button"
+              aria-pressed={idaEVolta}
+              onClick={() => setIdaEVolta(true)}
+              className={`rounded-lg border px-3 py-2 ${idaEVolta ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
+            >
+              Ida e volta
+            </button>
+          </div>
+          {idaEVolta && (
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <span>Dias fora</span>
+              <input
+                type="number"
+                min={0}
+                max={30}
+                value={diasFora}
+                onChange={(event) =>
+                  setDiasFora(Math.min(30, Math.max(0, Number(event.target.value) || 0)))
+                }
+                className="w-20 rounded-lg border border-border bg-surface px-2 py-2 text-center"
+              />
+            </label>
+          )}
         </div>
 
         {availability.isError && (
@@ -770,12 +830,28 @@ function SimuladorVoo() {
               </div>
             </dl>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-4 text-sm">
-              <dt className="text-muted-foreground">Combustível</dt><dd className="num text-right font-semibold">{centavos(simulation.data!.componentes.combustivel_centavos)}</dd>
-              <dt className="text-muted-foreground">Manutenção e reservas</dt><dd className="num text-right font-semibold">{centavos(simulation.data!.componentes.manutencao_reservas_centavos)}</dd>
-              <dt className="text-muted-foreground">Taxas</dt><dd className="num text-right font-semibold">{centavos(simulation.data!.componentes.taxas_centavos)}</dd>
-              <dt className="text-muted-foreground">Pernoite</dt><dd className="num text-right font-semibold">{centavos(simulation.data!.componentes.pernoite_centavos)}</dd>
+              <dt className="text-muted-foreground">Combustível</dt>
+              <dd className="num text-right font-semibold">
+                {centavos(simulation.data!.componentes.combustivel_centavos)}
+              </dd>
+              <dt className="text-muted-foreground">Manutenção e reservas</dt>
+              <dd className="num text-right font-semibold">
+                {centavos(simulation.data!.componentes.manutencao_reservas_centavos)}
+              </dd>
+              <dt className="text-muted-foreground">Taxas</dt>
+              <dd className="num text-right font-semibold">
+                {centavos(simulation.data!.componentes.taxas_centavos)}
+              </dd>
+              <dt className="text-muted-foreground">Pernoite</dt>
+              <dd className="num text-right font-semibold">
+                {centavos(simulation.data!.componentes.pernoite_centavos)}
+              </dd>
             </dl>
-            <p className="text-xs text-muted-foreground">{simulation.data!.aviso === "estimativa parcial" ? "Estimativa parcial: apenas os custos cadastrados estão incluídos." : "Valor estimado, sujeito a variações."}</p>
+            <p className="text-xs text-muted-foreground">
+              {simulation.data!.aviso === "estimativa parcial"
+                ? "Estimativa parcial: apenas os custos cadastrados estão incluídos."
+                : "Valor estimado, sujeito a variações."}
+            </p>
           </div>
         ) : waiting ? (
           <div className="flex flex-col items-center gap-2 text-center">
@@ -785,7 +861,11 @@ function SimuladorVoo() {
         ) : hasRoute ? (
           <div className="flex flex-col items-center gap-3 text-center">
             <p className="font-semibold">Não foi possível estimar esta rota.</p>
-            <p className="text-sm text-muted-foreground">{simulation.error instanceof ApiError ? simulation.error.code : "Falha de conexão. Verifique sua internet."}</p>
+            <p className="text-sm text-muted-foreground">
+              {simulation.error instanceof ApiError
+                ? simulation.error.code
+                : "Falha de conexão. Verifique sua internet."}
+            </p>
             {simulation.isError && (
               <button
                 type="button"
