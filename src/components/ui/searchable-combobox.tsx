@@ -82,13 +82,13 @@ export function SearchableCombobox({
             className,
           )}
         >
-          <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="flex min-w-0 flex-1 items-center gap-2 px-0.5">
             {icon ? <span className="shrink-0 text-muted-foreground">{icon}</span> : null}
             <span className="truncate">
               {selectedLabel || selectedItem?.label || value || placeholder}
             </span>
           </span>
-          <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+          <ChevronsUpDown className="-ml-[11px] size-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent

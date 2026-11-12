@@ -19,13 +19,13 @@ export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: 
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
   return (
-    <div className="scroll-x mx-auto flex flex-col items-center justify-center px-4 sm:px-0">
-      <div className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1">
+    <div className="scroll-x mx-[29px] flex flex-col items-start justify-center px-4 sm:items-center sm:px-0">
+      <div className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1 px-[15px]">
         {items.map((it) => (
           <button
             key={it.value}
             onClick={() => onChange(it.value)}
-            className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
+            className={`min-h-10 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
               value === it.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground"
             }`}
           >

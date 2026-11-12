@@ -1,7 +1,7 @@
 import { adicionarDias, hojeBrasilia, usePortalClock, TIME_ZONE } from "@/lib/clock";
 import { centavos } from "@/lib/format";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -15,6 +15,8 @@ import {
   MapPin,
   Minus,
   Plane,
+  PlaneLanding,
+  PlaneTakeoff,
   Plus,
   Users,
   type LucideIcon,
@@ -81,7 +83,7 @@ function Agendamento() {
         title="Agendamento de voo"
         description="Solicite um voo, acompanhe o status e consulte seu diário de bordo."
       />
-      <div className="px-4 sm:px-8">
+      <div className="-mx-12 px-[13px] sm:px-8">
         <Tabs
           value={tab}
           onChange={(v) => navigate({ search: { tab: v }, replace: true })}
@@ -93,7 +95,7 @@ function Agendamento() {
           ]}
         />
       </div>
-      <div className="px-4 py-5 sm:px-8 sm:py-6">
+      <div className="mx-[43px] -my-0.5 px-[25px] py-[17px] sm:px-8 sm:py-6">
         {tab === "agendar" && (
           <NovoAgendamento onDone={() => navigate({ search: { tab: "historico" } })} />
         )}
@@ -111,12 +113,20 @@ function AerodromoInput({
   selectedLabel,
   onChange,
   className = "",
+  fieldClassName = "",
+  labelClassName = "",
+  placeholder,
+  icon,
 }: {
   label: string;
   value: string;
   selectedLabel: string;
   onChange: (v: string, label: string) => void;
   className?: string;
+  fieldClassName?: string;
+  labelClassName?: string;
+  placeholder: string;
+  icon: ReactNode;
 }) {
   const [q, setQ] = useState("");
   const { data: res, isLoading } = useQuery({
@@ -134,8 +144,8 @@ function AerodromoInput({
     descricao: a.nome,
   }));
   return (
-    <div className="relative min-w-0">
-      <label className="eyebrow mb-1.5 block">{label}</label>
+    <div className={`relative min-w-0 ${fieldClassName}`}>
+      <label className={`mb-1.5 block text-sm text-muted-foreground ${labelClassName}`}>{label}</label>
       <SearchableCombobox
         items={items}
         value={value}
@@ -144,15 +154,15 @@ function AerodromoInput({
         onSearchChange={setQ}
         className={className}
         isLoading={isLoading && q.trim().length >= 2}
-        placeholder="Selecione o aeródromo"
+        placeholder={placeholder}
         searchPlaceholder="Buscar por ICAO ou nome..."
         emptyMessage={
           q.trim().length < 2
             ? "Digite ao menos 2 caracteres para buscar."
-            : "Nenhum aeródromo encontrado."
+            : "Nenhuma cidade encontrada."
         }
-        loadingMessage="Buscando aeródromos na base..."
-        icon={<MapPin className="size-4" />}
+        loadingMessage="Buscando cidades na base..."
+        icon={icon}
         clearable
       />
     </div>
@@ -286,7 +296,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       onSubmit={enviar}
       className="mx-auto grid w-full min-w-0 max-w-md grid-cols-1 gap-4 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
-      <div className="min-w-0 space-y-5 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
+      <div className="-mx-[61px] min-w-0 space-y-5 rounded-3xl border border-border bg-surface px-[19px] py-4 shadow-lg sm:p-6">
         {disp.aeronaves.length > 1 && (
           <div>
             <label className="eyebrow mb-1.5 block">Aeronave</label>
@@ -306,10 +316,13 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         )}
 
-        <div className="relative rounded-2xl bg-background/40 px-4">
+        <div className="relative -ml-3 -mr-4 grid grid-cols-2 gap-[13px]">
           <AerodromoInput
-            label="Origem"
-            className="h-16 border-0 bg-transparent px-0 pr-14 hover:bg-transparent"
+            label="Saindo de"
+            labelClassName="ml-4"
+            placeholder="De onde você deseja partir?"
+            icon={<PlaneTakeoff className="size-5 shrink-0" />}
+            className="h-14"
             value={origem}
             selectedLabel={origemLabel}
             onChange={(value, label) => {
@@ -317,10 +330,13 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(label);
             }}
           />
-          <span className="block h-px bg-border" />
           <AerodromoInput
-            label="Destino"
-            className="h-16 border-0 bg-transparent px-0 pr-14 hover:bg-transparent"
+            label="Indo para"
+            fieldClassName="mx-0.5 px-1.5"
+            labelClassName="ml-[13px]"
+            placeholder="Para onde você quer ir?"
+            icon={<PlaneLanding className="size-5 shrink-0" />}
+            className="h-14"
             value={destino}
             selectedLabel={destinoLabel}
             onChange={(value, label) => {
@@ -336,7 +352,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(destinoLabel);
               setDestinoLabel(origemLabel);
             }}
-            className="absolute right-4 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:opacity-90"
+            className="absolute left-1/2 top-[54px] z-10 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#7ed321] bg-[#b7e963] text-[#112504] shadow-sm transition hover:bg-surface-2"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />
@@ -488,7 +504,7 @@ function MobileDatePicker({
   }).format(first);
   const ym = `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, "0")}`;
   return (
-    <div className="rounded-2xl border border-border bg-background/30 p-3 sm:p-4">
+    <div className="-mx-px rounded-2xl border border-border bg-background/30 px-8 py-3 sm:py-4">
       <div className="mb-3 flex items-center justify-between">
         <button
           type="button"
@@ -601,14 +617,14 @@ function AerodromoRota({
         onChange={(code, text) => onChange(code ? { code, label: text } : null)}
         onSearchChange={setQ}
         isLoading={isLoading && q.trim().length >= 2}
-        placeholder="Selecione o aeródromo"
+        placeholder="Selecione a cidade"
         searchPlaceholder="Buscar por ICAO ou nome..."
         emptyMessage={
           q.trim().length < 2
             ? "Digite ao menos 2 caracteres para buscar."
-            : "Nenhum aeródromo encontrado."
+            : "Nenhuma cidade encontrada."
         }
-        loadingMessage="Buscando aeródromos na base..."
+        loadingMessage="Buscando cidades na base..."
         icon={<MapPin className="size-4" />}
         clearable
       />

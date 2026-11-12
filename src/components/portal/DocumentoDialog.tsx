@@ -42,7 +42,7 @@ export function DocumentoDialog({ path, onClose }: { path: string | null; onClos
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-5xl w-[95vw] h-[85dvh] flex flex-col">
+      <DialogContent className="max-w-5xl w-[95vw] h-[85dvh] flex flex-col max-sm:w-full max-sm:h-[88dvh]">
         <DialogHeader>
           <DialogTitle>Documento</DialogTitle>
           <DialogDescription>Visualize o documento ou salve uma cópia.</DialogDescription>

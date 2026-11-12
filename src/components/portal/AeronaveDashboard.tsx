@@ -30,7 +30,7 @@ function aircraftLabel(item: unknown, index: number): string {
   for (const key of ["matricula_registro", "aeronave_matricula", "matricula"]) {
     if (typeof object[key] === "string" && object[key]) return object[key] as string;
   }
-  if (object.aeronave && typeof object.aeronave === "object") return aircraftLabel(object.aeronave, index);
+  if (object["aeronave"] && typeof object["aeronave"] === "object") return aircraftLabel(object["aeronave"], index);
   return `Aeronave ${index + 1}`;
 }
 

@@ -85,7 +85,7 @@ function LoginPage() {
   }
 
   return (
-    <main className="relative isolate flex min-h-dvh w-full items-center justify-center overflow-x-hidden bg-[#071522] px-4 py-6 sm:px-6 sm:py-10">
+    <main className="relative isolate flex min-h-dvh w-full items-center justify-center overflow-x-hidden bg-[#071522] px-4 py-6 max-sm:p-0 sm:px-6 sm:py-10">
       {/* Imagem e iluminação de fundo */}
       <div
         aria-hidden="true"
@@ -107,9 +107,9 @@ function LoginPage() {
         }`}
       >
         {/* Moldura externa da janela */}
-        <div className="w-full rounded-[2.5rem] border border-white/20 bg-white/[0.08] p-2 shadow-[0_30px_100px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:rounded-[3rem] sm:p-3">
+        <div className="w-full rounded-[2.5rem] border border-white/20 bg-white/[0.08] p-2 shadow-[0_30px_100px_rgba(0,0,0,0.45)] backdrop-blur-xl max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none max-sm:backdrop-blur-none sm:rounded-[3rem] sm:p-3">
           {/* Janela interna */}
-          <section className="relative isolate w-full overflow-hidden rounded-[2rem] border border-white/15 bg-[#102b40] sm:rounded-[2.5rem]">
+          <section className="relative isolate w-full overflow-hidden rounded-[2rem] border border-white/15 bg-[#102b40] max-sm:rounded-none max-sm:border-0 sm:rounded-[2.5rem]">
             {/* Imagem da aeronave */}
             <img
               src={sky}
@@ -135,7 +135,7 @@ function LoginPage() {
             />
 
             {/* Conteúdo */}
-            <div className="relative z-10 flex min-h-[540px] flex-col justify-center px-5 py-9 sm:min-h-[600px] sm:px-10 sm:py-12">
+            <div className="relative z-10 flex min-h-dvh flex-col justify-center px-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)] sm:min-h-[600px] sm:px-10 sm:py-12">
               {/* Logo dentro da janela */}
               <header className="mb-8 flex flex-col items-center text-center sm:mb-10">
                 <img
@@ -190,7 +190,7 @@ function LoginPage() {
                       spellCheck={false}
                       required
                       disabled={loading}
-                      className="h-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/40 disabled:opacity-60"
+                      className="h-full min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/40 disabled:opacity-60 sm:text-sm"
                     />
                   </div>
                 </div>
@@ -220,7 +220,7 @@ function LoginPage() {
                       autoComplete="current-password"
                       required
                       disabled={loading}
-                      className="h-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/40 disabled:opacity-60"
+                      className="h-full min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/40 disabled:opacity-60 sm:text-sm"
                     />
 
                     <button
@@ -288,7 +288,7 @@ function LoginPage() {
         </div>
 
         {/* Rodapé externo */}
-        <footer className="mt-5 px-3 text-center">
+        <footer className="mt-5 px-3 text-center max-sm:hidden">
           <p className="text-[10px] tracking-wide text-white/50 sm:text-xs">
             Share Brasil · Compartilhamento de aeronaves
           </p>

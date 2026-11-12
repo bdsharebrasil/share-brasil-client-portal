@@ -69,7 +69,7 @@ const acessoVazio = (): AcessoForm => ({
   permissoes: [...TODOS_MODULOS],
 });
 const inputClass =
-  "mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 sm:text-sm";
 const labelClass = "block text-xs font-semibold text-muted-foreground";
 const perfilDoCadastro = (perfil: PortalConfiguracoes["perfil"]): PerfilForm => ({
   endereco: perfil.endereco || "",
