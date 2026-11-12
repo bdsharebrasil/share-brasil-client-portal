@@ -26,6 +26,7 @@ import icon from "@/assets/share-icon.png";
 import { api, ApiError, ensureSession, mensagemErro } from "@/lib/api";
 import { toast } from "sonner";
 import { getSession, setSession } from "@/lib/session";
+import { AeronaveSelecionadaProvider } from "@/lib/aeronave-selecionada";
 import { nomeCliente, useContexto, useOverview, usePortalMe, useSolicitacoes } from "@/lib/queries";
 
 export const Route = createFileRoute("/_portal")({
@@ -236,7 +237,9 @@ function PortalLayout() {
               </Link>
             </section>
           ) : (
-            <Outlet />
+            <AeronaveSelecionadaProvider aeronaves={ctx?.participacoes ?? []}>
+              <Outlet />
+            </AeronaveSelecionadaProvider>
           )}
         </main>
       </div>

@@ -36,6 +36,7 @@ import {
 import { hojeBrasilia, TIME_ZONE, usePortalClock } from "@/lib/clock";
 import { ApiError, mensagemErro } from "@/lib/api";
 import { centavos, data as formatData, horas } from "@/lib/format";
+import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
 import { useAeronaveDashboard, useContexto } from "@/lib/queries";
 import type { AeronaveDashboard as DashboardData } from "@/lib/portal-types";
 import { Route } from "@/routes/_portal.aeronave";
@@ -96,19 +97,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
       : currentYear();
   const navigate = Route.useNavigate();
   const context = useContexto();
-  const participations = context.data?.participacoes ?? [];
-  const aircraft = Array.from(
-    new Map(
-      participations.map((item, index) => [
-        item.aeronave_id,
-        { id: item.aeronave_id, label: aircraftLabel(item, index) },
-      ]),
-    ).values(),
-  );
-  const [chosenAircraft, setChosenAircraft] = useState("");
-  const aircraftId = aircraft.some((item) => item.id === chosenAircraft)
-    ? chosenAircraft
-    : (aircraft[0]?.id ?? "");
+  const { aeronave, aeronaveId: aircraftId } = useAeronaveSelecionada();
   const [selectedMonths, setSelectedMonths] = useState<number[]>([]);
   const [sumMonths, setSumMonths] = useState(false);
   const [monthFilterOpen, setMonthFilterOpen] = useState(false);
@@ -173,28 +162,10 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
         description="Operação e custos, em perspectiva."
         action={
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {aircraft.length > 1 ? (
-              <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-medium">
-                <Plane size={17} aria-hidden="true" className="text-primary" />
-                <span className="sr-only">Selecionar aeronave</span>
-                <select
-                  className="max-w-[170px] cursor-pointer bg-transparent text-foreground outline-none"
-                  value={aircraftId}
-                  onChange={(event) => setChosenAircraft(event.target.value)}
-                >
-                  {aircraft.map((item) => (
-                    <option key={item.id} value={item.id} className="bg-surface text-foreground">
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-medium">
-                <Plane size={17} aria-hidden="true" className="text-primary" />
-                {aircraft[0]?.label ?? "Aeronave"}
-              </span>
-            )}
+            <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-medium">
+              <Plane size={17} aria-hidden="true" className="text-primary" />
+              {aeronave ? aircraftLabel(aeronave, 0) : "Aeronave"}
+            </span>
             <div
               role="group"
               aria-label="Ano de referência"

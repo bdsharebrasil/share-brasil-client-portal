@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   AlertTriangle,
   CalendarDays,
@@ -15,6 +15,7 @@ import { Empty, PageHeader, Skeleton } from "@/components/portal/ui";
 import { mensagemErro } from "@/lib/api";
 import { hojeBrasilia } from "@/lib/clock";
 import { data as formatData, mesLabel } from "@/lib/format";
+import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
 import { useAeronaveDashboard, useManutencao } from "@/lib/queries";
 import type { ManutencaoRegistro } from "@/lib/portal-types";
 
@@ -152,7 +153,7 @@ function PrevisaoRevisao({
 
 function Manutencao() {
   const { data: info, isLoading, isError, error, refetch, isFetching } = useManutencao();
-  const [aeronaveId, setAeronaveId] = useState("");
+  const { aeronaveId } = useAeronaveSelecionada();
   const aeronaves = info?.aeronaves ?? [];
   const aeronave = aeronaves.find((item) => item.aeronave_id === aeronaveId) ?? aeronaves[0];
   const manutencoes = useMemo(
@@ -225,23 +226,6 @@ function Manutencao() {
           </section>
         ) : (
           <>
-            {aeronaves.length > 1 && (
-              <div className="flex flex-wrap gap-2" aria-label="Selecionar aeronave">
-                {aeronaves.map((item) => (
-                  <button
-                    key={item.aeronave_id}
-                    onClick={() => setAeronaveId(item.aeronave_id)}
-                    aria-pressed={
-                      (aeronave?.aeronave_id ?? aeronaves[0]?.aeronave_id) === item.aeronave_id
-                    }
-                    className={`rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors ${(aeronave?.aeronave_id ?? aeronaves[0]?.aeronave_id) === item.aeronave_id ? "border-primary bg-primary/10 text-primary" : "border-border bg-surface hover:bg-surface-2"}`}
-                  >
-                    {item.matricula_registro || "Aeronave"}
-                  </button>
-                ))}
-              </div>
-            )}
-
             <section
               className={`panel relative overflow-hidden p-5 sm:p-7 ${vencida && !emAndamento.length ? "border-destructive/30" : ""}`}
             >

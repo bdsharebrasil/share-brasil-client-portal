@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { DocumentoDialog } from "@/components/portal/DocumentoDialog";
 import { ComprovanteDialog, type AlvoComprovante } from "@/components/portal/ComprovanteDialog";
 import { useUploadComprovante, COMPROVANTE_ACCEPT } from "@/hooks/useUploadComprovante";
+import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
 import { estaPago } from "@/lib/financeiro";
 import { usePortalClock } from "@/lib/clock";
 import { mensagemErro } from "@/lib/api";
@@ -136,7 +137,6 @@ function Financeiro() {
   const [months, setMonths] = useState<string[]>([currentMonth]);
   const [hidden, setHidden] = useState(false);
   const [query, setQuery] = useState("");
-  const [aircraft, setAircraft] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<Status>("todos");
   const [sort, setSort] = useState<Sort>("recente");
@@ -177,18 +177,8 @@ function Financeiro() {
   const allHistory = useMemo(() => history.data?.lancamentos ?? [], [history.data?.lancamentos]);
   const normalizedQuery = fold(query.trim());
 
-  const aircraftOptions = useMemo(
-    () =>
-      [
-        ...new Set(
-          [
-            ...allExpenses.map((d) => d.matricula_registro),
-            ...fuelRows.map((d) => d.matricula_registro),
-          ].filter((v): v is string => Boolean(v)),
-        ),
-      ].sort(),
-    [allExpenses, fuelRows],
-  );
+  const { aeronave } = useAeronaveSelecionada();
+  const aeronaveMatricula = aeronave?.matricula_registro ?? "";
   const categoryOptions = useMemo(
     () =>
       [
@@ -197,7 +187,6 @@ function Financeiro() {
     [allExpenses],
   );
   const filterCount =
-    Number(Boolean(aircraft)) +
     Number(Boolean(category)) +
     Number(status !== "todos") +
     Number(sort !== "recente");
@@ -215,10 +204,9 @@ function Financeiro() {
       (status === "atrasado" && !paid && days !== null && days < 0)
     );
   }
-  const ledgerAircraft = aircraft || aircraftOptions[0] || "";
   const periodExpenses = allExpenses.filter(
     (d) =>
-      months.includes(monthOf(d.data_emissao)) && d.matricula_registro === ledgerAircraft,
+      months.includes(monthOf(d.data_emissao)) && d.matricula_registro === aeronaveMatricula,
   );
   const expenses = periodExpenses.filter(
     (d) =>
@@ -239,13 +227,14 @@ function Financeiro() {
   });
   const selectedBalance = balanceRows.filter(
     (d) =>
+      d.matricula_registro === aeronaveMatricula &&
       (!category || d.categoria_nome === category) &&
       matchesText(`${titleOf(d)} ${d.fornecedor} ${d.pago_por}`) &&
       matchesStatus(d.status, requests.has(d.id), dueOf(d)),
   );
   const selectedFuel = fuelRows.filter(
     (a) =>
-      (!aircraft || a.matricula_registro === aircraft) &&
+      a.matricula_registro === aeronaveMatricula &&
       matchesText(
         `${a.fornecedor} ${a.local} ${a.matricula_registro} ${a.voo_origem} ${a.voo_destino} ${a.tipo_combustivel}`,
       ) &&
@@ -256,8 +245,12 @@ function Financeiro() {
   );
   const fuelTotal = sum(selectedFuel, (a) => a.valor_total_centavos);
   const liters = sum(selectedFuel, (a) => a.litros);
-  const analysisRows = allHistory.filter((d) => months.includes(d.mes));
-  const priorRows = allHistory.filter((d) => previousMonths.includes(d.mes));
+  const analysisRows = allHistory.filter(
+    (d) => months.includes(d.mes) && d.matricula_registro === aeronaveMatricula,
+  );
+  const priorRows = allHistory.filter(
+    (d) => previousMonths.includes(d.mes) && d.matricula_registro === aeronaveMatricula,
+  );
   const analysisTotal = sum(analysisRows, (d) => d.valor_rateado_centavos);
   const priorTotal = sum(priorRows, (d) => d.valor_rateado_centavos);
   const travelRows = analysisRows.filter((d) =>
@@ -305,11 +298,10 @@ function Financeiro() {
           : financial;
   useEffect(() => {
     setVisible(12);
-  }, [tab, months, query, aircraft, category, status, sort]);
+  }, [tab, months, query, category, status, sort]);
   // Evita filtros invisíveis ao alternar entre conjuntos com campos diferentes.
   useEffect(() => {
     setQuery("");
-    setAircraft("");
     setCategory("");
     setStatus("todos");
     setSort("recente");
@@ -337,7 +329,6 @@ function Financeiro() {
   }
   function resetFilters() {
     setQuery("");
-    setAircraft("");
     setCategory("");
     setStatus("todos");
     setSort("recente");
@@ -702,7 +693,7 @@ function Financeiro() {
                   {(query || filterCount > 0) && (
                     <div className="sf-active-filters">
                       <span>
-                        Resultados filtrados{aircraft ? ` · ${aircraft}` : ""}
+                        Resultados filtrados
                         {category ? ` · ${category}` : ""}
                         {status !== "todos"
                           ? ` · ${STATUS_OPTIONS.find((s) => s.value === status)?.label}`
@@ -811,20 +802,6 @@ function Financeiro() {
               ))}
             </select>
           </label>
-          {tab !== "balanco" && (
-            <label>
-              Aeronave
-              <select
-                value={tab === "visao" ? ledgerAircraft : aircraft}
-                onChange={(e) => setAircraft(e.target.value)}
-              >
-                {tab !== "visao" && <option value="">Todas as aeronaves</option>}
-                {aircraftOptions.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
-            </label>
-          )}
           {tab !== "abastecimentos" && (
             <label>
               Categoria
