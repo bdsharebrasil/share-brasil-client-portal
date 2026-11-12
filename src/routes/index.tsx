@@ -142,10 +142,6 @@ function LoginPage() {
                 <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                   Bem-vindo a bordo
                 </h1>
-
-                <p className="mt-3 max-w-[280px] text-sm leading-relaxed text-white/70">
-                  Acesse sua conta para acompanhar seus voos e gerenciar sua participação.
-                </p>
               </header>
 
               {/* Formulário */}
