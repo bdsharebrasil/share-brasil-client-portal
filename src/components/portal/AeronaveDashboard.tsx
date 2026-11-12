@@ -41,7 +41,7 @@ import type { AeronaveDashboard as DashboardData } from "@/lib/portal-types";
 import { Route } from "@/routes/_portal.aeronave";
 import { PageHeader, Skeleton as SkeletonBlock } from "@/components/portal/ui";
 
-type Tab = "panorama" | "projecao";
+type Tab = "panorama" | "projecao" | "diario" | "curiosidades";
 type Icon = typeof Gauge;
 const MIN_HOURS = 1;
 const MAX_HOURS = 45;
@@ -81,10 +81,13 @@ const fillClass = "block h-full rounded-[inherit] bg-primary";
 const sliderClass =
   "h-11 w-full cursor-pointer appearance-none bg-transparent outline-none [&::-moz-range-progress]:h-1.5 [&::-moz-range-progress]:rounded-full [&::-moz-range-progress]:bg-primary [&::-moz-range-thumb]:size-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-border [&::-moz-range-thumb]:bg-foreground [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-surface-2 [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--primary)_var(--progress),var(--surface-2)_var(--progress))] [&::-webkit-slider-thumb]:mt-[-11px] [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-border [&::-webkit-slider-thumb]:bg-foreground [&::-webkit-slider-thumb]:shadow";
 
-export function AeronaveDashboard() {
+export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode }) {
   usePortalClock();
   const search = Route.useSearch();
-  const tab: Tab = search.tab === "projecao" ? "projecao" : "panorama";
+  const tab: Tab =
+    search.tab === "projecao" || search.tab === "diario" || search.tab === "curiosidades"
+      ? search.tab
+      : "panorama";
   const year =
     Number.isInteger(search.ano) &&
     Number(search.ano) >= 1900 &&
@@ -260,6 +263,8 @@ export function AeronaveDashboard() {
               [
                 { value: "panorama", label: "Panorama", icon: Gauge },
                 { value: "projecao", label: "Simular custos", icon: Wallet },
+                { value: "diario", label: "Diário de bordo", icon: Plane },
+                { value: "curiosidades", label: "Seu período em voo", icon: Timer },
               ] as const
             ).map((item) => (
               <button
@@ -388,8 +393,12 @@ export function AeronaveDashboard() {
                     meses={selectedMonths}
                     onExport={() => setNotice("Arquivo CSV exportado.")}
                   />
-                ) : (
+                ) : tab === "projecao" ? (
                   <Projection data={dashboard.data} monthsInScope={monthsInScope} />
+                ) : tab === "diario" ? (
+                  diarioContent
+                ) : (
+                  <FlightPeriod data={dashboard.data} year={year} selectedMonths={selectedMonths} />
                 )}
               </div>
             </>
@@ -1429,6 +1438,54 @@ function Skeleton() {
         <SkeletonBlock className="h-80" />
         <SkeletonBlock className="h-80" />
       </div>
+    </div>
+  );
+}
+
+function FlightPeriod({
+  data,
+  year,
+  selectedMonths,
+}: {
+  data: DashboardData;
+  year: number;
+  selectedMonths: number[];
+}) {
+  const stats = data.estatisticas;
+  const period = selectedMonths.length
+    ? selectedMonths
+        .map((month) => monthLabel(`${year}-${String(month).padStart(2, "0")}`, true))
+        .join(", ")
+    : `Ano completo · ${year}`;
+  const cards = [
+    {
+      label: "Horas voadas",
+      value: horas(stats.horas),
+      note: "Tempo de voo registrado no período",
+    },
+    {
+      label: "Etapas realizadas",
+      value: number.format(stats.voos),
+      note: "Voos registrados no diário",
+    },
+    { label: "Pousos", value: number.format(stats.pousos), note: "Pousos contabilizados" },
+    { label: "Destino mais visitado", value: stats.destinoMaisVisitado || "—", note: period },
+  ];
+  return (
+    <div className="space-y-5">
+      <Panel title="Seu período em voo" subtitle={`Curiosidades e utilização · ${period}`}>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map((item) => (
+            <article key={item.label} className="panel-inset min-w-0 p-4 sm:p-5">
+              <span className="text-xs text-muted-foreground">{item.label}</span>
+              <strong className="mt-3 block break-words text-xl font-semibold tracking-tight">
+                {item.value}
+              </strong>
+              <small className="mt-1 block text-[11px] text-muted-foreground">{item.note}</small>
+            </article>
+          ))}
+        </div>
+      </Panel>
     </div>
   );
 }

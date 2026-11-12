@@ -595,24 +595,7 @@ function Financeiro() {
 
               {tab === "balanco" && (
                 <>
-                  <div className="sf-stat-grid">
-                    <Metric
-                      label="Seu rateio no período"
-                      value={money(sum(balanceRows, (l) => l.valor_rateado_centavos))}
-                      hint={`${balanceRows.length} lançamentos`}
-                    />
-                    <Metric
-                      label="Seu total pago"
-                      value={money(sum(balanceRows, (l) => l.valor_pago_real_centavos))}
-                      hint="Pagamentos registrados"
-                      positive
-                    />
-                    <Metric
-                      label="Seu saldo em aberto"
-                      value={money(sum(balanceRows, restante))}
-                      hint="Soma dos saldos individuais"
-                    />
-                  </div>
+                  <BalanceOverview rows={balanceRows} money={money} />
                   <section className="sf-panel">
                     <SectionTitle
                       title="Entre cotistas"
@@ -680,7 +663,7 @@ function Financeiro() {
                 </>
               )}
 
-              {tab === "custo-hora" && <CostPerHour months={months} />}
+              {tab === "custo-hora" && <CostPerHour months={months} money={money} />}
               {tab === "graficos" && (
                 <>
                   <div className="sf-analysis-summary">
@@ -3867,9 +3850,26 @@ const STYLES = String.raw`
     background-position: -100% 0;
   }
 }
+.sf-balance-overview { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(260px,.92fr); gap:18px; }
+.sf-balance-hero { min-height:188px; display:flex; flex-direction:column; justify-content:space-between; padding:22px; border:1px solid #c9f23b32; border-radius:18px; color:#f1f5f4; background:radial-gradient(ellipse at 88% 5%,#c9f23b1f,transparent 34%),linear-gradient(135deg,#10191d,#1a2527); box-shadow:0 18px 44px #0003; }
+.sf-balance-hero small,.sf-balance-hero span { color:#a8b5b1; }
+.sf-balance-hero strong { color:#c9f23b; font-size:clamp(30px,4vw,42px); line-height:1.1; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+.sf-balance-hero-footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding-top:15px; border-top:1px solid #ffffff16; }
+.sf-balance-hero-footer span { display:block; font-size:11px; }
+.sf-balance-hero-footer b { display:block; margin-top:4px; color:#f1f5f4; font-size:15px; }
+.sf-balance-categories { padding:18px; }
+.sf-balance-categories h2 { margin:0 0 15px; font-size:14px; }
+.sf-balance-category { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 14px; padding:10px 0; border-bottom:1px solid var(--sf-line); }
+.sf-balance-category:last-child { border:0; }
+.sf-balance-category span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.sf-balance-category b { font-size:12px; font-variant-numeric:tabular-nums; }
+.sf-balance-track { grid-column:1/-1; height:6px; overflow:hidden; border-radius:9px; background:#ffffff12; }
+.sf-balance-track i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#78951c,#c9f23b); box-shadow:0 0 14px #c9f23b38; }
+@media(max-width:780px){.sf-balance-overview{grid-template-columns:1fr}.sf-balance-hero{min-height:170px}}
+
 `;
 
-function CostPerHour({ months }: { months: string[] }) {
+function CostPerHour({ months, money }: { months: string[]; money: (value: unknown) => string }) {
   const { data: context } = useContexto();
   const aircraftId = context?.participacoes[0]?.aeronave_id ?? "";
   const year = Number(months[0]?.slice(0, 4)) || new Date().getFullYear();
@@ -3893,6 +3893,66 @@ function CostPerHour({ months }: { months: string[] }) {
               ? "Carregando dados da aeronave…"
               : "Não há dados de horas disponíveis neste período."}
         </p>
+      </div>
+    </section>
+  );
+}
+
+function BalanceOverview({
+  rows,
+  money,
+}: {
+  rows: LancamentoBalanco[];
+  money: (value: unknown) => string;
+}) {
+  const total = sum(rows, (row) => row.valor_rateado_centavos);
+  const paid = sum(rows, (row) => row.valor_pago_real_centavos);
+  const open = sum(rows, restante);
+  const categories = [
+    ...rows.reduce((map, row) => {
+      const name = row.categoria_nome || "Outros";
+      map.set(name, (map.get(name) ?? 0) + n(row.valor_rateado_centavos));
+      return map;
+    }, new Map<string, number>()),
+  ]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+  return (
+    <section className="sf-balance-overview" aria-label="Resumo do balanço">
+      <div className="sf-balance-hero">
+        <div>
+          <small>BALANÇO · SEU RATEIO NO PERÍODO</small>
+          <strong className="mt-3 block">{money(total)}</strong>
+          <span className="mt-2 block text-xs">
+            {rows.length} lançamentos atribuídos à sua cota
+          </span>
+        </div>
+        <div className="sf-balance-hero-footer">
+          <div>
+            <span>Pago</span>
+            <b>{money(paid)}</b>
+          </div>
+          <div>
+            <span>Em aberto</span>
+            <b>{money(open)}</b>
+          </div>
+        </div>
+      </div>
+      <div className="sf-panel sf-balance-categories">
+        <h2>Distribuição por categoria</h2>
+        {categories.length ? (
+          categories.map(([name, value]) => (
+            <div className="sf-balance-category" key={name}>
+              <span>{name}</span>
+              <b>{money(value)}</b>
+              <div className="sf-balance-track">
+                <i style={{ width: `${total ? Math.min(100, (value / total) * 100) : 0}%` }} />
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="sf-muted">Sem lançamentos para o período selecionado.</p>
+        )}
       </div>
     </section>
   );
