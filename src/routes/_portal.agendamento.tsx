@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Folder,
   Loader2,
   MapPin,
   Minus,
@@ -914,6 +915,7 @@ function Historico() {
   usePortalClock();
   const { data: lista, isLoading } = useSolicitacoes();
   const [filtro, setFiltro] = useState<"proximos" | "todos">("proximos");
+  const [pastaAberta, setPastaAberta] = useState<string | null>(null);
   const hoje = hojeBrasilia();
   const itens = (lista ?? []).filter(
     (s) => filtro === "todos" || s.data_agendada.slice(0, 10) >= hoje,
@@ -991,18 +993,35 @@ function Historico() {
           />
         </div>
       ) : filtro === "todos" ? (
-        <div className="space-y-3">
-          {[...porMes].map(([ym, grupo]) => (
-            <details key={ym} className="panel p-4" open>
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold first-letter:uppercase">
-                {mesLabel(ym, true)}
-                <span className="text-xs font-normal text-muted-foreground">{grupo.length}</span>
-              </summary>
-              <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {grupo.map(renderCard)}
-              </div>
-            </details>
-          ))}
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[...porMes].map(([ym, grupo]) => {
+              const aberta = pastaAberta === ym;
+              return (
+                <button
+                  key={ym}
+                  type="button"
+                  aria-expanded={aberta}
+                  onClick={() => setPastaAberta(aberta ? null : ym)}
+                  className={`panel flex flex-col items-center gap-1 p-5 text-center transition hover:border-primary/60 ${aberta ? "border-primary" : ""}`}
+                >
+                  <Folder className="size-14 fill-sky-400 text-sky-500" strokeWidth={1.25} aria-hidden="true" />
+                  <span className="mt-2 font-semibold first-letter:uppercase">
+                    {mesLabel(ym, true).split(" de ")[0]}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{ym.slice(0, 4)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {grupo.length} {grupo.length === 1 ? "solicitação" : "solicitações"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {pastaAberta && porMes.get(pastaAberta) && (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {porMes.get(pastaAberta)?.map(renderCard)}
+            </div>
+          )}
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{itens.map(renderCard)}</div>
