@@ -409,13 +409,16 @@ function Financeiro() {
         </header>
 
         <div className="sf-navigation">
-          <nav className="sf-tabs" aria-label="Seções do financeiro">
+          <nav
+            className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
+            aria-label="Seções do financeiro"
+          >
             {TABS.map((item) => (
               <button
                 key={item.value}
                 type="button"
                 aria-current={tab === item.value ? "page" : undefined}
-                className={tab === item.value ? "is-active" : ""}
+                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
                 onClick={() => {
                   void navigate({
                     search: (prev) => ({ ...prev, tab: item.value }),
@@ -423,7 +426,7 @@ function Financeiro() {
                   });
                 }}
               >
-                <item.icon size={17} aria-hidden="true" />
+                <item.icon size={16} aria-hidden="true" />
                 <span className="sf-label-desktop">{item.label}</span>
                 <span className="sf-label-mobile">{item.short}</span>
               </button>
