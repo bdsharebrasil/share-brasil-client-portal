@@ -93,7 +93,7 @@ function Inicio() {
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-side)" }} />
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-fade)" }} />
         </div>
-        <div className="relative flex min-h-[225px] flex-col justify-between px-4 pb-6 pt-8 sm:px-8 sm:pt-12">
+        <div className="relative -mb-[13px] -mt-[13px] flex min-h-[225px] flex-col justify-between overflow-hidden rounded-lg border border-[rgba(9,12,14,1)] px-4 pb-6 pt-8 sm:px-8 sm:pt-12">
           <div>
             <p className="text-base text-foreground/80 sm:text-lg">{saudacao()},</p>
             <h1 className="mt-1 max-w-xl text-3xl font-semibold leading-tight sm:text-5xl">
