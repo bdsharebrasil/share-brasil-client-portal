@@ -158,7 +158,7 @@ export function AeronaveDashboard() {
     }
   };
   return (
-    <div className="animate-rise">
+    <div className="animate-rise aircraft-motion-page">
       <PageHeader
         eyebrow="PORTAL DO COTISTA"
         title="Minha aeronave"
@@ -332,7 +332,7 @@ export function AeronaveDashboard() {
           role="tabpanel"
           aria-labelledby={`${id}-${tab}`}
           aria-busy={loading}
-          className="space-y-5"
+          className="space-y-5 aircraft-motion-panel"
         >
           {context.isLoading && !context.data ? (
             <Skeleton />

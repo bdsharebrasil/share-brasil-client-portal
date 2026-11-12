@@ -239,7 +239,7 @@ function PortalLayout() {
       </div>
 
       <nav className="bottom-nav" aria-label="Navegação móvel">
-        {visibleNav.map((item) => (
+        {visibleNav.slice(0, 4).map((item) => (
           <Link
             key={item.to}
             to={item.to}

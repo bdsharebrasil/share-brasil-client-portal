@@ -83,7 +83,7 @@ function Agendamento() {
         title="Agendamento de voo"
         description="Solicite um voo, acompanhe o status e consulte seu diário de bordo."
       />
-      <div className="-mx-12 px-[13px] sm:px-8">
+      <div className="w-full px-4 sm:px-8">
         <Tabs
           value={tab}
           onChange={(v) => navigate({ search: { tab: v }, replace: true })}
@@ -95,7 +95,7 @@ function Agendamento() {
           ]}
         />
       </div>
-      <div className="mx-[43px] -my-0.5 px-[25px] py-[17px] sm:px-8 sm:py-6">
+      <div className="w-full px-4 py-4 sm:px-8 sm:py-6">
         {tab === "agendar" && (
           <NovoAgendamento onDone={() => navigate({ search: { tab: "historico" } })} />
         )}
@@ -297,9 +297,9 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   return (
     <form
       onSubmit={enviar}
-      className="mx-auto grid w-full min-w-0 max-w-md grid-cols-1 gap-4 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
+      className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
-      <div className="-mx-[61px] min-w-0 space-y-5 rounded-3xl border border-border bg-surface px-[19px] py-4 shadow-lg sm:p-6">
+      <div className="min-w-0 space-y-5 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
         {disp.aeronaves.length > 1 && (
           <div>
             <label className="eyebrow mb-1.5 block">Aeronave</label>
@@ -319,10 +319,10 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         )}
 
-        <div className="relative -ml-3 -mr-4 grid grid-cols-2 gap-[13px]">
+        <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-[13px]">
           <AerodromoInput
             label="Saindo de"
-            labelClassName="ml-4"
+            labelClassName=""
             placeholder="De onde você deseja partir?"
             icon={<PlaneTakeoff className="size-5 shrink-0" />}
             className="h-14"
@@ -335,8 +335,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
           <AerodromoInput
             label="Indo para"
-            fieldClassName="mx-0.5 px-1.5"
-            labelClassName="ml-[13px]"
+            fieldClassName=""
+            labelClassName=""
             placeholder="Para onde você quer ir?"
             icon={<PlaneLanding className="size-5 shrink-0" />}
             className="h-14"
@@ -355,7 +355,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(destinoLabel);
               setDestinoLabel(origemLabel);
             }}
-            className="absolute left-1/2 top-[54px] z-10 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#7ed321] bg-[#b7e963] text-[#112504] shadow-sm transition hover:bg-surface-2"
+            className="relative z-10 order-3 mx-auto grid size-9 place-items-center rounded-full border border-[#7ed321] bg-[#b7e963] text-[#112504] shadow-sm transition hover:bg-surface-2 sm:absolute sm:left-1/2 sm:top-[54px] sm:-translate-x-1/2 sm:-translate-y-1/2"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />

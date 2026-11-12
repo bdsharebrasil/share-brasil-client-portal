@@ -10,6 +10,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import hero from "@/assets/hero-aircraft.jpg";
 import { imagemAeronave, mesLabel, ultimosMeses } from "@/lib/format";
+import { GlassRadio } from "@/components/portal/GlassRadio";
 
 export function PageHeader({
   eyebrow,
@@ -23,7 +24,7 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4 px-4 pb-5 pt-6 sm:flex-row sm:items-center sm:justify-center sm:px-8 sm:pt-8">
+    <div className="flex flex-col gap-4 px-4 pb-5 pt-6 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:pt-8">
       <div className="min-w-0">
         {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
         <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
@@ -46,22 +47,8 @@ export function Tabs<T extends string>({
   items: { value: T; label: string }[];
 }) {
   return (
-    <div className="scroll-x mx-[29px] flex flex-col items-start justify-center px-4 sm:items-center sm:px-0">
-      <div className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1 px-[15px]">
-        {items.map((it) => (
-          <button
-            key={it.value}
-            onClick={() => onChange(it.value)}
-            className={`min-h-10 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
-              value === it.value
-                ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-border"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {it.label}
-          </button>
-        ))}
-      </div>
+    <div className="scroll-x w-full px-4 sm:px-8">
+      <GlassRadio value={value} onChange={onChange} items={items} ariaLabel="Seções" />
     </div>
   );
 }
