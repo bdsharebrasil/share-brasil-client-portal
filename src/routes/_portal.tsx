@@ -10,6 +10,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
   Home,
   LogOut,
   Loader2,
@@ -81,6 +83,7 @@ function PortalLayout() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [menuAberto, setMenuAberto] = useState(false);
+  const [recolhido, setRecolhido] = useState(false);
   const nome = nomeCliente(ctx);
   const principal = Boolean(user && !user.principal_id);
   useRealtimeNotifications(Boolean(identity?.user));
@@ -120,13 +123,23 @@ function PortalLayout() {
 
   return (
     <div className="portal-shell pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-      <aside className={`portal-sidebar ${menuAberto ? "portal-sidebar-open" : ""}`}>
+      <aside
+        className={`portal-sidebar ${menuAberto ? "portal-sidebar-open" : ""} ${recolhido ? "portal-sidebar-collapsed" : ""}`}
+      >
         <div className="brand">
           <img src={icon} alt="" className="size-[38px] rounded-xl object-contain" />
           <div>
             <strong>Portal Cliente</strong>
             <span>Share Brasil</span>
           </div>
+          <button
+            aria-label={recolhido ? "Expandir menu" : "Recolher menu"}
+            className="collapse-toggle"
+            onClick={() => setRecolhido((valor) => !valor)}
+            type="button"
+          >
+            {recolhido ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+          </button>
           <button
             aria-label="Fechar menu"
             className="close-menu"

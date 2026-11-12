@@ -427,6 +427,16 @@
   color: var(--muted);
 }
 
+.collapse-toggle {
+  display: none;
+  width: 38px;
+  height: 38px;
+  margin-left: auto;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--muted);
+}
+
 .nav-label,
 .eyebrow {
   color: var(--muted);
@@ -1240,6 +1250,53 @@
 
   .aircraft-feature {
     min-height: 100%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .collapse-toggle {
+    display: grid;
+  }
+
+  .portal-shell > .portal-sidebar.portal-sidebar-collapsed {
+    width: 64px;
+    flex-basis: 64px;
+    padding-inline: 12px;
+    border-radius: 32px;
+  }
+
+  .portal-sidebar-collapsed .brand {
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 0 0;
+  }
+
+  .portal-sidebar-collapsed .brand > div,
+  .portal-sidebar-collapsed .nav-label,
+  .portal-sidebar-collapsed .account-card > div {
+    display: none;
+  }
+
+  .portal-sidebar-collapsed .side-nav {
+    align-items: center;
+  }
+
+  .portal-sidebar-collapsed .side-nav a {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .portal-sidebar-collapsed .side-nav a > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .portal-sidebar-collapsed .account-card {
+    justify-content: center;
+    padding-inline: 0;
   }
 }
 

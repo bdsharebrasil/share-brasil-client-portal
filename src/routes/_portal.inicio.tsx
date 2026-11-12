@@ -10,7 +10,6 @@ import {
   Plane,
   PlaneTakeoff,
   Wallet,
-  Wrench,
 } from "lucide-react";
 import { AircraftImage, Empty, Skeleton, StatusBadge } from "@/components/portal/ui";
 import { centavos, data, diasAte, hora, horas, mesAtual, saudacao } from "@/lib/format";
@@ -249,7 +248,7 @@ function Inicio() {
         </div>
 
         {/* Acesso rápido */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {[
             {
               to: "/agendamento",
@@ -264,20 +263,6 @@ function Inicio() {
               t: "Financeiro",
               d: "Despesas, balanço e gráficos",
               feature: "financeiro" as const,
-            },
-            {
-              to: "/aeronave",
-              icon: Plane,
-              t: "Sua Aeronave",
-              d: "Dados e documentos",
-              feature: "aeronave" as const,
-            },
-            {
-              to: "/manutencao",
-              icon: Wrench,
-              t: "Manutenção",
-              d: "Histórico e controle",
-              feature: "manutencao" as const,
             },
           ]
             .filter((c) => podeVer(c.feature))
