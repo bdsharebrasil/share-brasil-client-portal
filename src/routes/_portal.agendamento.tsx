@@ -57,7 +57,7 @@ export const Route = createFileRoute("/_portal/agendamento")({
       {
         name: "description",
         content:
-          "Agende voos da sua aeronave, acompanhe solicitações e consulte o diário de bordo.",
+          "Agende voos da sua aeronave, acompanhe histórico e consulte o diário de bordo.",
       },
       {
         property: "og:title",
@@ -89,7 +89,7 @@ function Agendamento() {
           onChange={(v) => navigate({ search: { tab: v }, replace: true })}
           items={[
             { value: "agendar", label: "Agendar" },
-            { value: "historico", label: "Solicitações" },
+            { value: "historico", label: "Histórico" },
             { value: "diario", label: "Diário" },
             { value: "simulador", label: "Simular" },
           ]}
