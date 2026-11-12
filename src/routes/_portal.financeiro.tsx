@@ -225,9 +225,14 @@ function Financeiro() {
         : String(b.data_emissao || "").localeCompare(String(a.data_emissao || ""));
     return primary || String(a.id).localeCompare(String(b.id));
   });
-  const selectedBalance = balanceRows.filter(
+  const aircraftBalanceRows = balanceRows.filter(
+    (d) => d.matricula_registro === aeronaveMatricula,
+  );
+  const aircraftCotistas = (balance.data?.cotistas ?? []).filter(
+    (c) => c.matricula_registro === aeronaveMatricula,
+  );
+  const selectedBalance = aircraftBalanceRows.filter(
     (d) =>
-      d.matricula_registro === aeronaveMatricula &&
       (!category || d.categoria_nome === category) &&
       matchesText(`${titleOf(d)} ${d.fornecedor} ${d.pago_por}`) &&
       matchesStatus(d.status, requests.has(d.id), dueOf(d)),
@@ -438,15 +443,15 @@ function Financeiro() {
             <>
               {tab === "balanco" && (
                 <>
-                  <BalanceOverview rows={balanceRows} money={money} />
+                  <BalanceOverview rows={aircraftBalanceRows} money={money} />
                   <section className="sf-panel">
                     <SectionTitle
                       title="Entre cotistas"
                       caption="Participação e pagamentos do período"
                     />
                     <div className="sf-owners">
-                      {(balance.data?.cotistas ?? []).length ? (
-                        balance.data!.cotistas.map((c) => {
+                      {aircraftCotistas.length ? (
+                        aircraftCotistas.map((c) => {
                           const percent =
                             n(c.total_centavos) > 0
                               ? Math.min(
