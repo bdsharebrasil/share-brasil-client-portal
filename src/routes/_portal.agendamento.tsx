@@ -1,5 +1,7 @@
 import { adicionarDias, hojeBrasilia, usePortalClock, TIME_ZONE } from "@/lib/clock";
 import { centavos } from "@/lib/format";
+import { SimuladorCustosVoo } from "@/components/portal/SimuladorCustosVoo";
+import { usePortalMe } from "@/lib/queries";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -651,6 +653,14 @@ function AerodromoRota({
 }
 
 function SimuladorVoo() {
+  const { data, isLoading } = usePortalMe();
+  if (isLoading) return <Skeleton className="h-64" />;
+  const user = data?.user;
+  const financeiro = Boolean(user && (!user.principal_id || user.permissoes == null || user.permissoes.includes("financeiro")));
+  return financeiro ? <SimuladorCustosVoo CampoAerodromo={AerodromoRota} /> : <SimuladorVooBasico />;
+}
+
+function SimuladorVooBasico() {
   const [period] = useState(() => ({
     de: hojeBrasilia(),
     ate: adicionarDias(hojeBrasilia(), 365),
