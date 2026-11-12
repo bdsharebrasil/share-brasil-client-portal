@@ -410,7 +410,7 @@ function Financeiro() {
 
         <div className="sf-navigation">
           <nav
-            className="sf-tabs"
+            className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
             aria-label="Seções do financeiro"
           >
             {TABS.map((item) => (
@@ -418,7 +418,7 @@ function Financeiro() {
                 key={item.value}
                 type="button"
                 aria-current={tab === item.value ? "page" : undefined}
-                className={tab === item.value ? "is-active" : ""}
+                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
                 onClick={() => {
                   void navigate({
                     search: (prev) => ({ ...prev, tab: item.value }),
@@ -447,13 +447,6 @@ function Financeiro() {
             <LoadingState />
           ) : (
             <>
-              {tab === "visao" && (
-                <FinanceOverview
-                  rows={periodExpenses}
-                  money={money}
-                  period={periodLabel(months)}
-                />
-              )}
               {tab === "balanco" && (
                 <>
                   <BalanceOverview rows={aircraftBalanceRows} money={money} />
@@ -934,83 +927,6 @@ function Metric({
       <span>{label}</span>
       <strong className={positive ? "sf-positive" : ""}>{value}</strong>
       <small>{hint}</small>
-    </section>
-  );
-}
-function FinanceOverview({
-  rows,
-  money,
-  period,
-}: {
-  rows: Despesa[];
-  money: (value: unknown) => string;
-  period: string;
-}) {
-  const total = sum(rows, (row) => row.valor_rateado_centavos);
-  const paid = sum(rows, (row) => row.valor_pago_real_centavos);
-  const open = sum(rows, restante);
-  const paidPercent = total > 0 ? Math.max(0, Math.min(100, (paid / total) * 100)) : 0;
-  const overdue = rows.filter((row) => {
-    const due = dueOf(row);
-    const days = due ? diasAte(due) : null;
-    return !pago(row.status) && days !== null && days < 0;
-  }).length;
-  const openItems = rows.filter((row) => restante(row) > 0).length;
-
-  return (
-    <section className="sf-overview" aria-label="Resumo financeiro do período">
-      <div className="sf-overview-lead">
-        <div className="sf-overview-main">
-          <span className="sf-overview-kicker">
-            <Wallet size={15} aria-hidden="true" />
-            Resumo da sua cota
-          </span>
-          <span className="sf-overview-label">Total rateado no período</span>
-          <strong>{money(total)}</strong>
-          <span className="sf-overview-period">
-            {period} <i aria-hidden="true" /> {rows.length}{" "}
-            {rows.length === 1 ? "lançamento" : "lançamentos"}
-          </span>
-        </div>
-        <div className="sf-overview-settlement">
-          <div className="sf-overview-settlement-label">
-            <span>Percentual quitado</span>
-            <strong>{pct(paidPercent)}</strong>
-          </div>
-          <div
-            className="sf-overview-progress"
-            role="progressbar"
-            aria-label="Percentual quitado"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(paidPercent)}
-          >
-            <i style={{ width: `${paidPercent}%` }} />
-          </div>
-        </div>
-      </div>
-      <div className="sf-overview-side">
-        <article className="sf-overview-stat sf-overview-stat-paid">
-          <span className="sf-overview-stat-label">
-            <CheckCircle2 size={16} aria-hidden="true" />
-            Já quitado
-          </span>
-          <strong>{money(paid)}</strong>
-          <small>{pct(paidPercent)} do total rateado</small>
-        </article>
-        <article className="sf-overview-stat">
-          <span className="sf-overview-stat-label">
-            <ArrowDownLeft size={16} aria-hidden="true" />
-            Saldo em aberto
-          </span>
-          <strong>{money(open)}</strong>
-          <small>
-            {overdue
-              ? `${overdue} ${overdue === 1 ? "vencido" : "vencidos"} · ${openItems} em aberto`
-              : `${openItems} ${openItems === 1 ? "lançamento pendente" : "lançamentos pendentes"}`}
-          </small>
-        </article>
-      </div>
     </section>
   );
 }
@@ -3861,194 +3777,6 @@ const STYLES = String.raw`
 .sf-balance-track { grid-column:1/-1; height:6px; overflow:hidden; border-radius:9px; background:#ffffff12; }
 .sf-balance-track i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#78951c,#c9f23b); box-shadow:0 0 14px #c9f23b38; }
 @media(max-width:780px){.sf-balance-overview{grid-template-columns:1fr}.sf-balance-hero{min-height:170px}}
-
-.sf-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.75fr);
-  gap: 14px;
-}
-.sf-overview-lead {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  min-height: 220px;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  border: 1px solid #d9f54b70;
-  border-radius: 20px;
-  padding: 25px clamp(20px, 3vw, 32px);
-  color: #14200d;
-  background:
-    radial-gradient(ellipse at 88% 8%, #f4ff9a 0%, transparent 35%),
-    linear-gradient(135deg, #d7f23f 0%, #b8dc33 55%, #a2ca2b 100%);
-  box-shadow: 0 18px 44px #a8df3518;
-}
-.sf-overview-lead::after {
-  position: absolute;
-  top: -100px;
-  right: -54px;
-  width: 220px;
-  height: 220px;
-  border: 1px solid #17280f1c;
-  border-radius: 50%;
-  box-shadow: 0 0 0 18px #17280f08, 0 0 0 38px #17280f06;
-  content: "";
-  pointer-events: none;
-}
-.sf-overview-main,
-.sf-overview-settlement {
-  position: relative;
-  z-index: 1;
-}
-.sf-overview-main {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-.sf-overview-kicker,
-.sf-overview-stat-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.sf-overview-kicker {
-  margin-bottom: 14px;
-  color: #263815;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.sf-overview-label {
-  color: #30441e;
-  font-size: 12px;
-}
-.sf-overview-main > strong {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  font-size: clamp(32px, 4vw, 48px);
-  font-weight: 700;
-  letter-spacing: -0.065em;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-.sf-overview-period {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  margin-top: 2px;
-  color: #344722;
-  font-size: 11px;
-  text-transform: capitalize;
-}
-.sf-overview-period i {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.7;
-}
-.sf-overview-settlement-label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-  color: #30441e;
-  font-size: 11px;
-}
-.sf-overview-settlement-label strong {
-  color: #14200d;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.sf-overview-progress {
-  height: 7px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #17280f29;
-}
-.sf-overview-progress i {
-  display: block;
-  height: 100%;
-  min-width: 0;
-  border-radius: inherit;
-  background: #17280f;
-  transition: width 300ms ease;
-}
-.sf-overview-side {
-  display: grid;
-  min-width: 0;
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.sf-overview-stat {
-  display: flex;
-  min-width: 0;
-  min-height: 100px;
-  flex-direction: column;
-  justify-content: center;
-  gap: 7px;
-  border: 1px solid #ffffff12;
-  border-radius: 18px;
-  background: linear-gradient(145deg, #152630, #101e27);
-  padding: 17px 20px;
-  box-shadow: 0 16px 40px #00000018;
-}
-.sf-overview-stat-label {
-  color: var(--sf-muted);
-  font-size: 11px;
-}
-.sf-overview-stat-label svg {
-  color: var(--sf-green);
-}
-.sf-overview-stat > strong {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  color: #f5f8f2;
-  font-size: clamp(20px, 2.3vw, 28px);
-  font-weight: 650;
-  letter-spacing: -0.045em;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-.sf-overview-stat > small {
-  color: var(--sf-muted);
-  font-size: 10px;
-}
-.sf-overview-stat-paid {
-  border-color: #c9f23b25;
-  background:
-    radial-gradient(ellipse at 100% 0%, #c9f23b0d, transparent 56%),
-    #12212b;
-}
-@container (max-width: 720px) {
-  .sf-overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sf-overview-lead {
-    min-height: 205px;
-  }
-  .sf-overview-side {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto;
-  }
-  .sf-overview-stat {
-    min-height: 118px;
-    padding: 16px;
-  }
-}
-@container (max-width: 370px) {
-  .sf-overview-side {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sf-overview-stat {
-    min-height: 100px;
-  }
-}
 
 `;
 
