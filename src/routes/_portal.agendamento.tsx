@@ -32,7 +32,7 @@ import {
 } from "@/components/portal/ui";
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
 import { api, ApiError, mensagemErro } from "@/lib/api";
-import { data, hora, horaBrasilia, horas } from "@/lib/format";
+import { data, hora, horaBrasilia, horas, mesLabel } from "@/lib/format";
 import { urlMapaRastreio, vooConfirmadoAtivo } from "@/lib/flight-tracking";
 import {
   useAeronaveRastreio,
@@ -920,6 +920,55 @@ function Historico() {
   );
 
   if (isLoading) return <Skeleton className="h-64" />;
+
+  const renderCard = (s: (typeof itens)[number]) => (
+    <article key={s.id} className="panel space-y-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">
+          {s.numero_voo ? `Voo ${s.numero_voo}` : s.matricula_registro}
+        </span>
+        <StatusBadge status={s.status} />
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="font-display text-xl font-semibold">{s.origem}</span>
+        <span className="h-px flex-1 bg-border" />
+        <span className="font-display text-xl font-semibold">{s.destino}</span>
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="capitalize">
+          {data(s.data_agendada, {
+            weekday: "short",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })}
+        </span>
+        <span>{hora(s.horario_previsto_agendamento)}</span>
+        <span>{s.numero_passageiros} pax</span>
+        {s.dias_duracao > 1 && <span>{s.dias_duracao} dias</span>}
+      </div>
+      {s.piloto_nome && (
+        <p className="text-xs text-muted-foreground">
+          Comandante: <span className="text-foreground">{s.piloto_nome}</span>
+        </p>
+      )}
+      {s.motivo_rejeicao && (
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {s.motivo_rejeicao}
+        </p>
+      )}
+      {vooConfirmadoAtivo(s, hoje) && <RastreioVoo aeronaveId={s.aeronave_id} />}
+    </article>
+  );
+
+  const porMes = new Map<string, typeof itens>();
+  if (filtro === "todos") {
+    for (const s of itens) {
+      const ym = s.data_agendada.slice(0, 7);
+      porMes.set(ym, [...(porMes.get(ym) ?? []), s]);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
@@ -941,48 +990,22 @@ function Historico() {
             text="Seus agendamentos aparecem aqui assim que forem enviados."
           />
         </div>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {itens.map((s) => (
-            <article key={s.id} className="panel space-y-3 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {s.numero_voo ? `Voo ${s.numero_voo}` : s.matricula_registro}
-                </span>
-                <StatusBadge status={s.status} />
+      ) : filtro === "todos" ? (
+        <div className="space-y-3">
+          {[...porMes].map(([ym, grupo]) => (
+            <details key={ym} className="panel p-4" open>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold first-letter:uppercase">
+                {mesLabel(ym, true)}
+                <span className="text-xs font-normal text-muted-foreground">{grupo.length}</span>
+              </summary>
+              <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {grupo.map(renderCard)}
               </div>
-              <div className="flex items-center gap-3">
-                <span className="font-display text-xl font-semibold">{s.origem}</span>
-                <span className="h-px flex-1 bg-border" />
-                <span className="font-display text-xl font-semibold">{s.destino}</span>
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="capitalize">
-                  {data(s.data_agendada, {
-                    weekday: "short",
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </span>
-                <span>{hora(s.horario_previsto_agendamento)}</span>
-                <span>{s.numero_passageiros} pax</span>
-                {s.dias_duracao > 1 && <span>{s.dias_duracao} dias</span>}
-              </div>
-              {s.piloto_nome && (
-                <p className="text-xs text-muted-foreground">
-                  Comandante: <span className="text-foreground">{s.piloto_nome}</span>
-                </p>
-              )}
-              {s.motivo_rejeicao && (
-                <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                  {s.motivo_rejeicao}
-                </p>
-              )}
-              {vooConfirmadoAtivo(s, hoje) && <RastreioVoo aeronaveId={s.aeronave_id} />}
-            </article>
+            </details>
           ))}
         </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{itens.map(renderCard)}</div>
       )}
     </div>
   );
