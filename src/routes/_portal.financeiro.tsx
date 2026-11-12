@@ -100,8 +100,8 @@ const TABS = [
   },
 ] as const;
 export const Route = createFileRoute("/_portal/financeiro")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({
-    tab: TABS.some((t) => t.value === s.tab) ? (s.tab as Tab) : undefined,
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } => ({
+    tab: TABS.some((t) => t.value === s["tab"]) ? (s["tab"] as Tab) : undefined,
   }),
   head: () => ({
     meta: [
@@ -244,7 +244,7 @@ function Financeiro() {
   function matchesText(text: string) {
     return !normalizedQuery || fold(text).includes(normalizedQuery);
   }
-  function matchesStatus(s: string, sent: boolean, due?: string | null) {
+  function matchesStatus(s: string | null, sent: boolean, due?: string | null) {
     const paid = pago(s);
     const days = due ? diasAte(due) : null;
     return (
@@ -1339,7 +1339,7 @@ function EmptyState({
 }: {
   title: string;
   text?: string;
-  clear?: () => void;
+  clear?: (() => void) | undefined;
 }) {
   return (
     <div className="sf-empty">
@@ -1392,7 +1392,7 @@ function Sheet({
   open: boolean;
   onClose: () => void;
   title: string;
-  description?: string;
+  description?: string | undefined;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
