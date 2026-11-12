@@ -52,15 +52,13 @@ import {
 } from "@/lib/format";
 import {
   useAbastecimentos,
-  useAeronaveDashboard,
   useBaixas,
   useBalanco,
-  useContexto,
   useFinanceiro,
 } from "@/lib/queries";
 import type { Abastecimento, Despesa, LancamentoBalanco } from "@/lib/portal-types";
 
-type Tab = "visao" | "balanco" | "custo-hora" | "graficos" | "abastecimentos";
+type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
 type Status = "todos" | "aberto" | "atrasado" | "pago" | "enviado";
 type Sort = "recente" | "vencimento" | "maior" | "menor";
 const TABS = [
@@ -71,7 +69,6 @@ const TABS = [
     icon: LayoutDashboard,
   },
   { value: "balanco", label: "Balanço", short: "Balanço", icon: Wallet },
-  { value: "custo-hora", label: "Custo por hora", short: "Custo/h", icon: BarChart3 },
   {
     value: "graficos",
     label: "Análise",
@@ -663,7 +660,6 @@ function Financeiro() {
                 </>
               )}
 
-              {tab === "custo-hora" && <CostPerHour months={months} money={money} />}
               {tab === "graficos" && (
                 <>
                   <div className="sf-analysis-summary">
@@ -3868,35 +3864,6 @@ const STYLES = String.raw`
 @media(max-width:780px){.sf-balance-overview{grid-template-columns:1fr}.sf-balance-hero{min-height:170px}}
 
 `;
-
-function CostPerHour({ months, money }: { months: string[]; money: (value: unknown) => string }) {
-  const { data: context } = useContexto();
-  const aircraftId = context?.participacoes[0]?.aeronave_id ?? "";
-  const year = Number(months[0]?.slice(0, 4)) || new Date().getFullYear();
-  const dashboard = useAeronaveDashboard(
-    aircraftId,
-    year,
-    months.map((month) => Number(month.slice(5, 7))),
-  );
-  const stats = dashboard.data?.estatisticas;
-  return (
-    <section className="sf-panel sf-analysis-summary">
-      <div>
-        <span className="sf-caption">CUSTO OPERACIONAL POR HORA</span>
-        <strong className="sf-analysis-value">
-          {stats ? money(stats.custoHoraCentavos) : "—"}
-        </strong>
-        <p>
-          {stats
-            ? `${stats.horas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} horas voadas no período selecionado`
-            : dashboard.isLoading
-              ? "Carregando dados da aeronave…"
-              : "Não há dados de horas disponíveis neste período."}
-        </p>
-      </div>
-    </section>
-  );
-}
 
 function BalanceOverview({
   rows,
