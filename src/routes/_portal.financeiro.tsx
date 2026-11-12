@@ -19,7 +19,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
   Eye,
   EyeOff,
   FileText,
@@ -145,7 +144,6 @@ function Financeiro() {
   const [selected, setSelected] = useState<Despesa | LancamentoBalanco | null>(null);
   const [target, setTarget] = useState<AlvoComprovante | null>(null);
   const [documentPath, setDocumentPath] = useState<string | null>(null);
-  const [allPending, setAllPending] = useState(false);
   const [visible, setVisible] = useState(12);
   const [refreshing, setRefreshing] = useState(false);
   const financial = useFinanceiro();
@@ -221,10 +219,7 @@ function Financeiro() {
     (d) =>
       months.includes(monthOf(d.data_emissao)) && (!aircraft || d.matricula_registro === aircraft),
   );
-  const listBase = allPending
-    ? allExpenses.filter((d) => !aircraft || d.matricula_registro === aircraft)
-    : periodExpenses;
-  const expenses = listBase.filter(
+  const expenses = periodExpenses.filter(
     (d) =>
       (!category || d.categoria_nome === category) &&
       matchesText(`${titleOf(d)} ${d.categoria_nome} ${d.matricula_registro}`) &&
@@ -241,21 +236,6 @@ function Financeiro() {
         : String(b.data_emissao || "").localeCompare(String(a.data_emissao || ""));
     return primary || String(a.id).localeCompare(String(b.id));
   });
-  // Saldo global não é o saldo do período: mantém dívidas antigas visíveis.
-  const pending = allExpenses
-    .filter((d) => !pago(d.status) && (!aircraft || d.matricula_registro === aircraft))
-    .sort((a, b) =>
-      String(a.data_vencimento || "9999").localeCompare(String(b.data_vencimento || "9999")),
-    );
-  const overdue = pending.filter((d) => {
-    const days = diasAte(d.data_vencimento);
-    return days !== null && days < 0;
-  });
-  const selectedTotal = sum(periodExpenses, (d) => d.valor_rateado_centavos);
-  const selectedPaid = sum(periodExpenses, (d) => d.valor_pago_real_centavos);
-  const open = sum(pending, restante);
-  const paidPercent =
-    selectedTotal > 0 ? Math.min(100, Math.max(0, (selectedPaid / selectedTotal) * 100)) : 0;
   const selectedBalance = balanceRows.filter(
     (d) =>
       (!category || d.categoria_nome === category) &&
@@ -324,10 +304,7 @@ function Financeiro() {
           : financial;
   useEffect(() => {
     setVisible(12);
-  }, [tab, months, query, aircraft, category, status, sort, allPending]);
-  useEffect(() => {
-    setAllPending(false);
-  }, [months, tab]);
+  }, [tab, months, query, aircraft, category, status, sort]);
   // Evita filtros invisíveis ao alternar entre conjuntos com campos diferentes.
   useEffect(() => {
     setQuery("");
@@ -358,7 +335,6 @@ function Financeiro() {
     }
   }
   function resetFilters() {
-    setAllPending(false);
     setQuery("");
     setAircraft("");
     setCategory("");
@@ -472,124 +448,6 @@ function Financeiro() {
             <LoadingState />
           ) : (
             <>
-              {tab === "visao" && (
-                <>
-                  <div className="sf-overview-grid">
-                    <section className="sf-wallet">
-                      <div className="sf-wallet-top">
-                        <span className="sf-caption">DESPESAS DA SUA COTA</span>
-                        <CreditCard size={22} strokeWidth={1.5} />
-                      </div>
-                      <div className="sf-wallet-period">{periodLabel(months)}</div>
-                      <div className="sf-big-money">{money(selectedTotal)}</div>
-                      <div className="sf-wallet-footer">
-                        <div>
-                          <span>Pago no período</span>
-                          <strong>{money(selectedPaid)}</strong>
-                        </div>
-                        <div className="sf-wallet-percent">
-                          <span>{pct(paidPercent)} quitado</span>
-                          <div className="sf-progress">
-                            <i style={{ width: `${paidPercent}%` }} />
-                          </div>
-                        </div>
-                      </div>
-                    </section>
-                    <section className="sf-panel sf-open-card">
-                      <div className="sf-card-label">
-                        <span className="sf-icon-tile">
-                          <Wallet size={20} />
-                        </span>
-                        <span>Saldo em aberto</span>
-                      </div>
-                      <strong className="sf-metric">{money(open)}</strong>
-                      <p>
-                        Todos os meses · {pending.length}{" "}
-                        {pending.length === 1 ? "pendência" : "pendências"}
-                      </p>
-                      <div className={`sf-health ${overdue.length ? "is-warning" : ""}`}>
-                        <span className="sf-dot" />
-                        {overdue.length
-                          ? `${overdue.length} ${overdue.length === 1 ? "despesa vencida" : "despesas vencidas"}`
-                          : pending.length
-                            ? "Sem despesas vencidas"
-                            : "Tudo em dia"}
-                      </div>
-                    </section>
-                  </div>
-                  {pending.length > 0 && (
-                    <section className="sf-panel">
-                      <SectionTitle
-                        title="Próximos pagamentos"
-                        caption="Pendências de todos os meses"
-                        aside={<span className="sf-counter">{pending.length}</span>}
-                      />
-                      <div className="sf-upcoming">
-                        {pending.slice(0, 3).map((d) => {
-                          const days = diasAte(d.data_vencimento);
-                          return (
-                            <div className="sf-payment" key={d.id}>
-                              <div
-                                className={`sf-payment-icon ${days !== null && days < 0 ? "is-late" : ""}`}
-                              >
-                                <ArrowUpRight size={20} />
-                              </div>
-                              <div className="sf-payment-info">
-                                <button
-                                  className="sf-text-button"
-                                  type="button"
-                                  onClick={() => setSelected(d)}
-                                >
-                                  {titleOf(d)}
-                                </button>
-                                <span>
-                                  {d.matricula_registro || "Sua cota"} ·{" "}
-                                  {days !== null && days < 0
-                                    ? `${Math.abs(days)} dias em atraso`
-                                    : `Vence ${data(d.data_vencimento)}`}
-                                </span>
-                              </div>
-                              <strong>{money(restante(d))}</strong>
-                              {requests.has(d.id) ? (
-                                <Badge sent />
-                              ) : settlements.isLoading || settlements.error ? (
-                                <span className="sf-muted">
-                                  {settlements.error ? "Consulta indisponível" : "Consultando…"}
-                                </span>
-                              ) : (
-                                <UploadReceipt
-                                  id={d.id}
-                                  title={titleOf(d)}
-                                  onUploaded={() => {
-                                    void financial.refetch();
-                                    void settlements.refetch();
-                                    void balance.refetch();
-                                  }}
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {pending.length > 3 && (
-                        <button
-                          type="button"
-                          className="sf-panel-link"
-                          onClick={() => {
-                            setAllPending(true);
-                            setStatus("aberto");
-                            setQuery("");
-                            setCategory("");
-                          }}
-                        >
-                          Ver todas as pendências <ChevronRight size={15} />
-                        </button>
-                      )}
-                    </section>
-                  )}
-                </>
-              )}
-
               {tab === "balanco" && (
                 <>
                   <BalanceOverview rows={balanceRows} money={money} />
@@ -796,7 +654,7 @@ function Financeiro() {
                           ? "Detalhamento dos rateios"
                           : "Seus lançamentos"
                     }
-                    caption={allPending ? "Pendências de todos os meses" : periodLabel(months)}
+                    caption={periodLabel(months)}
                     aside={
                       <span className="sf-counter">
                         {tab === "abastecimentos"
