@@ -77,7 +77,7 @@ function Agendamento() {
   const { tab = "agendar" } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
-    <div className="animate-rise">
+    <div className="animate-rise agendamento-page">
       <PageHeader
         eyebrow="Operações"
         title="Agendamento de voo"
@@ -188,8 +188,8 @@ function Contador({
 }) {
   return (
     <div>
-      <label className="eyebrow mb-1.5 block">{label}</label>
-      <div className="flex h-12 items-center justify-between rounded-2xl bg-background/60 px-1">
+      <label className="eyebrow mx-auto mb-1.5 block text-center">{label}</label>
+      <div className="mx-[29px] flex h-12 items-center justify-between rounded-2xl bg-background/60 px-[28px]">
         <button
           type="button"
           onClick={() => onChange(Math.max(min, value - 1))}
@@ -365,7 +365,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(destinoLabel);
               setDestinoLabel(origemLabel);
             }}
-            className="relative z-10 order-3 mx-auto grid size-9 place-items-center rounded-full border border-[#459404] bg-[#459404] text-white shadow-sm transition hover:brightness-110 sm:absolute sm:left-1/2 sm:top-[54px] sm:-translate-x-1/2 sm:-translate-y-1/2"
+            className="relative z-10 order-3 mx-auto grid size-9 place-items-center rounded-full border border-[#b7e963] bg-[#b7e963] text-[rgba(43,56,25,1)] shadow-sm transition hover:brightness-110 sm:absolute sm:left-1/2 sm:top-[54px] sm:-translate-x-1/2 sm:-translate-y-1/2"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />
@@ -410,8 +410,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="min-w-0">
-            <label className="eyebrow mb-1.5 block">Horário previsto · Brasília</label>
-            <div className="flex h-12 items-center gap-2 rounded-2xl bg-background/60 px-3 focus-within:ring-1 focus-within:ring-primary">
+            <label className="eyebrow mx-auto mb-1.5 block text-center">Horário previsto · Brasília</label>
+            <div className="mx-[29px] flex h-12 items-center gap-2 rounded-2xl bg-background/60 px-[66px] focus-within:ring-1 focus-within:ring-primary">
               <Clock className="size-4 text-muted-foreground" />
               <input
                 type="time"
