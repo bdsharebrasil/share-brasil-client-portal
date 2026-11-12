@@ -344,6 +344,7 @@ export function CuriosidadesVooCotista({
 }
 
 const CSS_CURIOSIDADES = `
+.bcp{container-type:inline-size;min-width:0}
 .bcp .bcp-cur{border:1px solid var(--bcp-border);border-radius:14px;background:var(--bcp-card);padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
 .bcp .bcp-cur-topo{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .bcp .bcp-cur-etiqueta{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--bcp-heading)}
