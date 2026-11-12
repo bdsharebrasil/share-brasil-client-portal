@@ -305,8 +305,7 @@ function Inicio() {
                 <h2 className="text-sm font-semibold">Voos recentes</h2>
               </div>
               <Link
-                to="/agendamento"
-                search={{ tab: "diario" }}
+                to="/aeronave"
                 className="flex items-center gap-1 text-xs font-medium text-primary"
               >
                 Ver todos <ChevronRight className="size-3.5" />

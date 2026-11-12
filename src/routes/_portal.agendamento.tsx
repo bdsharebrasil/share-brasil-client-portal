@@ -42,14 +42,13 @@ import {
   useDisponibilidade,
   useSolicitacoes,
 } from "@/lib/queries";
-type Tab = "agendar" | "historico" | "diario" | "simulador";
+type Tab = "agendar" | "historico" | "simulador";
 
 export const Route = createFileRoute("/_portal/agendamento")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } => {
     const t = s["tab"];
     return {
-      tab:
-        t === "historico" || t === "diario" || t === "agendar" || t === "simulador" ? t : undefined,
+      tab: t === "historico" || t === "agendar" || t === "simulador" ? t : undefined,
     };
   },
   head: () => ({
@@ -57,8 +56,7 @@ export const Route = createFileRoute("/_portal/agendamento")({
       { title: "Agendamento de voo · Portal Cliente Share Brasil" },
       {
         name: "description",
-        content:
-          "Agende voos da sua aeronave, acompanhe histórico e consulte o diário de bordo.",
+        content: "Agende voos da sua aeronave, acompanhe histórico e consulte o diário de bordo.",
       },
       {
         property: "og:title",
@@ -91,7 +89,6 @@ function Agendamento() {
           items={[
             { value: "agendar", label: "Agendar" },
             { value: "historico", label: "Histórico" },
-            { value: "diario", label: "Diário" },
             { value: "simulador", label: "Simular" },
           ]}
         />
@@ -101,7 +98,6 @@ function Agendamento() {
           <NovoAgendamento onDone={() => navigate({ search: { tab: "historico" } })} />
         )}
         {tab === "historico" && <Historico />}
-        {tab === "diario" && <DiarioBordo />}
         {tab === "simulador" && <SimuladorVoo />}
       </div>
     </div>
@@ -411,7 +407,9 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="min-w-0">
-            <label className="eyebrow mx-auto mb-1.5 block text-center">Horário previsto · Brasília</label>
+            <label className="eyebrow mx-auto mb-1.5 block text-center">
+              Horário previsto · Brasília
+            </label>
             <div className="mx-[29px] flex h-12 items-center gap-2 rounded-2xl bg-background/60 px-[66px] focus-within:ring-1 focus-within:ring-primary">
               <Clock className="size-4 text-muted-foreground" />
               <input
@@ -1133,7 +1131,7 @@ function noPeriodo(dataRegistro: string, ano: number, mes: number | null) {
   return anoRegistro === ano && (mes === null || mesRegistro === mes);
 }
 
-function DiarioBordo() {
+export function DiarioBordo() {
   const anoAtualDiario = Number(hojeBrasilia().slice(0, 4));
   const anosDiario = Array.from({ length: 6 }, (_, index) => anoAtualDiario - index);
   const [subTab, setSubTab] = useState<"voos" | "emprestimos">("voos");
@@ -1374,10 +1372,7 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
       </div>
       {voos.length === 0 ? (
         <div className="panel">
-          <Empty
-            icon={BookOpen}
-            title="Nenhum voo de empréstimo registrado em sua cota"
-          />
+          <Empty icon={BookOpen} title="Nenhum voo de empréstimo registrado em sua cota" />
         </div>
       ) : (
         <>
