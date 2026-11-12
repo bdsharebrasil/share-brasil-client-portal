@@ -1,7 +1,7 @@
 import { estaPago } from "@/lib/financeiro";
 import { usePortalClock } from "@/lib/clock";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -14,6 +14,7 @@ import {
 import { AircraftImage, Empty, Skeleton, StatusBadge } from "@/components/portal/ui";
 import { centavos, data, diasAte, hora, horas, mesAtual, saudacao } from "@/lib/format";
 import { nomeCliente, useContexto, useFinanceiro, useOverview, usePortalMe } from "@/lib/queries";
+import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
 
 export const Route = createFileRoute("/_portal/inicio")({
   head: () => ({
@@ -45,10 +46,12 @@ function Inicio() {
   const { data: ctx } = useContexto();
   const { data: ov, isLoading: loadOv } = useOverview();
   const { data: fin, isLoading: loadFin } = useFinanceiro(podeFinanceiro);
-  const [idx, setIdx] = useState(0);
-  const aeronaves = podeAeronave ? (ctx?.participacoes ?? []) : [];
-  const atual = aeronaves[idx];
-  const aeronaveId = atual?.aeronave_id;
+  const { aeronaves: todas, aeronave: atual, aeronaveId, setAeronaveId } = useAeronaveSelecionada();
+  const aeronaves = podeAeronave ? todas : [];
+  const matricula = atual?.matricula_registro ?? null;
+  const proximoVoo =
+    ov?.proximoVoo && ov.proximoVoo.matricula_registro === matricula ? ov.proximoVoo : null;
+  const voosRecentes = (ov?.voosRecentes ?? []).filter((v) => v.matricula_registro === matricula);
 
   const despesasAtuais = useMemo(() => {
     const todas = fin?.despesas ?? [];
@@ -77,7 +80,7 @@ function Inicio() {
   }, [despesasAtuais, pendentes]);
   const vencidas = pendentes.filter((d) => (diasAte(d.data_vencimento) ?? 1) < 0);
   const proxima = pendentes[0];
-  const dias = diasAte(ov?.proximoVoo?.data_agendada);
+  const dias = diasAte(proximoVoo?.data_agendada);
 
   return (
     <div className="animate-rise">
@@ -112,11 +115,11 @@ function Inicio() {
               </div>
               {aeronaves.length > 1 && (
                 <div className="flex gap-1.5">
-                  {aeronaves.map((a, i) => (
+                  {aeronaves.map((a) => (
                     <button
                       key={a.id}
-                      onClick={() => setIdx(i)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${i === idx ? "bg-foreground text-background" : "bg-background/60 text-foreground hover:bg-background/80"}`}
+                      onClick={() => setAeronaveId(a.aeronave_id)}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${a.aeronave_id === aeronaveId ? "bg-foreground text-background" : "bg-background/60 text-foreground hover:bg-background/80"}`}
                     >
                       {a.matricula_registro}
                     </button>
@@ -202,11 +205,11 @@ function Inicio() {
               </div>
               {loadOv ? (
                 <Skeleton className="h-16" />
-              ) : ov?.proximoVoo ? (
+              ) : proximoVoo ? (
                 <>
                   <div className="flex items-center gap-4">
                     <span className="font-display text-3xl font-semibold">
-                      {ov.proximoVoo.origem}
+                      {proximoVoo.origem}
                     </span>
                     <div className="flex flex-1 items-center gap-2 text-muted-foreground">
                       <span className="h-px flex-1 bg-border" />
@@ -214,20 +217,20 @@ function Inicio() {
                       <span className="h-px flex-1 bg-border" />
                     </div>
                     <span className="font-display text-3xl font-semibold">
-                      {ov.proximoVoo.destino}
+                      {proximoVoo.destino}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
                     <span>
-                      {data(ov.proximoVoo.data_agendada, {
+                      {data(proximoVoo.data_agendada, {
                         weekday: "short",
                         day: "2-digit",
                         month: "short",
                       })}
                     </span>
-                    <span>{hora(ov.proximoVoo.horario_previsto_agendamento)}</span>
-                    <span>{ov.proximoVoo.matricula_registro}</span>
-                    <StatusBadge status={ov.proximoVoo.status} />
+                    <span>{hora(proximoVoo.horario_previsto_agendamento)}</span>
+                    <span>{proximoVoo.matricula_registro}</span>
+                    <StatusBadge status={proximoVoo.status} />
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {dias === 0 ? "Hoje" : dias === 1 ? "Amanhã" : `Em ${dias} dias`}
@@ -316,9 +319,9 @@ function Inicio() {
                 <Skeleton className="h-12" />
                 <Skeleton className="h-12" />
               </div>
-            ) : ov?.voosRecentes.length ? (
-              <ul className="divide-y divide-border border-t border-border">
-                {ov.voosRecentes.map((v) => (
+            ) : voosRecentes.length ? (
+                <ul className="divide-y divide-border border-t border-border">
+                {voosRecentes.map((v) => (
                   <li
                     key={v.id}
                     className="grid grid-cols-[1fr_auto] items-center gap-3 px-5 py-3.5 sm:grid-cols-[1.4fr_1fr_0.7fr_1fr]"

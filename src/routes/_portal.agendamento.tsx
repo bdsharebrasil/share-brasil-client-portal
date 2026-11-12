@@ -42,6 +42,7 @@ import {
   useDisponibilidade,
   useSolicitacoes,
 } from "@/lib/queries";
+import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
 type Tab = "agendar" | "historico" | "simulador";
 
 export const Route = createFileRoute("/_portal/agendamento")({
@@ -219,7 +220,6 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const { data: disp, isLoading } = useDisponibilidade(de, ate);
   const { data: ctx } = useContexto();
   const qc = useQueryClient();
-  const [aeronave, setAeronave] = useState("");
   const [origem, setOrigem] = useState("");
   const [origemLabel, setOrigemLabel] = useState("");
   const [destino, setDestino] = useState("");
@@ -231,7 +231,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const [obs, setObs] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  const aeronaveId = aeronave || disp?.aeronaves[0]?.id || "";
+  const { aeronaveId } = useAeronaveSelecionada();
   const imagemAeronave =
     ctx?.participacoes.find((p) => p.aeronave_id === aeronaveId)?.url_imagem ?? null;
   const ocupados = useMemo(() => {
@@ -307,25 +307,6 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
       <div className="min-w-0 space-y-5 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
-        {disp.aeronaves.length > 1 && (
-          <div>
-            <label className="eyebrow mb-1.5 block">Aeronave</label>
-            <div className="flex flex-wrap gap-2">
-              {disp.aeronaves.map((a) => (
-                <button
-                  type="button"
-                  key={a.id}
-                  onClick={() => setAeronave(a.id)}
-                  className={`rounded-xl border px-4 py-2.5 text-left text-sm ${aeronaveId === a.id ? "border-primary bg-primary/10" : "border-border hover:bg-surface-2"}`}
-                >
-                  <span className="block font-semibold">{a.matricula_registro}</span>
-                  <span className="text-xs text-muted-foreground">{a.modelo}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-[13px]">
           <AerodromoInput
             label="Saindo de"
@@ -676,8 +657,8 @@ function SimuladorVoo() {
   }));
   const availability = useDisponibilidade(period.de, period.ate);
   const aeronaves = availability.data?.aeronaves ?? [];
-  const [aircraftPick, setAircraftPick] = useState("");
-  const aircraft = aeronaves.find((a) => a.id === aircraftPick) ?? aeronaves[0];
+  const { aeronaveId } = useAeronaveSelecionada();
+  const aircraft = aeronaves.find((a) => a.id === aeronaveId) ?? aeronaves[0];
   const [origin, setOrigin] = useState<RouteAirport | null>(null);
   const [destination, setDestination] = useState<RouteAirport | null>(null);
   const [idaEVolta, setIdaEVolta] = useState(false);
@@ -722,22 +703,6 @@ function SimuladorVoo() {
     <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <div className="panel space-y-4 p-5">
         <h3 className="font-display text-lg font-semibold">Sua rota</h3>
-
-        {aeronaves.length > 1 && (
-          <div className="flex flex-wrap gap-2">
-            {aeronaves.map((a) => (
-              <button
-                type="button"
-                key={a.id}
-                onClick={() => setAircraftPick(a.id)}
-                className={`rounded-xl border px-4 py-2.5 text-left text-sm ${aircraft?.id === a.id ? "border-primary bg-primary/10" : "border-border hover:bg-surface-2"}`}
-              >
-                <span className="block font-semibold">{a.matricula_registro}</span>
-                <span className="text-xs text-muted-foreground">{a.modelo}</span>
-              </button>
-            ))}
-          </div>
-        )}
 
         <AerodromoRota
           label="Origem"
@@ -912,11 +877,14 @@ function SimuladorVoo() {
 function Historico() {
   usePortalClock();
   const { data: lista, isLoading } = useSolicitacoes();
+  const { aeronaveId } = useAeronaveSelecionada();
   const [filtro, setFiltro] = useState<"proximos" | "todos">("proximos");
   const [pastaAberta, setPastaAberta] = useState<string | null>(null);
   const hoje = hojeBrasilia();
   const itens = (lista ?? []).filter(
-    (s) => filtro === "todos" || s.data_agendada.slice(0, 10) >= hoje,
+    (s) =>
+      s.aeronave_id === aeronaveId &&
+      (filtro === "todos" || s.data_agendada.slice(0, 10) >= hoje),
   );
 
   if (isLoading) return <Skeleton className="h-64" />;
@@ -1220,6 +1188,7 @@ function LancamentoCard({
 
 function Diario({ ano, mes }: { ano: number; mes: number | null }) {
   const { data: res, isLoading, error } = useDiario();
+  const { aeronave } = useAeronaveSelecionada();
   if (isLoading) return <Skeleton className="h-64" />;
   if (error)
     return (
@@ -1227,7 +1196,11 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
         <Empty icon={BookOpen} title="Diário de bordo indisponível" text={mensagemErro(error)} />
       </div>
     );
-  const voos = (res?.voos ?? []).filter((v) => noPeriodo(v.data_registro, ano, mes));
+  const voos = (res?.voos ?? []).filter(
+    (v) =>
+      v.matricula_registro === aeronave?.matricula_registro &&
+      noPeriodo(v.data_registro, ano, mes),
+  );
   const totalHoras = voos.reduce((a, v) => a + Number(v.tempo_voo || v.tempo_total || 0), 0);
   const totalDistancia = voos.reduce((a, v) => a + Number(v.distancia_nm || 0), 0);
   return (
@@ -1331,6 +1304,7 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
 
 function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
   const { data: res, isLoading, error } = useDiario();
+  const { aeronave } = useAeronaveSelecionada();
   if (isLoading) return <Skeleton className="h-64" />;
   if (error)
     return (
@@ -1338,7 +1312,11 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
         <Empty icon={BookOpen} title="Banco de horas indisponível" text={mensagemErro(error)} />
       </div>
     );
-  const voos = (res?.voos_emprestimo ?? []).filter((voo) => noPeriodo(voo.data_registro, ano, mes));
+  const voos = (res?.voos_emprestimo ?? []).filter(
+    (voo) =>
+      voo.matricula_registro === aeronave?.matricula_registro &&
+      noPeriodo(voo.data_registro, ano, mes),
+  );
   const totalHoras = voos.reduce(
     (total, voo) => total + Number(voo.tempo_total || voo.tempo_voo || 0),
     0,

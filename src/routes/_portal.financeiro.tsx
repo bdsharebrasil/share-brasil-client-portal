@@ -1,5 +1,6 @@
 // Substitui integralmente a rota financeira enviada. CSS isolado no próprio arquivo.
 import { createFileRoute } from "@tanstack/react-router";
+import { PeriodPicker } from "@/components/portal/PeriodPicker";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Area,
@@ -17,9 +18,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
-  CreditCard,
   Eye,
   EyeOff,
   FileText,
@@ -38,6 +37,7 @@ import { toast } from "sonner";
 import { DocumentoDialog } from "@/components/portal/DocumentoDialog";
 import { ComprovanteDialog, type AlvoComprovante } from "@/components/portal/ComprovanteDialog";
 import { useUploadComprovante, COMPROVANTE_ACCEPT } from "@/hooks/useUploadComprovante";
+import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
 import { estaPago } from "@/lib/financeiro";
 import { usePortalClock } from "@/lib/clock";
 import { mensagemErro } from "@/lib/api";
@@ -52,15 +52,13 @@ import {
 } from "@/lib/format";
 import {
   useAbastecimentos,
-  useAeronaveDashboard,
   useBaixas,
   useBalanco,
-  useContexto,
   useFinanceiro,
 } from "@/lib/queries";
 import type { Abastecimento, Despesa, LancamentoBalanco } from "@/lib/portal-types";
 
-type Tab = "visao" | "balanco" | "custo-hora" | "graficos" | "abastecimentos";
+type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
 type Status = "todos" | "aberto" | "atrasado" | "pago" | "enviado";
 type Sort = "recente" | "vencimento" | "maior" | "menor";
 const TABS = [
@@ -71,7 +69,6 @@ const TABS = [
     icon: LayoutDashboard,
   },
   { value: "balanco", label: "Balanço", short: "Balanço", icon: Wallet },
-  { value: "custo-hora", label: "Custo por hora", short: "Custo/h", icon: BarChart3 },
   {
     value: "graficos",
     label: "Análise",
@@ -140,7 +137,6 @@ function Financeiro() {
   const [months, setMonths] = useState<string[]>([currentMonth]);
   const [hidden, setHidden] = useState(false);
   const [query, setQuery] = useState("");
-  const [aircraft, setAircraft] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<Status>("todos");
   const [sort, setSort] = useState<Sort>("recente");
@@ -148,7 +144,6 @@ function Financeiro() {
   const [selected, setSelected] = useState<Despesa | LancamentoBalanco | null>(null);
   const [target, setTarget] = useState<AlvoComprovante | null>(null);
   const [documentPath, setDocumentPath] = useState<string | null>(null);
-  const [allPending, setAllPending] = useState(false);
   const [visible, setVisible] = useState(12);
   const [refreshing, setRefreshing] = useState(false);
   const financial = useFinanceiro();
@@ -182,18 +177,8 @@ function Financeiro() {
   const allHistory = useMemo(() => history.data?.lancamentos ?? [], [history.data?.lancamentos]);
   const normalizedQuery = fold(query.trim());
 
-  const aircraftOptions = useMemo(
-    () =>
-      [
-        ...new Set(
-          [
-            ...allExpenses.map((d) => d.matricula_registro),
-            ...fuelRows.map((d) => d.matricula_registro),
-          ].filter((v): v is string => Boolean(v)),
-        ),
-      ].sort(),
-    [allExpenses, fuelRows],
-  );
+  const { aeronave } = useAeronaveSelecionada();
+  const aeronaveMatricula = aeronave?.matricula_registro ?? "";
   const categoryOptions = useMemo(
     () =>
       [
@@ -202,7 +187,6 @@ function Financeiro() {
     [allExpenses],
   );
   const filterCount =
-    Number(Boolean(aircraft)) +
     Number(Boolean(category)) +
     Number(status !== "todos") +
     Number(sort !== "recente");
@@ -222,12 +206,9 @@ function Financeiro() {
   }
   const periodExpenses = allExpenses.filter(
     (d) =>
-      months.includes(monthOf(d.data_emissao)) && (!aircraft || d.matricula_registro === aircraft),
+      months.includes(monthOf(d.data_emissao)) && d.matricula_registro === aeronaveMatricula,
   );
-  const listBase = allPending
-    ? allExpenses.filter((d) => !aircraft || d.matricula_registro === aircraft)
-    : periodExpenses;
-  const expenses = listBase.filter(
+  const expenses = periodExpenses.filter(
     (d) =>
       (!category || d.categoria_nome === category) &&
       matchesText(`${titleOf(d)} ${d.categoria_nome} ${d.matricula_registro}`) &&
@@ -244,22 +225,13 @@ function Financeiro() {
         : String(b.data_emissao || "").localeCompare(String(a.data_emissao || ""));
     return primary || String(a.id).localeCompare(String(b.id));
   });
-  // Saldo global não é o saldo do período: mantém dívidas antigas visíveis.
-  const pending = allExpenses
-    .filter((d) => !pago(d.status) && (!aircraft || d.matricula_registro === aircraft))
-    .sort((a, b) =>
-      String(a.data_vencimento || "9999").localeCompare(String(b.data_vencimento || "9999")),
-    );
-  const overdue = pending.filter((d) => {
-    const days = diasAte(d.data_vencimento);
-    return days !== null && days < 0;
-  });
-  const selectedTotal = sum(periodExpenses, (d) => d.valor_rateado_centavos);
-  const selectedPaid = sum(periodExpenses, (d) => d.valor_pago_real_centavos);
-  const open = sum(pending, restante);
-  const paidPercent =
-    selectedTotal > 0 ? Math.min(100, Math.max(0, (selectedPaid / selectedTotal) * 100)) : 0;
-  const selectedBalance = balanceRows.filter(
+  const aircraftBalanceRows = balanceRows.filter(
+    (d) => d.matricula_registro === aeronaveMatricula,
+  );
+  const aircraftCotistas = (balance.data?.cotistas ?? []).filter(
+    (c) => c.matricula_registro === aeronaveMatricula,
+  );
+  const selectedBalance = aircraftBalanceRows.filter(
     (d) =>
       (!category || d.categoria_nome === category) &&
       matchesText(`${titleOf(d)} ${d.fornecedor} ${d.pago_por}`) &&
@@ -267,7 +239,7 @@ function Financeiro() {
   );
   const selectedFuel = fuelRows.filter(
     (a) =>
-      (!aircraft || a.matricula_registro === aircraft) &&
+      a.matricula_registro === aeronaveMatricula &&
       matchesText(
         `${a.fornecedor} ${a.local} ${a.matricula_registro} ${a.voo_origem} ${a.voo_destino} ${a.tipo_combustivel}`,
       ) &&
@@ -278,10 +250,10 @@ function Financeiro() {
   );
   const fuelTotal = sum(selectedFuel, (a) => a.valor_total_centavos);
   const liters = sum(selectedFuel, (a) => a.litros);
-  const analysisRows = allHistory.filter((d) => months.includes(d.mes));
-  const priorRows = allHistory.filter((d) => previousMonths.includes(d.mes));
+  const analysisRows = allHistory.filter(
+    (d) => months.includes(d.mes) && d.matricula_registro === aeronaveMatricula,
+  );
   const analysisTotal = sum(analysisRows, (d) => d.valor_rateado_centavos);
-  const priorTotal = sum(priorRows, (d) => d.valor_rateado_centavos);
   const travelRows = analysisRows.filter((d) =>
     /viagem|voo|a[eé]reo|passagem|aeroportu|taxa/i.test(
       `${d.categoria_nome || ""} ${d.descricao_despesa || ""}`,
@@ -327,14 +299,10 @@ function Financeiro() {
           : financial;
   useEffect(() => {
     setVisible(12);
-  }, [tab, months, query, aircraft, category, status, sort, allPending]);
-  useEffect(() => {
-    setAllPending(false);
-  }, [months, tab]);
+  }, [tab, months, query, category, status, sort]);
   // Evita filtros invisíveis ao alternar entre conjuntos com campos diferentes.
   useEffect(() => {
     setQuery("");
-    setAircraft("");
     setCategory("");
     setStatus("todos");
     setSort("recente");
@@ -361,9 +329,7 @@ function Financeiro() {
     }
   }
   function resetFilters() {
-    setAllPending(false);
     setQuery("");
-    setAircraft("");
     setCategory("");
     setStatus("todos");
     setSort("recente");
@@ -404,6 +370,9 @@ function Financeiro() {
           <div>
             <h1>
               Financeiro<span>.</span>
+              {aeronave?.matricula_registro && (
+                <small className="sf-title-aircraft">{aeronave.matricula_registro}</small>
+              )}
             </h1>
             <p>{subtitle}</p>
           </div>
@@ -440,13 +409,16 @@ function Financeiro() {
         </header>
 
         <div className="sf-navigation">
-          <nav className="sf-tabs" aria-label="Seções do financeiro">
+          <nav
+            className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
+            aria-label="Seções do financeiro"
+          >
             {TABS.map((item) => (
               <button
                 key={item.value}
                 type="button"
                 aria-current={tab === item.value ? "page" : undefined}
-                className={tab === item.value ? "is-active" : ""}
+                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
                 onClick={() => {
                   void navigate({
                     search: (prev) => ({ ...prev, tab: item.value }),
@@ -454,13 +426,13 @@ function Financeiro() {
                   });
                 }}
               >
-                <item.icon size={17} aria-hidden="true" />
+                <item.icon size={16} aria-hidden="true" />
                 <span className="sf-label-desktop">{item.label}</span>
                 <span className="sf-label-mobile">{item.short}</span>
               </button>
             ))}
           </nav>
-          <PeriodPicker months={months} currentMonth={currentMonth} onChange={setMonths} />
+          <PeriodFilter months={months} currentMonth={currentMonth} onChange={setMonths} />
         </div>
 
         <main
@@ -475,135 +447,17 @@ function Financeiro() {
             <LoadingState />
           ) : (
             <>
-              {tab === "visao" && (
-                <>
-                  <div className="sf-overview-grid">
-                    <section className="sf-wallet">
-                      <div className="sf-wallet-top">
-                        <span className="sf-caption">DESPESAS DA SUA COTA</span>
-                        <CreditCard size={22} strokeWidth={1.5} />
-                      </div>
-                      <div className="sf-wallet-period">{periodLabel(months)}</div>
-                      <div className="sf-big-money">{money(selectedTotal)}</div>
-                      <div className="sf-wallet-footer">
-                        <div>
-                          <span>Pago no período</span>
-                          <strong>{money(selectedPaid)}</strong>
-                        </div>
-                        <div className="sf-wallet-percent">
-                          <span>{pct(paidPercent)} quitado</span>
-                          <div className="sf-progress">
-                            <i style={{ width: `${paidPercent}%` }} />
-                          </div>
-                        </div>
-                      </div>
-                    </section>
-                    <section className="sf-panel sf-open-card">
-                      <div className="sf-card-label">
-                        <span className="sf-icon-tile">
-                          <Wallet size={20} />
-                        </span>
-                        <span>Saldo em aberto</span>
-                      </div>
-                      <strong className="sf-metric">{money(open)}</strong>
-                      <p>
-                        Todos os meses · {pending.length}{" "}
-                        {pending.length === 1 ? "pendência" : "pendências"}
-                      </p>
-                      <div className={`sf-health ${overdue.length ? "is-warning" : ""}`}>
-                        <span className="sf-dot" />
-                        {overdue.length
-                          ? `${overdue.length} ${overdue.length === 1 ? "despesa vencida" : "despesas vencidas"}`
-                          : pending.length
-                            ? "Sem despesas vencidas"
-                            : "Tudo em dia"}
-                      </div>
-                    </section>
-                  </div>
-                  {pending.length > 0 && (
-                    <section className="sf-panel">
-                      <SectionTitle
-                        title="Próximos pagamentos"
-                        caption="Pendências de todos os meses"
-                        aside={<span className="sf-counter">{pending.length}</span>}
-                      />
-                      <div className="sf-upcoming">
-                        {pending.slice(0, 3).map((d) => {
-                          const days = diasAte(d.data_vencimento);
-                          return (
-                            <div className="sf-payment" key={d.id}>
-                              <div
-                                className={`sf-payment-icon ${days !== null && days < 0 ? "is-late" : ""}`}
-                              >
-                                <ArrowUpRight size={20} />
-                              </div>
-                              <div className="sf-payment-info">
-                                <button
-                                  className="sf-text-button"
-                                  type="button"
-                                  onClick={() => setSelected(d)}
-                                >
-                                  {titleOf(d)}
-                                </button>
-                                <span>
-                                  {d.matricula_registro || "Sua cota"} ·{" "}
-                                  {days !== null && days < 0
-                                    ? `${Math.abs(days)} dias em atraso`
-                                    : `Vence ${data(d.data_vencimento)}`}
-                                </span>
-                              </div>
-                              <strong>{money(restante(d))}</strong>
-                              {requests.has(d.id) ? (
-                                <Badge sent />
-                              ) : settlements.isLoading || settlements.error ? (
-                                <span className="sf-muted">
-                                  {settlements.error ? "Consulta indisponível" : "Consultando…"}
-                                </span>
-                              ) : (
-                                <UploadReceipt
-                                  id={d.id}
-                                  title={titleOf(d)}
-                                  onUploaded={() => {
-                                    void financial.refetch();
-                                    void settlements.refetch();
-                                    void balance.refetch();
-                                  }}
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {pending.length > 3 && (
-                        <button
-                          type="button"
-                          className="sf-panel-link"
-                          onClick={() => {
-                            setAllPending(true);
-                            setStatus("aberto");
-                            setQuery("");
-                            setCategory("");
-                          }}
-                        >
-                          Ver todas as pendências <ChevronRight size={15} />
-                        </button>
-                      )}
-                    </section>
-                  )}
-                </>
-              )}
-
               {tab === "balanco" && (
                 <>
-                  <BalanceOverview rows={balanceRows} money={money} />
+                  <BalanceOverview rows={aircraftBalanceRows} money={money} />
                   <section className="sf-panel">
                     <SectionTitle
                       title="Entre cotistas"
                       caption="Participação e pagamentos do período"
                     />
                     <div className="sf-owners">
-                      {(balance.data?.cotistas ?? []).length ? (
-                        balance.data!.cotistas.map((c) => {
+                      {aircraftCotistas.length ? (
+                        aircraftCotistas.map((c) => {
                           const percent =
                             n(c.total_centavos) > 0
                               ? Math.min(
@@ -663,24 +517,8 @@ function Financeiro() {
                 </>
               )}
 
-              {tab === "custo-hora" && <CostPerHour months={months} money={money} />}
               {tab === "graficos" && (
                 <>
-                  <div className="sf-analysis-summary">
-                    <div>
-                      <span className="sf-caption">CUSTO RATEADO NO PERÍODO</span>
-                      <strong className="sf-analysis-value">{money(analysisTotal)}</strong>
-                      <p>
-                        {periodLabel(months)} · {analysisRows.length} lançamentos
-                      </p>
-                    </div>
-                    <div className="sf-comparison">
-                      <small>
-                        Período anterior · {previousMonths.map((m) => mesLabel(m)).join(", ")}
-                      </small>
-                      <span className="sf-muted">{money(priorTotal)} no período anterior</span>
-                    </div>
-                  </div>
                   <div className="sf-stat-grid sf-analysis-stats">
                     <Metric
                       label="Média por mês"
@@ -800,7 +638,7 @@ function Financeiro() {
                           ? "Detalhamento dos rateios"
                           : "Seus lançamentos"
                     }
-                    caption={allPending ? "Pendências de todos os meses" : periodLabel(months)}
+                    caption={periodLabel(months)}
                     aside={
                       <span className="sf-counter">
                         {tab === "abastecimentos"
@@ -847,7 +685,7 @@ function Financeiro() {
                   {(query || filterCount > 0) && (
                     <div className="sf-active-filters">
                       <span>
-                        Resultados filtrados{aircraft ? ` · ${aircraft}` : ""}
+                        Resultados filtrados
                         {category ? ` · ${category}` : ""}
                         {status !== "todos"
                           ? ` · ${STATUS_OPTIONS.find((s) => s.value === status)?.label}`
@@ -890,6 +728,13 @@ function Financeiro() {
                         />
                       )}
                     </div>
+                  ) : tab === "visao" ? (
+                    <ExpenseTable
+                      rows={orderedExpenses.slice(0, visible)}
+                      money={money}
+                      onSelect={setSelected}
+                      requests={requests}
+                    />
                   ) : (
                     <ExpenseList
                       rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(
@@ -949,17 +794,6 @@ function Financeiro() {
               ))}
             </select>
           </label>
-          {tab !== "balanco" && (
-            <label>
-              Aeronave
-              <select value={aircraft} onChange={(e) => setAircraft(e.target.value)}>
-                <option value="">Todas as aeronaves</option>
-                {aircraftOptions.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
-            </label>
-          )}
           {tab !== "abastecimentos" && (
             <label>
               Categoria
@@ -1253,7 +1087,7 @@ function Sheet({
   );
 }
 
-function PeriodPicker({
+function PeriodFilter({
   months,
   currentMonth,
   onChange,
@@ -1262,93 +1096,21 @@ function PeriodPicker({
   currentMonth: string;
   onChange: (value: string[]) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(months);
-  const options = [...new Set([...ultimosMeses(18, `${currentMonth}-01`), ...months])]
-    .sort()
-    .reverse();
+  const options = [...new Set([...ultimosMeses(18, `${currentMonth}-01`), ...months])];
   const first = [...months].sort()[0]!;
   return (
-    <>
-      <button
-        type="button"
-        className="sf-button sf-period"
-        onClick={() => {
-          setDraft(months);
-          setOpen(true);
-        }}
-      >
-        <span>{periodLabel(months)}</span>
-        <ChevronDown size={15} />
-      </button>
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Período de consulta"
-        description="Escolha um ou mais meses. A seleção vale para todas as seções."
-      >
-        <div className="sf-period-shortcuts">
-          {[
-            { label: "Este mês", count: 1 },
-            { label: "3 meses", count: 3 },
-            { label: "6 meses", count: 6 },
-            { label: "12 meses", count: 12 },
-          ].map((item) => (
-            <button
-              type="button"
-              className="sf-button"
-              key={item.count}
-              onClick={() => setDraft(ultimosMeses(item.count, `${currentMonth}-01`))}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <div className="sf-months">
-          {options.map((m) => (
-            <button
-              type="button"
-              key={m}
-              aria-pressed={draft.includes(m)}
-              className={draft.includes(m) ? "is-active" : ""}
-              onClick={() =>
-                setDraft((prev) =>
-                  prev.includes(m)
-                    ? prev.length > 1
-                      ? prev.filter((v) => v !== m)
-                      : prev
-                    : [...prev, m],
-                )
-              }
-            >
-              <span>{mesLabel(m)}</span>
-              {draft.includes(m) && <Check size={14} />}
-            </button>
-          ))}
-        </div>
-        <div className="sf-sheet-actions">
-          <button
-            type="button"
-            className="sf-button"
-            onClick={() => setDraft([previousMonth(first)])}
-          >
-            <ChevronLeft size={15} />
-            Mês anterior
-          </button>
-          <button
-            type="button"
-            className="sf-button sf-primary"
-            onClick={() => {
-              onChange([...draft].sort());
-              setOpen(false);
-            }}
-          >
-            Aplicar período
-            <Check size={15} />
-          </button>
-        </div>
-      </Sheet>
-    </>
+    <PeriodPicker
+      value={months}
+      options={options}
+      atalhos={[1, 3, 6, 12].map((count) => ({
+        label: count === 1 ? "Este mês" : `${count} meses`,
+        meses: ultimosMeses(count, `${currentMonth}-01`),
+      }))}
+      rotulo={periodLabel(months)}
+      minimo={1}
+      mesAnterior={previousMonth(first)}
+      onChange={onChange}
+    />
   );
 }
 
@@ -1416,6 +1178,61 @@ function ExpenseList({
           <ChevronRight size={15} className="sf-row-chevron" />
         </button>
       ))}
+    </div>
+  );
+}
+
+function ExpenseTable({
+  rows,
+  money,
+  onSelect,
+  requests,
+}: {
+  rows: (Despesa | LancamentoBalanco)[];
+  money: (value: unknown) => string;
+  onSelect: (row: Despesa | LancamentoBalanco) => void;
+  requests: Set<string>;
+}) {
+  if (!rows.length) return <EmptyState title="Nenhum lançamento encontrado" />;
+  return (
+    <div className="sf-table-wrap">
+      <table className="sf-data-table">
+        <caption className="sf-sr-only">Seus lançamentos do período</caption>
+        <thead>
+          <tr>
+            <th scope="col">Emissão</th>
+            <th scope="col">Descrição</th>
+            <th scope="col">Aeronave</th>
+            <th scope="col" className="sf-num">Seu rateio</th>
+            <th scope="col" className="sf-num">Em aberto</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d) => (
+            <tr key={d.id}>
+              <td>{data(d.data_emissao)}</td>
+              <td>
+                <button
+                  type="button"
+                  className="sf-data-row-button"
+                  onClick={() => onSelect(d)}
+                  aria-label={`Ver detalhes de ${titleOf(d)}`}
+                >
+                  <strong>{titleOf(d)}</strong>
+                  <small>{d.categoria_nome || "Outros"}</small>
+                </button>
+              </td>
+              <td>{"matricula_registro" in d ? String(d.matricula_registro || "—") : "—"}</td>
+              <td className="sf-num">{money(d.valor_rateado_centavos)}</td>
+              <td className="sf-num">{restante(d) > 0 ? money(restante(d)) : "—"}</td>
+              <td>
+                <Badge status={d.status} sent={!pago(d.status) && requests.has(d.id)} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -1859,10 +1676,10 @@ const STYLES = String.raw`
 .sf-tabs button.is-active {
   background: #fff;
   color: #253b34;
-  box-shadow: 0 1px 5px #202d3a12;
+  box-shadow: inset 0 0 0 1px #b7e963, 0 1px 5px #202d3a12;
 }
 .sf-tabs button:hover:not(.is-active) {
-  color: #243b35;
+  color: #b7e963;
   background: #ffffff60;
 }
 .sf-label-mobile {
@@ -2375,6 +2192,96 @@ const STYLES = String.raw`
 .sf-badge.is-sent {
   color: #5b7795;
   background: #eff4f9;
+}
+.sf-table-wrap {
+  overflow-x: auto;
+}
+.sf-data-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: #fff;
+}
+.sf-data-table th,
+.sf-data-table td {
+  padding: 14px 16px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid #f0f1f3;
+}
+.sf-data-table th {
+  background: #fafbfc;
+  border-top: 1px solid #eff1f3;
+  border-bottom: 1px solid #eff1f3;
+  color: #87909a;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sf-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sf-data-table tbody tr:hover {
+  background: #f9fbfa;
+}
+.sf-data-table td {
+  color: #667481;
+  white-space: nowrap;
+}
+.sf-data-table .sf-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sf-data-row-button {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sf-data-row-button strong {
+  display: block;
+  color: #1f2a33;
+  font-size: 12px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sf-data-row-button small {
+  display: block;
+  margin-top: 4px;
+  color: var(--sf-muted);
+  font-size: 10px;
+}
+.sf-data-row-button:focus-visible {
+  outline: 2px solid #39aaff;
+  outline-offset: 3px;
+}
+.sf .sf-data-table {
+  background: #182129;
+}
+.sf .sf-data-table th {
+  background: #182129;
+  border-color: var(--sf-line);
+  color: var(--sf-muted);
+}
+.sf .sf-data-table th,
+.sf .sf-data-table td {
+  border-color: var(--sf-line);
+}
+.sf .sf-data-table td {
+  color: var(--sf-ink);
+}
+.sf .sf-data-table tbody tr:hover {
+  background: #1d2a34;
+}
+.sf .sf-data-row-button strong {
+  color: var(--sf-ink);
 }
 .sf-ledger-footer {
   display: flex;
@@ -3692,12 +3599,15 @@ const STYLES = String.raw`
   background: #29443a;
   border-color: #89c9ad55;
   color: #d9f1e3;
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px #b7e963;
 }
 .sf .sf-tabs button:hover:not(.is-active), .sf .sf-expense-row:hover,
 .sf .sf-panel-link:hover, .sf .sf-icon-button:hover, .sf .sf-button:hover {
   background-color: #2b3944;
   color: var(--sf-ink);
+}
+.sf .sf-tabs button:hover:not(.is-active) {
+  color: #b7e963;
 }
 .sf {
   --sf-green: #c9f23b;
@@ -3709,6 +3619,7 @@ const STYLES = String.raw`
 .sf-page { padding-top: clamp(28px, 4vw, 52px); }
 .sf-header h1 { font-size: clamp(34px, 4.5vw, 58px); letter-spacing: -0.07em; }
 .sf-header h1 > span { color: var(--sf-green); }
+.sf-title-aircraft { display: block; margin-top: 8px; font-size: 16px; letter-spacing: 0; color: var(--sf-muted); font-weight: 500; }
 .sf-header-actions .sf-icon-button,
 .sf-header-actions .sf-button,
 .sf-period { border-color: #ffffff18; background: #14232d; }
@@ -3868,35 +3779,6 @@ const STYLES = String.raw`
 @media(max-width:780px){.sf-balance-overview{grid-template-columns:1fr}.sf-balance-hero{min-height:170px}}
 
 `;
-
-function CostPerHour({ months, money }: { months: string[]; money: (value: unknown) => string }) {
-  const { data: context } = useContexto();
-  const aircraftId = context?.participacoes[0]?.aeronave_id ?? "";
-  const year = Number(months[0]?.slice(0, 4)) || new Date().getFullYear();
-  const dashboard = useAeronaveDashboard(
-    aircraftId,
-    year,
-    months.map((month) => Number(month.slice(5, 7))),
-  );
-  const stats = dashboard.data?.estatisticas;
-  return (
-    <section className="sf-panel sf-analysis-summary">
-      <div>
-        <span className="sf-caption">CUSTO OPERACIONAL POR HORA</span>
-        <strong className="sf-analysis-value">
-          {stats ? money(stats.custoHoraCentavos) : "—"}
-        </strong>
-        <p>
-          {stats
-            ? `${stats.horas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} horas voadas no período selecionado`
-            : dashboard.isLoading
-              ? "Carregando dados da aeronave…"
-              : "Não há dados de horas disponíveis neste período."}
-        </p>
-      </div>
-    </section>
-  );
-}
 
 function BalanceOverview({
   rows,

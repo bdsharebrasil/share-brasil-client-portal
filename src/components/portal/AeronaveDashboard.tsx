@@ -36,8 +36,11 @@ import {
 import { hojeBrasilia, TIME_ZONE, usePortalClock } from "@/lib/clock";
 import { ApiError, mensagemErro } from "@/lib/api";
 import { centavos, data as formatData, horas } from "@/lib/format";
-import { useAeronaveDashboard, useContexto } from "@/lib/queries";
-import type { AeronaveDashboard as DashboardData } from "@/lib/portal-types";
+import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
+import { useAeronaveDashboard, useContexto, useDiario } from "@/lib/queries";
+import type { AeronaveDashboard as DashboardData, VooDiario } from "@/lib/portal-types";
+import { CuriosidadesVooCotista } from "@/components/portal/CuriosidadesVooCotista";
+import { PeriodPicker } from "@/components/portal/PeriodPicker";
 import { Route } from "@/routes/_portal.aeronave";
 import { PageHeader, Skeleton as SkeletonBlock } from "@/components/portal/ui";
 
@@ -72,8 +75,6 @@ function aircraftLabel(item: unknown, index: number): string {
 
 const iconButton =
   "grid shrink-0 place-items-center rounded-xl border border-border bg-surface transition-colors hover:bg-surface-2 disabled:cursor-default disabled:opacity-30";
-const chipButton = (active: boolean) =>
-  `min-h-10 min-w-10 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"}`;
 const alertClass =
   "panel-inset flex items-start gap-3 p-4 text-xs leading-relaxed text-muted-foreground";
 const trackClass = "min-w-0 overflow-hidden rounded-full bg-surface-2";
@@ -96,22 +97,8 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
       : currentYear();
   const navigate = Route.useNavigate();
   const context = useContexto();
-  const participations = context.data?.participacoes ?? [];
-  const aircraft = Array.from(
-    new Map(
-      participations.map((item, index) => [
-        item.aeronave_id,
-        { id: item.aeronave_id, label: aircraftLabel(item, index) },
-      ]),
-    ).values(),
-  );
-  const [chosenAircraft, setChosenAircraft] = useState("");
-  const aircraftId = aircraft.some((item) => item.id === chosenAircraft)
-    ? chosenAircraft
-    : (aircraft[0]?.id ?? "");
+  const { aeronave, aeronaveId: aircraftId } = useAeronaveSelecionada();
   const [selectedMonths, setSelectedMonths] = useState<number[]>([]);
-  const [sumMonths, setSumMonths] = useState(false);
-  const [monthFilterOpen, setMonthFilterOpen] = useState(false);
   const dashboard = useAeronaveDashboard(aircraftId, year, selectedMonths);
   const id = useId();
   const tabs = useRef<HTMLDivElement>(null);
@@ -125,32 +112,15 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
     void navigate({ search: (previous) => ({ ...previous, tab: value }), replace: true });
   const setYear = (value: number) => {
     setSelectedMonths([]);
-    setSumMonths(false);
     void navigate({ search: (previous) => ({ ...previous, ano: value }), replace: true });
   };
   const monthsAvailable = year === currentYear() ? Number(hojeBrasilia().slice(5, 7)) : 12;
-  const toggleMonth = (month: number) => {
-    if (!sumMonths) {
-      if (selectedMonths[0] === month) {
-        setSelectedMonths([]);
-        return;
-      }
-      setSelectedMonths([month]);
-      return;
-    }
-    setSelectedMonths((current) => {
-      if (!current.includes(month)) return [...current, month].sort((a, b) => a - b);
-      return current.length > 1 ? current.filter((value) => value !== month) : current;
-    });
-  };
-  const toggleSumMonths = () => {
-    const enabled = !sumMonths;
-    setSumMonths(enabled);
-    if (!enabled && selectedMonths.length > 1) {
-      const last = selectedMonths[selectedMonths.length - 1];
-      if (last !== undefined) setSelectedMonths([last]);
-    }
-  };
+  const monthKeys = Array.from(
+    { length: monthsAvailable },
+    (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`,
+  );
+  const setMonthKeys = (keys: string[]) =>
+    setSelectedMonths(keys.map((key) => Number(key.slice(5))).sort((a, b) => a - b));
   const monthsInScope = selectedMonths.length || monthsAvailable;
   const loading = context.isLoading || dashboard.isLoading;
   const refresh = async () => {
@@ -173,28 +143,10 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
         description="Operação e custos, em perspectiva."
         action={
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {aircraft.length > 1 ? (
-              <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-medium">
-                <Plane size={17} aria-hidden="true" className="text-primary" />
-                <span className="sr-only">Selecionar aeronave</span>
-                <select
-                  className="max-w-[170px] cursor-pointer bg-transparent text-foreground outline-none"
-                  value={aircraftId}
-                  onChange={(event) => setChosenAircraft(event.target.value)}
-                >
-                  {aircraft.map((item) => (
-                    <option key={item.id} value={item.id} className="bg-surface text-foreground">
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-medium">
-                <Plane size={17} aria-hidden="true" className="text-primary" />
-                {aircraft[0]?.label ?? "Aeronave"}
-              </span>
-            )}
+            <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-medium">
+              <Plane size={17} aria-hidden="true" className="text-primary" />
+              {aeronave ? aircraftLabel(aeronave, 0) : "Aeronave"}
+            </span>
             <div
               role="group"
               aria-label="Ano de referência"
@@ -264,7 +216,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
                 { value: "panorama", label: "Panorama", icon: Gauge },
                 { value: "projecao", label: "Simular custos", icon: Wallet },
                 { value: "diario", label: "Diário de bordo", icon: Plane },
-                { value: "curiosidades", label: "Seu período em voo", icon: Timer },
+                { value: "curiosidades", label: "Seu período de voo", icon: Timer },
               ] as const
             ).map((item) => (
               <button
@@ -277,7 +229,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
                 aria-controls={`${id}-panel`}
                 tabIndex={tab === item.value ? 0 : -1}
                 onClick={() => setTab(item.value)}
-                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground"}`}
+                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
               >
                 <item.icon size={16} aria-hidden="true" />
                 {item.label}
@@ -289,51 +241,28 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
           </span>
         </div>
         <section
-          className="panel flex flex-col gap-4 p-4 sm:p-5"
+          className="panel flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"
           aria-label="Filtro mensal da aeronave"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <button
-              type="button"
-              className="font-semibold transition-colors hover:text-primary"
-              onClick={() => setMonthFilterOpen((open) => !open)}
-              aria-expanded={monthFilterOpen}
-            >
-              Filtrar por mês {monthFilterOpen ? "−" : "+"}
-            </button>
-            <span className="text-xs text-muted-foreground">
-              {selectedMonths.length
-                ? `${selectedMonths.length} ${selectedMonths.length === 1 ? "mês selecionado" : "meses selecionados"}${sumMonths ? " · soma ativada" : " · mês único"}`
-                : `Ano completo · ${year}`}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>Somar vários meses</span>
-            <Switch checked={sumMonths} label="Somar vários meses" onClick={toggleSumMonths} />
-          </div>
-          {monthFilterOpen && (
-            <div
-              className="flex flex-wrap gap-1.5"
-              role="group"
-              aria-label={sumMonths ? "Selecione meses para somar" : "Selecione um mês"}
-            >
-              {Array.from({ length: monthsAvailable }, (_, index) => index + 1).map((month) => {
-                const monthKey = `${year}-${String(month).padStart(2, "0")}`;
-                return (
-                  <button
-                    key={monthKey}
-                    type="button"
-                    aria-label={monthLabel(monthKey, true)}
-                    aria-pressed={selectedMonths.includes(month)}
-                    onClick={() => toggleMonth(month)}
-                    className={chipButton(selectedMonths.includes(month))}
-                  >
-                    {monthLabel(monthKey)}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <span className="text-sm font-semibold">Período</span>
+          <PeriodPicker
+            value={selectedMonths.map((month) => `${year}-${String(month).padStart(2, "0")}`)}
+            options={monthKeys}
+            atalhos={[
+              { label: "Ano completo", meses: [] },
+              { label: "Último mês", meses: monthKeys.slice(-1) },
+              { label: "Último trimestre", meses: monthKeys.slice(-3) },
+            ]}
+            rotulo={
+              selectedMonths.length === 1
+                ? monthLabel(monthKeys[selectedMonths[0]! - 1]!, true)
+                : selectedMonths.length
+                  ? `${selectedMonths.length} meses selecionados`
+                  : `Ano completo · ${year}`
+            }
+            minimo={0}
+            onChange={setMonthKeys}
+          />
         </section>
         <main
           id={`${id}-panel`}
@@ -398,7 +327,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
                 ) : tab === "diario" ? (
                   diarioContent
                 ) : (
-                  <FlightPeriod data={dashboard.data} year={year} selectedMonths={selectedMonths} />
+                  <FlightPeriod year={year} selectedMonths={selectedMonths} />
                 )}
               </div>
             </>
@@ -1442,50 +1371,33 @@ function Skeleton() {
   );
 }
 
-function FlightPeriod({
-  data,
-  year,
-  selectedMonths,
-}: {
-  data: DashboardData;
-  year: number;
-  selectedMonths: number[];
-}) {
-  const stats = data.estatisticas;
-  const period = selectedMonths.length
-    ? selectedMonths
-        .map((month) => monthLabel(`${year}-${String(month).padStart(2, "0")}`, true))
-        .join(", ")
+const VARIAVEIS_CURIOSIDADES = {
+  "--bcp-card": "#141e22",
+  "--bcp-border": "#ffffff1f",
+  "--bcp-fg": "#edf1f5",
+  "--bcp-muted": "#99a8b5",
+  "--bcp-soft": "#ffffff0d",
+  "--bcp-accent": "#c9f23b",
+  "--bcp-heading": "#c9f23b",
+} as CSSProperties;
+
+function FlightPeriod({ year, selectedMonths }: { year: number; selectedMonths: number[] }) {
+  const { aeronave } = useAeronaveSelecionada();
+  const diary = useDiario();
+  const meses = selectedMonths.map((month) => `${year}-${String(month).padStart(2, "0")}`);
+  const voos = (diary.data?.voos ?? []).filter(
+    (voo: VooDiario) =>
+      voo.matricula_registro === aeronave?.matricula_registro &&
+      (meses.length
+        ? meses.includes(voo.data_registro.slice(0, 7))
+        : voo.data_registro.startsWith(`${year}-`)),
+  );
+  const periodo = meses.length
+    ? meses.map((mes) => monthLabel(mes, true)).join(" · ")
     : `Ano completo · ${year}`;
-  const cards = [
-    {
-      label: "Horas voadas",
-      value: horas(stats.horas),
-      note: "Tempo de voo registrado no período",
-    },
-    {
-      label: "Etapas realizadas",
-      value: number.format(stats.voos),
-      note: "Voos registrados no diário",
-    },
-    { label: "Pousos", value: number.format(stats.pousos), note: "Pousos contabilizados" },
-    { label: "Destino mais visitado", value: stats.destinoMaisVisitado || "—", note: period },
-  ];
   return (
-    <div className="space-y-5">
-      <Panel title="Seu período em voo" subtitle={`Curiosidades e utilização · ${period}`}>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {cards.map((item) => (
-            <article key={item.label} className="panel-inset min-w-0 p-4 sm:p-5">
-              <span className="text-xs text-muted-foreground">{item.label}</span>
-              <strong className="mt-3 block break-words text-xl font-semibold tracking-tight">
-                {item.value}
-              </strong>
-              <small className="mt-1 block text-[11px] text-muted-foreground">{item.note}</small>
-            </article>
-          ))}
-        </div>
-      </Panel>
+    <div className="bcp" style={VARIAVEIS_CURIOSIDADES}>
+      <CuriosidadesVooCotista voos={voos} horas={null} periodo={periodo} />
     </div>
   );
 }
