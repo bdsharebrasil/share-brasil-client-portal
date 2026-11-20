@@ -1,18 +1,10 @@
 // Substitui integralmente a rota financeira enviada. CSS isolado no próprio arquivo.
 import { createFileRoute } from "@tanstack/react-router";
+import ERP_STYLES from "./financeiro-erp.css?raw";
 import { useQueryClient } from "@tanstack/react-query";
 import { CustosBalanco } from "@/components/portal/CustosBalanco";
 import { PeriodPicker } from "@/components/portal/PeriodPicker";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -46,7 +38,6 @@ import { usePortalClock } from "@/lib/clock";
 import { mensagemErro } from "@/lib/api";
 import {
   centavos,
-  compactoCentavos,
   data,
   diasAte,
   mesAtual,
@@ -265,22 +256,6 @@ function Financeiro() {
       suaParteCentavos: n(linha.valor_rateado_centavos),
     })),
   );
-  const series = useMemo(
-    () =>
-      [...historyMonths].map((m) => ({
-        month: m,
-        label: mesLabel(m),
-        total: sum(
-          allHistory.filter((d) => d.mes === m),
-          (d) => d.valor_rateado_centavos,
-        ),
-        paid: sum(
-          allHistory.filter((d) => d.mes === m),
-          (d) => d.valor_pago_real_centavos,
-        ),
-      })),
-    [allHistory, historyMonths],
-  );
   const categories = useMemo(() => {
     const map = new Map<string, number>();
     for (const row of analysisRows)
@@ -367,8 +342,9 @@ function Financeiro() {
           ? "Entenda para onde vão os seus custos."
           : "Da pista ao seu extrato.";
   return (
-    <div className="sf" data-private={hidden || undefined}>
+    <div className="sf sf-erp" data-private={hidden || undefined}>
       <style>{STYLES}</style>
+      <style>{ERP_STYLES}</style>
       <div className="sf-page">
         <header className="sf-header">
           <div>
@@ -414,7 +390,7 @@ function Financeiro() {
 
         <div className="sf-navigation">
           <nav
-            className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
+            className="sf-nav-tabs inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
             aria-label="Seções do financeiro"
           >
             {TABS.map((item) => (
@@ -422,7 +398,7 @@ function Financeiro() {
                 key={item.value}
                 type="button"
                 aria-current={tab === item.value ? "page" : undefined}
-                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
+                className={`sf-nav-tab inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "is-active" : ""}`}
                 onClick={() => {
                   void navigate({
                     search: (prev) => ({ ...prev, tab: item.value }),
@@ -453,40 +429,51 @@ function Financeiro() {
             <>
               {tab === "balanco" && (
                 <>
-                  <CustosBalanco
-                    aeronaveId={aeronave?.aeronave_id ?? ""}
-                    meses={months}
-                    money={money}
-                    hidden={hidden}
-                    onSelectMonth={(mes) => setMonths([mes])}
-                  />
-                  <section className="sf-panel" aria-label="Indicadores de viagens e combustível">
-                    <SectionTitle title="Viagens e combustível" caption="Custos rateados e ticket médio por lançamento" />
-                    <div className="sf-stat-grid">
-                      <Metric label="Custo de viagem" value={money(indicadoresPeriodo.viagens.totalCentavos)} hint={`${indicadoresPeriodo.viagens.quantidade} lançamento(s)`} />
-                      <Metric label="Ticket médio · viagem" value={indicadoresPeriodo.viagens.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.viagens.ticketMedioCentavos)} hint="Sua parcela ÷ lançamentos únicos" />
-                      <Metric label="Custo de combustível" value={money(indicadoresPeriodo.combustivel.totalCentavos)} hint={`${indicadoresPeriodo.combustivel.quantidade} abastecimento(s)`} />
-                      <Metric label="Ticket médio · combustível" value={indicadoresPeriodo.combustivel.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.combustivel.ticketMedioCentavos)} hint="Sua parcela ÷ abastecimentos únicos" />
-                    </div>
-                  </section>
-                  {balance.data?.conciliacao && (
-                    <section className="sf-panel" aria-label="Conciliação financeira pessoal">
-                      <SectionTitle title="Sua posição no fechamento" caption="Mesmo motor de conciliação do Financeiro Share · preliminar" />
-                      <div className="sf-stat-grid">
-                        <Metric label="Despesas devidas" value={money(balance.data.conciliacao.devidoCentavos)} hint="Seu rateio no período" />
-                        <Metric label="Pagamentos pessoais" value={money(balance.data.conciliacao.pagoPessoalCentavos)} hint="Pagamentos próprios confirmados" />
-                        <Metric label="Saldo pessoal" value={money(balance.data.conciliacao.saldoPessoalCentavos)} hint="Pagamentos próprios menos despesas" />
-                        {balance.data.conciliacao.posicaoHoldingCentavos !== null && (
-                          <Metric label="Posição da holding" value={money(balance.data.conciliacao.posicaoHoldingCentavos)} hint="Inclui aportes identificados" />
-                        )}
-                      </div>
-                      {balance.data.conciliacao.avisos.length > 0 && (
-                        <p className="mt-3 text-xs text-muted-foreground">
-                          Há pendências de conciliação; confira o fechamento com a Share Brasil antes de realizar acertos.
-                        </p>
+                  <section className="sf-balance-position" aria-label="Posição financeira da cota">
+                    <SectionTitle
+                      title={balance.data?.conciliacao ? "Sua posição no fechamento" : "Seu rateio no período"}
+                      caption={balance.data?.conciliacao
+                        ? "Conciliação pessoal preliminar do Financeiro Share Brasil"
+                        : "Valores da sua cota, conforme os lançamentos do período"}
+                    />
+                    <div className="sf-stat-grid sf-balance-stats">
+                      <Metric
+                        label={balance.data?.conciliacao ? "Despesas devidas" : "Sua parte nas despesas"}
+                        value={money(balance.data?.conciliacao?.devidoCentavos ??
+                          sum(aircraftBalanceRows, (row) => row.valor_rateado_centavos))}
+                        hint="Rateios da competência selecionada"
+                      />
+                      <Metric
+                        label={balance.data?.conciliacao ? "Pagamentos pessoais" : "Parcela quitada"}
+                        value={money(balance.data?.conciliacao?.pagoPessoalCentavos ??
+                          sum(aircraftBalanceRows, (row) => row.valor_pago_real_centavos))}
+                        hint={balance.data?.conciliacao
+                          ? "Pagamentos próprios confirmados"
+                          : "Valores quitados dos lançamentos"}
+                      />
+                      <Metric
+                        label={balance.data?.conciliacao ? "Saldo pessoal" : "Em aberto nos rateios"}
+                        value={money(balance.data?.conciliacao?.saldoPessoalCentavos ??
+                          sum(aircraftBalanceRows, restante))}
+                        hint={balance.data?.conciliacao
+                          ? "Pagamentos pessoais menos despesas"
+                          : "Valores ainda não quitados"}
+                      />
+                      {balance.data?.conciliacao?.posicaoHoldingCentavos != null && (
+                        <Metric
+                          label="Posição da holding"
+                          value={money(balance.data.conciliacao.posicaoHoldingCentavos)}
+                          hint="Inclui aportes identificados"
+                        />
                       )}
-                    </section>
-                  )}
+                    </div>
+                    {balance.data?.conciliacao?.avisos.length ? (
+                      <p className="sf-balance-notice">
+                        Há pendências de conciliação neste período. Consulte o fechamento
+                        com a Share Brasil antes de realizar acertos.
+                      </p>
+                    ) : null}
+                  </section>
                   <section className="sf-panel">
                     <SectionTitle
                       title="Entre cotistas"
@@ -556,7 +543,16 @@ function Financeiro() {
 
               {tab === "graficos" && (
                 <>
-                  <div className="sf-stat-grid sf-analysis-stats">
+                  <CustosBalanco
+                    aeronaveId={aeronave?.aeronave_id ?? ""}
+                    meses={months}
+                    money={money}
+                    hidden={hidden}
+                    onSelectMonth={(mes) => setMonths([mes])}
+                  />
+                  <section className="sf-analysis-indicators" aria-label="Indicadores financeiros de análise">
+                    <SectionTitle title="Indicadores do período" caption="Médias e tickets de custos atribuídos à sua cota" />
+                    <div className="sf-stat-grid sf-analysis-stats">
                     <Metric
                       label="Média por mês"
                       value={money(analysisTotal / months.length)}
@@ -577,29 +573,10 @@ function Financeiro() {
                       value={indicadoresPeriodo.combustivel.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.combustivel.ticketMedioCentavos)}
                       hint={`${indicadoresPeriodo.combustivel.quantidade} abastecimentos`}
                     />
-                  </div>
-                  <div className="sf-analysis-grid">
-                    <section className="sf-panel">
-                      <SectionTitle
-                        title="Evolução de custos"
-                        caption="Histórico e períodos comparados"
-                        aside={
-                          <div className="sf-chart-legend">
-                            <span>
-                              <i />
-                              Rateado
-                            </span>
-                            <span>
-                              <i />
-                              Pago
-                            </span>
-                          </div>
-                        }
-                      />
-                      <CostChart series={series} hidden={hidden} />
-                    </section>
-                    <section className="sf-panel">
-                      <SectionTitle title="Por categoria" caption={periodLabel(months)} />
+                    </div>
+                  </section>
+                  <section className="sf-panel sf-category-analysis">
+                    <SectionTitle title="Gastos por categoria" caption="Classificação detalhada das despesas atribuídas à sua cota" />
                       <div className="sf-category-list">
                         {categories.length ? (
                           categories.map(([name, value], index) => (
@@ -631,8 +608,7 @@ function Financeiro() {
                           />
                         )}
                       </div>
-                    </section>
-                  </div>
+                  </section>
                 </>
               )}
 
@@ -756,19 +732,9 @@ function Financeiro() {
                         />
                       )}
                     </div>
-                  ) : tab === "visao" ? (
-                    <ExpenseTable
-                      rows={orderedExpenses.slice(0, visible)}
-                      money={money}
-                      onSelect={setSelected}
-                      requests={requests}
-                    />
                   ) : (
-                    <ExpenseList
-                      rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(
-                        0,
-                        visible,
-                      )}
+                    <ExpenseTable
+                      rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(0, visible)}
                       money={money}
                       onSelect={setSelected}
                       requests={tab === "balanco" ? new Set<string>() : requests}
@@ -1215,47 +1181,88 @@ function ExpenseTable({
   money,
   onSelect,
   requests,
+  balance = false,
 }: {
   rows: (Despesa | LancamentoBalanco)[];
   money: (value: unknown) => string;
   onSelect: (row: Despesa | LancamentoBalanco) => void;
   requests: Set<string>;
+  balance?: boolean;
 }) {
   if (!rows.length) return <EmptyState title="Nenhum lançamento encontrado" />;
   return (
-    <div className="sf-table-wrap">
-      <table className="sf-data-table">
-        <caption className="sf-sr-only">Seus lançamentos do período</caption>
+    <div className="sf-erp-table-scroll" role="region" aria-label={balance ? "Tabela de rateios do balanço" : "Tabela de lançamentos da cota"} tabIndex={0}>
+      <table className="sf-erp-table">
+        <caption className="sf-sr-only">
+          {balance ? "Detalhamento dos rateios da aeronave" : "Lançamentos da sua cota no período"}
+        </caption>
+        <colgroup>
+          <col style={{ width: 102 }} />
+          <col style={{ width: "26%" }} />
+          <col style={{ width: "15%" }} />
+          <col style={{ width: "16%" }} />
+          <col style={{ width: 118 }} />
+          <col style={{ width: 118 }} />
+          <col style={{ width: 118 }} />
+          <col style={{ width: 110 }} />
+          <col style={{ width: 52 }} />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">Emissão</th>
             <th scope="col">Descrição</th>
-            <th scope="col">Aeronave</th>
-            <th scope="col" className="sf-num">Seu rateio</th>
+            <th scope="col">Categoria</th>
+            <th scope="col">{balance ? "Fornecedor / responsável" : "Aeronave"}</th>
+            <th scope="col" className="sf-num">Rateio</th>
+            <th scope="col" className="sf-num">Pago</th>
             <th scope="col" className="sf-num">Em aberto</th>
-            <th scope="col">Status</th>
+            <th scope="col">Situação</th>
+            <th scope="col" className="sf-center">Ação</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((d) => (
             <tr key={d.id}>
-              <td>{data(d.data_emissao)}</td>
-              <td>
+              <td className="sf-erp-date sf-nowrap">{data(d.data_emissao)}</td>
+              <td className="sf-erp-desc">
                 <button
                   type="button"
-                  className="sf-data-row-button"
+                  title={titleOf(d)}
+                  className="sf-erp-link"
                   onClick={() => onSelect(d)}
                   aria-label={`Ver detalhes de ${titleOf(d)}`}
                 >
-                  <strong>{titleOf(d)}</strong>
-                  <small>{d.categoria_nome || "Outros"}</small>
+                  {titleOf(d)}
                 </button>
               </td>
-              <td>{"matricula_registro" in d ? String(d.matricula_registro || "—") : "—"}</td>
+              <td className="sf-erp-category" title={d.categoria_nome || "Sem categoria cadastrada"}>
+                <span>{d.categoria_nome || "—"}</span>
+              </td>
+              <td className="sf-erp-source" title={balance && "fornecedor" in d
+                ? `${d.fornecedor || "—"} · ${d.pago_por || "Não informado"}`
+                : String(d.matricula_registro || "—")}>
+                {balance && "fornecedor" in d ? (
+                  <>
+                    <strong>{d.fornecedor || "—"}</strong>
+                    <small>{d.pago_por || (d.pago_diretamente ? "Pagamento direto" : "Responsável não informado")}</small>
+                  </>
+                ) : (
+                  <strong>{d.matricula_registro || "—"}</strong>
+                )}
+              </td>
               <td className="sf-num">{money(d.valor_rateado_centavos)}</td>
+              <td className="sf-num sf-erp-paid">{money(d.valor_pago_real_centavos)}</td>
               <td className="sf-num">{restante(d) > 0 ? money(restante(d)) : "—"}</td>
               <td>
                 <Badge status={d.status} sent={!pago(d.status) && requests.has(d.id)} />
+              </td>
+              <td className="sf-center">
+                <button
+                  className="sf-erp-action"
+                  type="button"
+                  aria-label={`Abrir detalhes de ${titleOf(d)}`}
+                  onClick={() => onSelect(d)}
+                ><Eye size={15} aria-hidden="true" /></button>
               </td>
             </tr>
           ))}
@@ -1405,113 +1412,6 @@ function FuelCard({
         )}
       </div>
     </article>
-  );
-}
-
-function CostChart({
-  series,
-  hidden,
-}: {
-  series: { month: string; label: string; total: number; paid: number }[];
-  hidden: boolean;
-}) {
-  const id = useId().replace(/:/g, "");
-  if (hidden)
-    return (
-      <div className="sf-chart-hidden">
-        <EyeOff size={24} />
-        <p>Os valores do gráfico estão ocultos.</p>
-      </div>
-    );
-  if (!series.some((s) => s.total || s.paid))
-    return <EmptyState title="Sem dados para o gráfico" />;
-  return (
-    <div className="sf-chart">
-      <div
-        className="sf-chart-canvas"
-        role="img"
-        aria-label="Evolução dos valores rateados e pagos por mês"
-      >
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={series} margin={{ top: 12, right: 18, bottom: 0, left: -8 }}>
-            <defs>
-              <linearGradient id={`sf-area-${id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#297b68" stopOpacity={0.14} />
-                <stop offset="100%" stopColor="#297b68" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid stroke="#ffffff18" vertical={false} strokeDasharray="3 5" />
-            <XAxis
-              dataKey="label"
-              tick={{ fontSize: 11, fill: "#99a8b5" }}
-              axisLine={false}
-              tickLine={false}
-              minTickGap={28}
-              tickMargin={12}
-            />
-            <YAxis
-              tick={{ fontSize: 10, fill: "#99a8b5" }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(v: number) => compactoCentavos(v).replace("R$", "")}
-              width={57}
-            />
-            <Tooltip
-              contentStyle={{
-                background: "#182129",
-                color: "#edf1f5",
-                border: "1px solid #ffffff18",
-                borderRadius: 14,
-                boxShadow: "0 8px 30px #18283012",
-                fontSize: 12,
-              }}
-              formatter={(value) => centavos(n(value))}
-            />
-            <Area
-              type="monotone"
-              dataKey="total"
-              name="Rateado"
-              stroke="#297b68"
-              strokeWidth={2.5}
-              fill={`url(#sf-area-${id})`}
-              isAnimationActive={false}
-            />
-            <Area
-              type="monotone"
-              dataKey="paid"
-              name="Pago"
-              stroke="#9ca9bc"
-              strokeWidth={1.8}
-              strokeDasharray="4 4"
-              fill="transparent"
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-      <details className="sf-chart-data">
-        <summary>Consultar valores do gráfico</summary>
-        <table>
-          <caption>Histórico mensal</caption>
-          <thead>
-            <tr>
-              <th>Mês</th>
-              <th>Rateado</th>
-              <th>Pago</th>
-            </tr>
-          </thead>
-          <tbody>
-            {series.map((s) => (
-              <tr key={s.month}>
-                <td>{s.label}</td>
-                <td>{centavos(s.total)}</td>
-                <td>{centavos(s.paid)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
-    </div>
   );
 }
 

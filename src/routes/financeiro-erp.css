@@ -1,0 +1,568 @@
+/*
+ * Financeiro do Cliente — aparência de ERP, sem superfícies promocionais.
+ * Aplicado DEPOIS dos estilos legados pela própria rota, com escopo sf-erp.
+ * Valores, classificação e regras financeiras não são modificados pelo tema.
+ */
+.sf.sf-erp {
+  --sf-green: #3e9bd8;
+  --sf-line: #ffffff16;
+  --sf-muted: #9aaebb;
+  --sf-ink: #e6eef5;
+  --sf-erp-panel: #15232e;
+  --sf-erp-strong: #eaf1f7;
+  --sf-erp-border: #30404d;
+  --sf-erp-bg: #0d1922;
+  border: 1px solid #263844;
+  border-radius: 12px;
+  background: var(--sf-erp-bg);
+  color: var(--sf-ink);
+  box-shadow: none;
+}
+.sf.sf-erp .sf-page {
+  max-width: none;
+  padding: 16px clamp(12px, 2%, 26px) 24px;
+}
+.sf.sf-erp .sf-header {
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.sf.sf-erp .sf-header h1 {
+  font-size: clamp(21px, 2.2vw, 29px);
+  line-height: 1.15;
+  font-weight: 650;
+  margin: 0 0 3px;
+  letter-spacing: -.035em;
+}
+.sf.sf-erp .sf-title-aircraft {
+  display: inline-block;
+  margin: 0 0 0 9px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  vertical-align: middle;
+}
+.sf.sf-erp .sf-header p {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.sf.sf-erp .sf-header h1 > span {
+  color: #449bcd;
+}
+.sf.sf-erp .sf-header-actions {
+  gap: 6px;
+  padding-top: 0;
+}
+.sf.sf-erp .sf-header-actions .sf-icon-button,
+.sf.sf-erp .sf-header-actions .sf-button {
+  height: 34px;
+  min-height: 34px;
+  width: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--sf-erp-border);
+  border-radius: 7px;
+  background: #1b2b37;
+  color: #d5e3ed;
+  font-size: 11px !important;
+  box-shadow: none;
+}
+.sf.sf-erp .sf-header-actions .sf-icon-button {
+  width: 34px;
+  padding: 0;
+}
+.sf.sf-erp .sf-navigation {
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.sf.sf-erp .sf-nav-tabs {
+  gap: 2px;
+  padding: 3px;
+  background: #111f28;
+  border: 1px solid var(--sf-erp-border);
+  border-radius: 8px;
+}
+.sf.sf-erp .sf-nav-tab {
+  padding: 7px 11px;
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #a3b5c2;
+  font-size: 11px;
+  box-shadow: none;
+}
+.sf.sf-erp .sf-nav-tab:hover:not(.is-active) {
+  background: #1d303d;
+  color: #e4eef6;
+}
+.sf.sf-erp .sf-nav-tab.is-active {
+  background: #243f52;
+  border-color: #4887b1;
+  color: #edf7ff;
+  box-shadow: none;
+}
+.sf.sf-erp .sf-period {
+  border-radius: 7px;
+  font-size: 11px;
+}
+.sf.sf-erp .sf-content {
+  gap: 11px;
+  animation: none;
+}
+.sf.sf-erp .sf-panel,
+.sf.sf-erp .sf-owner,
+.sf.sf-erp .sf-fuel-card,
+.sf.sf-erp .sf-chart-data,
+.sf.sf-erp .sf-table-heading,
+.sf.sf-erp .sf-expense-row,
+.sf.sf-erp .sf-ledger-footer {
+  background: var(--sf-erp-panel);
+  border: 1px solid var(--sf-erp-border);
+  border-radius: 9px;
+  box-shadow: none;
+  color: var(--sf-ink);
+}
+.sf.sf-erp .sf-balance-position,
+.sf.sf-erp .sf-analysis-indicators {
+  padding: 12px;
+  border: 1px solid var(--sf-erp-border);
+  border-radius: 9px;
+  background: var(--sf-erp-panel);
+}
+.sf.sf-erp .sf-balance-position > .sf-section-heading,
+.sf.sf-erp .sf-analysis-indicators > .sf-section-heading {
+  padding: 0 0 10px;
+}
+.sf.sf-erp .sf-section-heading {
+  padding: 12px 14px 10px;
+  margin: 0;
+  gap: 8px;
+}
+.sf.sf-erp .sf-section-heading h2 {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.sf.sf-erp .sf-section-heading p {
+  font-size: 10px;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.sf.sf-erp .sf-counter {
+  border-radius: 5px;
+  font-size: 10px;
+  padding: 3px 7px;
+}
+.sf.sf-erp .sf-stat-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.sf.sf-erp .sf-balance-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sf.sf-erp .sf-balance-stats:has(> :nth-child(4)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sf.sf-erp .sf-stat {
+  padding: 11px 12px;
+  min-height: 86px;
+  border-radius: 8px;
+  gap: 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.sf.sf-erp .sf-stat:last-child {
+  grid-column: auto;
+  display: flex;
+  text-align: left;
+}
+.sf.sf-erp .sf-stat:last-child strong {
+  grid-column: auto;
+  grid-row: auto;
+  text-align: left;
+}
+.sf.sf-erp .sf-stat > span {
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--sf-muted);
+}
+.sf.sf-erp .sf-stat strong,
+.sf.sf-erp .sf-stat:last-child strong {
+  font-size: clamp(17px, 1.8vw, 22px);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  color: var(--sf-erp-strong);
+}
+.sf.sf-erp .sf-stat small {
+  font-size: 9px;
+  line-height: 1.25;
+  color: var(--sf-muted);
+}
+.sf.sf-erp .sf-balance-notice {
+  font-size: 10px;
+  color: #c0d6e8;
+  padding-top: 9px;
+  line-height: 1.45;
+}
+.sf.sf-erp .sf-owners {
+  padding: 0 12px 12px;
+  gap: 9px;
+}
+.sf.sf-erp .sf-owner {
+  padding: 12px;
+  border-radius: 8px;
+}
+.sf.sf-erp .sf-avatar {
+  width: 29px;
+  height: 29px;
+  border-radius: 7px;
+  background: #233c4d;
+  color: #b1dbf5;
+}
+.sf.sf-erp .sf-owner-heading {
+  gap: 8px;
+}
+.sf.sf-erp .sf-owner-values {
+  margin-top: 11px;
+  gap: 8px;
+}
+.sf.sf-erp .sf-owner-values strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.sf.sf-erp .sf-owner-foot {
+  font-size: 10px;
+  margin-top: 7px;
+}
+.sf.sf-erp .sf-you {
+  background: #1e4054;
+  color: #bce3ff;
+}
+.sf.sf-erp .sf-progress i {
+  background: #378fc3;
+  box-shadow: none;
+}
+.sf.sf-erp .sf-category-analysis {
+  padding-bottom: 8px;
+}
+.sf.sf-erp .sf-category-list {
+  padding: 0 14px 9px;
+}
+.sf.sf-erp .sf-category {
+  padding: 8px 0;
+}
+.sf.sf-erp .sf-category .sf-progress i {
+  background: #3e99ca;
+}
+.sf.sf-erp .sf-toolbar {
+  gap: 7px;
+  padding: 0 12px 9px;
+}
+.sf.sf-erp .sf-search {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: #1b2d3a;
+  border: 1px solid var(--sf-erp-border);
+  color: #adc0ce;
+}
+.sf.sf-erp .sf-search input {
+  padding: 6px 0;
+  line-height: 1.4;
+  font-size: 12px;
+  letter-spacing: normal;
+  background: transparent;
+}
+.sf.sf-erp .sf-toolbar > .sf-button {
+  min-height: 34px;
+  padding: 6px 10px;
+  background: #1b2d3a;
+  border: 1px solid var(--sf-erp-border);
+  border-radius: 7px;
+  font-size: 11px !important;
+}
+.sf.sf-erp .sf-active-filters {
+  padding: 0 12px 9px;
+  font-size: 10px;
+}
+.sf.sf-erp .sf-panel-link {
+  min-height: 35px;
+  border-radius: 0 0 8px 8px;
+  background: #172735;
+  border: 0;
+  border-top: 1px solid var(--sf-erp-border);
+  color: #b5dcf5 !important;
+}
+.sf.sf-erp .sf-ledger-footer {
+  padding: 7px 12px;
+  border-radius: 0 0 8px 8px;
+  border-width: 1px 0 0;
+  font-size: 10px;
+}
+.sf.sf-erp .sf-ledger {
+  overflow: hidden;
+}
+.sf.sf-erp .sf-erp-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-color: #496173 #14202b;
+  scrollbar-width: thin;
+  outline-offset: -2px;
+}
+.sf.sf-erp .sf-erp-table-scroll:focus-visible {
+  outline: 2px solid #4da6da;
+}
+.sf.sf-erp .sf-erp-table {
+  width: 100%;
+  min-width: 1040px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--sf-erp-panel);
+  font-size: 11px;
+  line-height: 1.25;
+}
+.sf.sf-erp .sf-erp-table th,
+.sf.sf-erp .sf-erp-table td {
+  padding: 7px 9px;
+  height: 37px;
+  vertical-align: middle;
+  border-bottom: 1px solid #ffffff0c;
+  color: #d4e0e9;
+}
+.sf.sf-erp .sf-erp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 32px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  background: #213949;
+  border-top: 1px solid #355269;
+  border-bottom: 1px solid #40596c;
+  color: #d5e5f0;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sf.sf-erp .sf-erp-table tbody tr {
+  background: #15232e;
+}
+.sf.sf-erp .sf-erp-table tbody tr:nth-child(even) {
+  background: #192b37;
+}
+.sf.sf-erp .sf-erp-table tbody tr:hover {
+  background: #263f50;
+}
+.sf.sf-erp .sf-erp-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sf.sf-erp .sf-erp-table .sf-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sf.sf-erp .sf-erp-date {
+  font-variant-numeric: tabular-nums;
+}
+.sf.sf-erp .sf-erp-desc,
+.sf.sf-erp .sf-erp-category,
+.sf.sf-erp .sf-erp-source {
+  overflow: hidden;
+}
+.sf.sf-erp .sf-erp-link {
+  display: block;
+  width: 100%;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: #b5ddf7;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sf.sf-erp .sf-erp-link:hover {
+  color: #e7f4ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sf.sf-erp .sf-erp-category > span,
+.sf.sf-erp .sf-erp-source > strong,
+.sf.sf-erp .sf-erp-source > small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf.sf-erp .sf-erp-source strong {
+  font-size: 11px;
+  font-weight: 550;
+}
+.sf.sf-erp .sf-erp-source small {
+  font-size: 9px;
+  margin-top: 2px;
+  color: #9aafbf;
+}
+.sf.sf-erp .sf-erp-paid {
+  color: #a7d8bd;
+}
+.sf.sf-erp .sf-erp-table .sf-center {
+  text-align: center;
+}
+.sf.sf-erp .sf-erp-action {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border-radius: 5px;
+  background: #243a49;
+  border: 1px solid #354e5f;
+  color: #bed2e1;
+}
+.sf.sf-erp .sf-erp-action:hover {
+  background: #36556b;
+}
+.sf.sf-erp .sf-badge {
+  border-radius: 5px;
+  padding: 4px 6px;
+  min-height: 22px;
+  font-size: 9px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.sf.sf-erp .sf-badge.is-paid {
+  background: #1d3932;
+  color: #a0dac3;
+}
+.sf.sf-erp .sf-badge.is-pending {
+  background: #383326;
+  color: #e1bf86;
+}
+.sf.sf-erp .sf-badge.is-sent {
+  background: #203a50;
+  color: #b9d8f3;
+}
+.sf.sf-erp .sf-fuel-list {
+  padding: 0 12px 11px;
+  gap: 8px;
+}
+.sf.sf-erp .sf-fuel-card {
+  padding: 11px 12px;
+  border-radius: 8px;
+}
+.sf.sf-erp .sf-fuel-heading .sf-icon-tile {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: #b2daef;
+  background: #213a4c;
+}
+.sf.sf-erp .sf-fuel-metrics {
+  margin-top: 7px;
+  gap: 8px;
+}
+.sf.sf-erp .custos-portal {
+  --cp-accent: #398fc4;
+  --cp-surface: var(--sf-erp-panel);
+  --cp-border: var(--sf-erp-border);
+  color: var(--sf-ink);
+  font-size: 11px;
+}
+.sf.sf-erp .custos-portal .cp-panel {
+  padding: 12px;
+  background: var(--sf-erp-panel);
+  border: 1px solid var(--sf-erp-border);
+  border-radius: 9px;
+  box-shadow: none;
+}
+.sf.sf-erp .custos-portal .cp-metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.sf.sf-erp .custos-portal .cp-metric > strong {
+  margin: 6px 0 4px;
+  color: var(--sf-erp-strong);
+  font-size: clamp(16px, 1.6vw, 21px);
+  font-weight: 700;
+}
+.sf.sf-erp .custos-portal .cp-metric > span {
+  font-size: 9px;
+  color: #9cb4c4;
+}
+.sf.sf-erp .custos-portal .cp-metric > small {
+  color: #92a7b6;
+  font-size: 9px;
+  line-height: 1.25;
+}
+.sf.sf-erp .custos-portal .cp-charts {
+  gap: 9px;
+}
+.sf.sf-erp .custos-portal .cp-chart,
+.sf.sf-erp .custos-portal .cp-distribution {
+  margin-top: 8px;
+}
+@media (max-width: 1250px) {
+  .sf.sf-erp .custos-portal .cp-metrics {
+    grid-template-columns: repeat(3, minmax(0,1fr));
+  }
+  .sf.sf-erp .sf-stat-grid {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+  .sf.sf-erp .sf-balance-stats,
+  .sf.sf-erp .sf-balance-stats:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+}
+@media (max-width: 720px) {
+  .sf.sf-erp { border-radius: 9px; }
+  .sf.sf-erp .sf-page { padding: 11px 9px 18px; }
+  .sf.sf-erp .sf-header { gap: 9px; align-items: flex-start; }
+  .sf.sf-erp .sf-header h1 { font-size: 21px; }
+  .sf.sf-erp .sf-header-actions { padding: 0; }
+  .sf.sf-erp .sf-navigation { gap: 8px; }
+  .sf.sf-erp .sf-nav-tabs { max-width: 100%; overflow-x: auto; }
+  .sf.sf-erp .sf-nav-tab { padding: 7px 9px; font-size: 10px; }
+  .sf.sf-erp .sf-stat-grid,
+  .sf.sf-erp .sf-balance-stats,
+  .sf.sf-erp .sf-balance-stats:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 7px;
+  }
+  .sf.sf-erp .sf-stat:last-child {
+    grid-column: auto;
+  }
+  .sf.sf-erp .sf-stat { min-height: 82px; padding: 10px; }
+  .sf.sf-erp .sf-stat strong { font-size: 17px; }
+  .sf.sf-erp .sf-owners { grid-template-columns: 1fr; }
+  .sf.sf-erp .sf-toolbar { flex-wrap: wrap; }
+  .sf.sf-erp .sf-search { min-width: 200px; }
+  .sf.sf-erp .custos-portal .cp-metrics {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@media print {
+  .sf.sf-erp { color-scheme: light !important; background: white !important; }
+  .sf.sf-erp .sf-erp-table,
+  .sf.sf-erp .sf-erp-table thead th,
+  .sf.sf-erp .sf-erp-table tbody tr,
+  .sf.sf-erp .sf-erp-table td,
+  .sf.sf-erp .sf-panel,
+  .sf.sf-erp .sf-owner,
+  .sf.sf-erp .sf-stat {
+    background: #fff !important;
+    color: #1f2937 !important;
+    border-color: #d6dce2 !important;
+    box-shadow: none !important;
+  }
+  .sf.sf-erp .sf-erp-link { color: #1e4e6e !important; }
+  .sf.sf-erp .sf-erp-table thead th { background: #e6edf3 !important; }
+  .sf.sf-erp .sf-badge { print-color-adjust: exact; }
+}

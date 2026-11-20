@@ -22,5 +22,7 @@ jobs:
         run: npm ci
       - name: Testar contratos e cálculos
         run: npm test
+      - name: Verificar tipos TypeScript
+        run: npx tsc --noEmit --pretty false
       - name: Compilar portal
         run: npm run build
