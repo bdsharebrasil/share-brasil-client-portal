@@ -183,7 +183,7 @@ describe("Custos reais do portal", () => {
       target: { value: "SBSI" },
     });
     await screen.findByText("Estimativa do voo completo");
-    expect(screen.getByText(centavos(30000))).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*300,00/)).toBeInTheDocument();
     const chamada = vi.mocked(api).mock.calls.find(([path]) => path === "simulador/voo")!;
     const payload = JSON.parse(chamada[1]!.body as string);
     expect(payload).toMatchObject({
