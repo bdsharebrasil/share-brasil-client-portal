@@ -39,7 +39,7 @@ export function SimuladorCustosVoo({ CampoAerodromo }: { CampoAerodromo: CampoRo
           destino: destino!.code,
           ida_e_volta: true,
           dias_fora: 0,
-          // Sem incluir_estrutura e sem horas_ano: custo de uma viagem real,
+          // Sem custos de estrutura ou horas anuais: custo da viagem real,
           // não rateio hipotético de custos administrativos do ano.
         }),
         signal,
