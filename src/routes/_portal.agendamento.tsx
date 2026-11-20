@@ -315,7 +315,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       onSubmit={enviar}
       className="agendamento-form mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
-      <div className="agendamento-formulario min-w-0 space-y-5 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
+      <div className="agendamento-formulario min-w-0 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
         <div className="agendamento-rota relative grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-[13px]">
           <AerodromoInput
             label="Saindo de"
@@ -465,7 +465,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
             <span className="font-display text-3xl font-semibold">{destino || "----"}</span>
           </div>
         </div>
-        <div className="agendamento-resumo-corpo space-y-5 px-5 pb-5 pt-3">
+        <div className="agendamento-resumo-corpo px-5 pb-5 pt-3">
           <p className="eyebrow">Resumo da solicitação</p>
           <dl className="space-y-2.5 text-sm">
             {[
