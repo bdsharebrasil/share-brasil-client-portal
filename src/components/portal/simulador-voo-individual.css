@@ -1,0 +1,235 @@
+/* Simulação de um voo específico, sem distribuição de estrutura fixa anual. */
+.simulador-voo-individual {
+  --svi-border: var(--border);
+  --svi-panel: var(--surface);
+  color: var(--foreground);
+  width: 100%;
+  max-width: 1260px;
+  margin: 0 auto;
+  font-size: 13px;
+}
+.simulador-voo-individual .svi-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.simulador-voo-individual .svi-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: .10em;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 700;
+  margin: 0 0 5px;
+}
+.simulador-voo-individual h2 {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+  margin: 0 0 5px;
+}
+.simulador-voo-individual .svi-header p:last-child {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.55;
+  max-width: 660px;
+}
+.simulador-voo-individual .svi-route-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--svi-border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.simulador-voo-individual .svi-grid {
+  display: grid;
+  grid-template-columns: minmax(290px, .9fr) minmax(0, 1.1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+.simulador-voo-individual .svi-panel {
+  min-width: 0;
+  background: var(--svi-panel);
+  border: 1px solid var(--svi-border);
+  border-radius: 10px;
+  padding: 16px;
+}
+.simulador-voo-individual .svi-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.simulador-voo-individual .svi-inputs label {
+  font-size: 11px;
+}
+.simulador-voo-individual .svi-swap {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  align-self: center;
+  border: 1px solid var(--svi-border);
+  border-radius: 50%;
+  color: var(--foreground);
+  background: var(--surface-2);
+}
+.simulador-voo-individual .svi-swap:disabled { opacity: .4; }
+.simulador-voo-individual .svi-swap:not(:disabled):hover { color: var(--primary); }
+.simulador-voo-individual .svi-explanation {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 18px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.simulador-voo-individual .svi-explanation svg { flex: 0 0 auto; margin-top: 1px; }
+.simulador-voo-individual .svi-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--svi-border);
+  border-radius: 6px;
+  margin-top: 14px;
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.simulador-voo-individual .svi-refresh:disabled { opacity: .4; }
+.simulador-voo-individual .svi-empty {
+  min-height: 218px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  color: var(--muted-foreground);
+}
+.simulador-voo-individual h3 {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--foreground);
+}
+.simulador-voo-individual .svi-empty p {
+  max-width: 350px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.simulador-voo-individual .svi-spin { animation: svi-rotate 900ms linear infinite; }
+@keyframes svi-rotate { to { transform: rotate(360deg); } }
+.simulador-voo-individual .svi-estimate-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.simulador-voo-individual .svi-pill {
+  padding: 3px 7px;
+  border-radius: 5px;
+  color: var(--foreground);
+  background: var(--surface-2);
+  font-size: 10px;
+}
+.simulador-voo-individual .svi-partial {
+  background: color-mix(in srgb, var(--destructive) 10%, transparent);
+}
+.simulador-voo-individual .svi-amount {
+  display: block;
+  margin: 7px 0 2px;
+  font-size: clamp(25px, 3vw, 36px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.simulador-voo-individual .svi-muted {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.simulador-voo-individual .svi-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.simulador-voo-individual .svi-facts > div {
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+.simulador-voo-individual .svi-facts small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.simulador-voo-individual .svi-facts strong {
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.simulador-voo-individual .svi-costs {
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid var(--svi-border);
+}
+.simulador-voo-individual .svi-costs dl { margin-top: 8px; }
+.simulador-voo-individual .svi-costs dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 11px;
+  border-bottom: 1px solid var(--svi-border);
+}
+.simulador-voo-individual .svi-costs dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+}
+.simulador-voo-individual .svi-costs dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.simulador-voo-individual .svi-warning {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--foreground);
+  padding: 9px;
+  background: var(--surface-2);
+  border-left: 2px solid var(--destructive);
+  margin-top: 9px;
+}
+.simulador-voo-individual .svi-disclaimer {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  margin-top: 13px;
+}
+@media(max-width: 850px){
+  .simulador-voo-individual .svi-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media(max-width: 520px){
+  .simulador-voo-individual .svi-panel { padding: 12px; }
+  .simulador-voo-individual h2 { font-size: 18px; }
+}
+@media(prefers-reduced-motion:reduce){
+  .simulador-voo-individual .svi-spin { animation: none; }
+}
