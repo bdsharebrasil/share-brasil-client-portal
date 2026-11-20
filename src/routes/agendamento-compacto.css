@@ -1,0 +1,227 @@
+/*
+ * Agendamento do Portal — densidade ERP responsiva.
+ * Calendário, formulário e resumo do voo têm escala compacta, sem
+ * alterar o calendário de outras páginas.
+ */
+.agendamento-page .agendamento-conteudo {
+  padding-top: 10px;
+  padding-bottom: 14px;
+}
+.agendamento-page .agendamento-form {
+  max-width: 1320px;
+  gap: 12px;
+  align-items: start;
+}
+.agendamento-page .agendamento-formulario {
+  padding: 14px;
+  border-radius: 12px;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.agendamento-page .agendamento-rota {
+  gap: 10px;
+}
+.agendamento-page .agendamento-rota [role="combobox"],
+.agendamento-page .agendamento-rota input {
+  min-height: 40px;
+}
+.agendamento-page .agendamento-rota button[aria-label="Inverter origem e destino"] {
+  width: 30px;
+  height: 30px;
+  box-shadow: none;
+}
+.agendamento-page .agendamento-calendario > div:first-child {
+  margin-bottom: 5px;
+}
+.agendamento-page .agendamento-calendario > div:last-child {
+  margin-top: 5px;
+  font-size: 10px;
+  gap: 5px;
+}
+.agendamento-page .agendamento-grade {
+  padding: 7px 10px 10px;
+  border-radius: 9px;
+  margin-inline: 0;
+}
+.agendamento-page .agendamento-mes-cabecalho {
+  margin-bottom: 7px;
+  gap: 8px;
+}
+.agendamento-page .agendamento-mes-cabecalho p:first-child {
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 650;
+}
+.agendamento-page .agendamento-mes-cabecalho p + p {
+  font-size: 10px;
+  line-height: 1.2;
+}
+.agendamento-page .agendamento-navegacao {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+.agendamento-page .agendamento-grade .grid-cols-7 {
+  gap: 2px;
+  max-width: 362px;
+  margin-inline: auto;
+}
+.agendamento-page .agendamento-dia {
+  aspect-ratio: auto;
+  width: 100%;
+  height: 34px;
+  max-width: 40px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.agendamento-page .agendamento-dia[aria-pressed="true"] {
+  box-shadow: none;
+}
+.agendamento-page .agendamento-horarios {
+  gap: 9px;
+}
+.agendamento-page .agendamento-horarios .eyebrow {
+  text-align: left;
+  margin-bottom: 5px;
+}
+.agendamento-page .agendamento-horario-campo,
+.agendamento-page .agendamento-horarios > div > div:last-child {
+  width: 100%;
+  height: 39px;
+  margin-inline: 0;
+  padding-inline: 10px;
+  border-radius: 8px;
+}
+.agendamento-page .agendamento-horarios button {
+  width: 30px;
+  height: 30px;
+}
+.agendamento-page .agendamento-horario-campo input {
+  min-width: 0;
+}
+.agendamento-page .agendamento-observacoes .eyebrow {
+  margin-bottom: 4px;
+}
+.agendamento-page .agendamento-observacoes textarea {
+  min-height: 55px;
+  max-height: 80px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.agendamento-page .agendamento-resumo {
+  border-radius: 12px;
+  box-shadow: none;
+  top: 10px;
+}
+.agendamento-page .agendamento-resumo-foto {
+  height: 118px;
+}
+.agendamento-page .agendamento-resumo-foto > div:last-child {
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+}
+.agendamento-page .agendamento-resumo-foto .font-display {
+  font-size: 20px;
+  line-height: 1.1;
+}
+.agendamento-page .agendamento-resumo-corpo {
+  padding: 11px 14px 13px;
+  gap: 12px;
+}
+.agendamento-page .agendamento-resumo-corpo dl {
+  display: grid;
+  gap: 7px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+.agendamento-page .agendamento-resumo-corpo dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agendamento-page .agendamento-enviar {
+  height: 40px;
+  border-radius: 8px;
+  font-size: 12px;
+  gap: 10px;
+}
+.agendamento-page .agendamento-enviar > span {
+  width: 28px;
+  height: 28px;
+}
+.agendamento-page .agendamento-resumo-corpo > p:last-child {
+  font-size: 10px;
+  line-height: 1.35;
+}
+@media (min-width: 1024px) {
+  .agendamento-page .agendamento-form {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+  }
+}
+@media (min-width: 1240px) {
+  .agendamento-page .agendamento-formulario {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(225px, .9fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 15px;
+    row-gap: 10px;
+    align-content: start;
+  }
+  .agendamento-page .agendamento-rota {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .agendamento-page .agendamento-calendario {
+    grid-column: 1;
+    grid-row: 2 / 4;
+  }
+  .agendamento-page .agendamento-horarios {
+    grid-column: 2;
+    grid-row: 2;
+    grid-template-columns: 1fr;
+    align-content: start;
+  }
+  .agendamento-page .agendamento-observacoes {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+  }
+  .agendamento-page .agendamento-grade .grid-cols-7 {
+    max-width: none;
+  }
+  .agendamento-page .agendamento-dia {
+    height: 33px;
+  }
+}
+@media (max-width: 639px) {
+  .agendamento-page .agendamento-conteudo {
+    padding: 8px 10px 16px;
+  }
+  .agendamento-page .agendamento-formulario {
+    padding: 11px;
+    gap: 12px;
+  }
+  .agendamento-page .agendamento-grade {
+    padding: 8px;
+  }
+  .agendamento-page .agendamento-dia {
+    height: 39px;
+    max-width: none;
+    font-size: 12px;
+  }
+  .agendamento-page .agendamento-calendario > div:first-child {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .agendamento-page .agendamento-calendario > div:last-child {
+    flex-wrap: wrap;
+  }
+  .agendamento-page .agendamento-resumo-foto {
+    height: 102px;
+  }
+}
