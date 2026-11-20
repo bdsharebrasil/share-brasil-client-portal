@@ -246,16 +246,16 @@
 }
 
 /* Diário de Bordo — corrigir glider cinza-claro do seletor no dark. */
-.agendamento-page .diario-bordo .diario-bordo-controles {
+.diario-bordo .diario-bordo-controles {
   gap: 8px 12px;
   align-items: center;
 }
-.agendamento-page .diario-bordo .diario-bordo-controles .scroll-x {
+.diario-bordo .diario-bordo-controles .scroll-x {
   width: auto;
   flex: 0 1 420px;
   padding: 0;
 }
-.agendamento-page .diario-bordo .glass-radio {
+.diario-bordo .glass-radio {
   width: 100%;
   min-width: 0;
   padding: 3px;
@@ -264,7 +264,7 @@
   border-radius: 10px;
   box-shadow: none;
 }
-.agendamento-page .diario-bordo .glass-radio-glider {
+.diario-bordo .glass-radio-glider {
   inset: 3px auto 3px 3px;
   width: calc((100% - 6px) / var(--glass-count));
   border: 1px solid #365368;
@@ -273,8 +273,8 @@
   box-shadow: none;
   transition: transform 230ms ease;
 }
-.agendamento-page .diario-bordo .glass-radio button,
-.agendamento-page .diario-bordo .glass-radio button.is-active {
+.diario-bordo .glass-radio button,
+.diario-bordo .glass-radio button.is-active {
   min-height: 34px;
   padding: 7px 9px;
   border: 0;
@@ -285,21 +285,21 @@
   font-size: 12px;
   color: #a9b9c5;
 }
-.agendamento-page .diario-bordo .glass-radio button.is-active {
+.diario-bordo .glass-radio button.is-active {
   color: #edf6fc;
   font-weight: 650;
 }
-.agendamento-page .diario-bordo .glass-radio button:hover:not(.is-active) {
+.diario-bordo .glass-radio button:hover:not(.is-active) {
   color: #d3e8f7;
 }
-.agendamento-page .diario-bordo .diario-bordo-controles select {
+.diario-bordo .diario-bordo-controles select {
   min-height: 35px;
   border-radius: 7px;
   font-size: 12px;
   padding: 5px 9px;
 }
 @media (max-width: 600px) {
-  .agendamento-page .diario-bordo .diario-bordo-controles .scroll-x {
+  .diario-bordo .diario-bordo-controles .scroll-x {
     flex-basis: 100%;
   }
 }
