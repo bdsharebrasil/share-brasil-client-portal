@@ -13,7 +13,7 @@ import { AeronaveSelecionadaProvider } from "@/lib/aeronave-selecionada";
 import { api } from "@/lib/api";
 import { parseApiResponse } from "@/lib/api-schemas";
 import { centavos } from "@/lib/format";
-import type { CustosPortal, SimulacaoCustos } from "@/lib/custos-portal";
+import type { CustosPortal, EstimativaVooIndividual } from "@/lib/custos-portal";
 import type { ReactNode } from "react";
 
 vi.mock("@/lib/api", () => ({
@@ -58,40 +58,28 @@ const custos: CustosPortal = {
     nao_classificados_centavos: 0,
   },
 };
-const resultado: SimulacaoCustos = {
+const resultado: EstimativaVooIndividual = {
+  total_centavos: 30000,
   distancia_nm: 100,
   tempo_voo_minutos: 120,
   ida_e_volta: true,
-  projecao: {
-    curto_prazo_centavos: 15000,
-    medio_prazo_centavos: 10000,
-    longo_prazo_centavos: 5000,
-    total_alocado_centavos: 30000,
-    subtotal_conhecido_centavos: 30000,
-    custo_hora_centavos: 15000,
-    por_passageiro_centavos: 7500,
-    fixo_mensal_cotista_centavos: 10000,
-    completo: true,
-    dias: 1,
-    componentes: {
-      combustivel_centavos: 10000,
-      taxas_centavos: 2000,
-      viagem_centavos: 3000,
-    },
-    meses_base: ["2025-11", "2026-10"],
-    meses_observados: 12,
-    percentual_participacao: 60,
-    cotas_hipoteticas: null,
-    passageiros: 4,
-    pendencias: [],
-    fontes: {
-      fixos: "historico",
-      taxas: "cadastro_aeronave",
-      viagem: "media_por_dia_com_voo",
-      reservas: "reserva_historica_por_hora",
-    },
+  aviso: null,
+  modelo_estimativa: "voo_individual",
+  inclui_estrutura_fixa_mensal: false,
+  componentes: {
+    combustivel_centavos: 20000,
+    manutencao_reservas_centavos: 6000,
+    taxas_centavos: 4000,
+    pernoite_centavos: 0,
+  },
+  componentes_disponiveis: {
+    combustivel: true,
+    manutencao_reservas: true,
+    taxas: true,
+    pernoite: true,
   },
 };
+
 function Campo({
   label,
   value,
@@ -181,55 +169,41 @@ describe("Custos reais do portal", () => {
     );
   });
 
-  it("usa participação real e descarta o resultado quando as entradas mudam", async () => {
+  it("estima ida e volta de uma rota sem pedir horas anuais nem quantidade de cotas", async () => {
     vi.mocked(api).mockImplementation(async (path) =>
       path === "simulador/voo" ? resultado : custos,
     );
     render(<SimuladorCustosVoo CampoAerodromo={Campo as never} />, { wrapper });
-    await screen.findByText("120 horas por cotista");
+    expect(screen.getByText("Quanto custaria essa viagem?")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Horas anuais planejadas")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Origem"), {
       target: { value: "SBCY" },
     });
     fireEvent.change(screen.getByLabelText("Destino"), {
       target: { value: "SBSI" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: /Calcular minha simulação/ }),
-    );
-    await screen.findByText("Curto prazo");
-    const chamada = vi
-      .mocked(api)
-      .mock.calls.find(([path]) => path === "simulador/voo")!;
-    expect(JSON.parse(chamada[1]!.body as string)).toMatchObject({
+    await screen.findByText("Estimativa do voo completo");
+    expect(screen.getByText(centavos(30000))).toBeInTheDocument();
+    const chamada = vi.mocked(api).mock.calls.find(([path]) => path === "simulador/voo")!;
+    const payload = JSON.parse(chamada[1]!.body as string);
+    expect(payload).toMatchObject({
       aeronave_id: "aeronave-a",
-      horas_ano: 120,
-      incluir_estrutura: true,
+      origem: "SBCY",
+      destino: "SBSI",
+      ida_e_volta: true,
+      dias_fora: 0,
     });
-    expect(JSON.parse(chamada[1]!.body as string)).not.toHaveProperty(
-      "quantidade_cotas",
-    );
-    fireEvent.change(screen.getByLabelText("Dias de jornada"), {
-      target: { value: "3" },
+    expect(payload).not.toHaveProperty("horas_ano");
+    expect(payload).not.toHaveProperty("incluir_estrutura");
+    expect(payload).not.toHaveProperty("quantidade_cotas");
+
+    fireEvent.change(screen.getByLabelText("Destino"), {
+      target: { value: "SBCY" },
     });
     await waitFor(() =>
-      expect(screen.queryByText("Curto prazo")).not.toBeInTheDocument(),
+      expect(screen.queryByText("Estimativa do voo completo")).not.toBeInTheDocument(),
     );
-    fireEvent.change(
-      screen.getByLabelText("Quantidade de cotas da simulação"),
-      { target: { value: "4" } },
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: /Calcular minha simulação/ }),
-    );
-    await screen.findByText("Curto prazo");
-    const ultimo = vi
-      .mocked(api)
-      .mock.calls.filter(([path]) => path === "simulador/voo")
-      .at(-1)!;
-    expect(JSON.parse(ultimo[1]!.body as string)).toMatchObject({
-      quantidade_cotas: 4,
-      dias_jornada: 3,
-    });
+    expect(screen.getByText(/Escolha aeródromos diferentes/)).toBeInTheDocument();
   });
 
   it("diferencia campos ausentes de valor zero e rejeita indicadores inválidos da API", () => {
