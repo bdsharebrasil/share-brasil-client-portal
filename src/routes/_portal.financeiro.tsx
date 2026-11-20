@@ -1,5 +1,6 @@
 // Substitui integralmente a rota financeira enviada. CSS isolado no próprio arquivo.
 import { createFileRoute } from "@tanstack/react-router";
+import ERP_STYLES from "./financeiro-erp.css?raw";
 import { useQueryClient } from "@tanstack/react-query";
 import { CustosBalanco } from "@/components/portal/CustosBalanco";
 import { PeriodPicker } from "@/components/portal/PeriodPicker";
@@ -367,8 +368,9 @@ function Financeiro() {
           ? "Entenda para onde vão os seus custos."
           : "Da pista ao seu extrato.";
   return (
-    <div className="sf" data-private={hidden || undefined}>
+    <div className="sf sf-erp" data-private={hidden || undefined}>
       <style>{STYLES}</style>
+      <style>{ERP_STYLES}</style>
       <div className="sf-page">
         <header className="sf-header">
           <div>
@@ -414,7 +416,7 @@ function Financeiro() {
 
         <div className="sf-navigation">
           <nav
-            className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
+            className="sf-nav-tabs inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
             aria-label="Seções do financeiro"
           >
             {TABS.map((item) => (
@@ -422,7 +424,7 @@ function Financeiro() {
                 key={item.value}
                 type="button"
                 aria-current={tab === item.value ? "page" : undefined}
-                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
+                className={`sf-nav-tab inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "is-active" : ""}`}
                 onClick={() => {
                   void navigate({
                     search: (prev) => ({ ...prev, tab: item.value }),
@@ -453,40 +455,51 @@ function Financeiro() {
             <>
               {tab === "balanco" && (
                 <>
-                  <CustosBalanco
-                    aeronaveId={aeronave?.aeronave_id ?? ""}
-                    meses={months}
-                    money={money}
-                    hidden={hidden}
-                    onSelectMonth={(mes) => setMonths([mes])}
-                  />
-                  <section className="sf-panel" aria-label="Indicadores de viagens e combustível">
-                    <SectionTitle title="Viagens e combustível" caption="Custos rateados e ticket médio por lançamento" />
-                    <div className="sf-stat-grid">
-                      <Metric label="Custo de viagem" value={money(indicadoresPeriodo.viagens.totalCentavos)} hint={`${indicadoresPeriodo.viagens.quantidade} lançamento(s)`} />
-                      <Metric label="Ticket médio · viagem" value={indicadoresPeriodo.viagens.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.viagens.ticketMedioCentavos)} hint="Sua parcela ÷ lançamentos únicos" />
-                      <Metric label="Custo de combustível" value={money(indicadoresPeriodo.combustivel.totalCentavos)} hint={`${indicadoresPeriodo.combustivel.quantidade} abastecimento(s)`} />
-                      <Metric label="Ticket médio · combustível" value={indicadoresPeriodo.combustivel.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.combustivel.ticketMedioCentavos)} hint="Sua parcela ÷ abastecimentos únicos" />
-                    </div>
-                  </section>
-                  {balance.data?.conciliacao && (
-                    <section className="sf-panel" aria-label="Conciliação financeira pessoal">
-                      <SectionTitle title="Sua posição no fechamento" caption="Mesmo motor de conciliação do Financeiro Share · preliminar" />
-                      <div className="sf-stat-grid">
-                        <Metric label="Despesas devidas" value={money(balance.data.conciliacao.devidoCentavos)} hint="Seu rateio no período" />
-                        <Metric label="Pagamentos pessoais" value={money(balance.data.conciliacao.pagoPessoalCentavos)} hint="Pagamentos próprios confirmados" />
-                        <Metric label="Saldo pessoal" value={money(balance.data.conciliacao.saldoPessoalCentavos)} hint="Pagamentos próprios menos despesas" />
-                        {balance.data.conciliacao.posicaoHoldingCentavos !== null && (
-                          <Metric label="Posição da holding" value={money(balance.data.conciliacao.posicaoHoldingCentavos)} hint="Inclui aportes identificados" />
-                        )}
-                      </div>
-                      {balance.data.conciliacao.avisos.length > 0 && (
-                        <p className="mt-3 text-xs text-muted-foreground">
-                          Há pendências de conciliação; confira o fechamento com a Share Brasil antes de realizar acertos.
-                        </p>
+                  <section className="sf-balance-position" aria-label="Posição financeira da cota">
+                    <SectionTitle
+                      title={balance.data?.conciliacao ? "Sua posição no fechamento" : "Seu rateio no período"}
+                      caption={balance.data?.conciliacao
+                        ? "Conciliação pessoal preliminar do Financeiro Share Brasil"
+                        : "Valores da sua cota, conforme os lançamentos do período"}
+                    />
+                    <div className="sf-stat-grid sf-balance-stats">
+                      <Metric
+                        label={balance.data?.conciliacao ? "Despesas devidas" : "Sua parte nas despesas"}
+                        value={money(balance.data?.conciliacao?.devidoCentavos ??
+                          sum(aircraftBalanceRows, (row) => row.valor_rateado_centavos))}
+                        hint="Rateios da competência selecionada"
+                      />
+                      <Metric
+                        label={balance.data?.conciliacao ? "Pagamentos pessoais" : "Parcela quitada"}
+                        value={money(balance.data?.conciliacao?.pagoPessoalCentavos ??
+                          sum(aircraftBalanceRows, (row) => row.valor_pago_real_centavos))}
+                        hint={balance.data?.conciliacao
+                          ? "Pagamentos próprios confirmados"
+                          : "Valores quitados dos lançamentos"}
+                      />
+                      <Metric
+                        label={balance.data?.conciliacao ? "Saldo pessoal" : "Em aberto nos rateios"}
+                        value={money(balance.data?.conciliacao?.saldoPessoalCentavos ??
+                          sum(aircraftBalanceRows, restante))}
+                        hint={balance.data?.conciliacao
+                          ? "Pagamentos pessoais menos despesas"
+                          : "Valores ainda não quitados"}
+                      />
+                      {balance.data?.conciliacao?.posicaoHoldingCentavos != null && (
+                        <Metric
+                          label="Posição da holding"
+                          value={money(balance.data.conciliacao.posicaoHoldingCentavos)}
+                          hint="Inclui aportes identificados"
+                        />
                       )}
-                    </section>
-                  )}
+                    </div>
+                    {balance.data?.conciliacao?.avisos.length ? (
+                      <p className="sf-balance-notice">
+                        Há pendências de conciliação neste período. Consulte o fechamento
+                        com a Share Brasil antes de realizar acertos.
+                      </p>
+                    ) : null}
+                  </section>
                   <section className="sf-panel">
                     <SectionTitle
                       title="Entre cotistas"
@@ -556,7 +569,16 @@ function Financeiro() {
 
               {tab === "graficos" && (
                 <>
-                  <div className="sf-stat-grid sf-analysis-stats">
+                  <CustosBalanco
+                    aeronaveId={aeronave?.aeronave_id ?? ""}
+                    meses={months}
+                    money={money}
+                    hidden={hidden}
+                    onSelectMonth={(mes) => setMonths([mes])}
+                  />
+                  <section className="sf-analysis-indicators" aria-label="Indicadores financeiros de análise">
+                    <SectionTitle title="Indicadores do período" caption="Médias e tickets de custos atribuídos à sua cota" />
+                    <div className="sf-stat-grid sf-analysis-stats">
                     <Metric
                       label="Média por mês"
                       value={money(analysisTotal / months.length)}
@@ -577,29 +599,10 @@ function Financeiro() {
                       value={indicadoresPeriodo.combustivel.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.combustivel.ticketMedioCentavos)}
                       hint={`${indicadoresPeriodo.combustivel.quantidade} abastecimentos`}
                     />
-                  </div>
-                  <div className="sf-analysis-grid">
-                    <section className="sf-panel">
-                      <SectionTitle
-                        title="Evolução de custos"
-                        caption="Histórico e períodos comparados"
-                        aside={
-                          <div className="sf-chart-legend">
-                            <span>
-                              <i />
-                              Rateado
-                            </span>
-                            <span>
-                              <i />
-                              Pago
-                            </span>
-                          </div>
-                        }
-                      />
-                      <CostChart series={series} hidden={hidden} />
-                    </section>
-                    <section className="sf-panel">
-                      <SectionTitle title="Por categoria" caption={periodLabel(months)} />
+                    </div>
+                  </section>
+                  <section className="sf-panel sf-category-analysis">
+                    <SectionTitle title="Gastos por categoria" caption="Classificação detalhada das despesas atribuídas à sua cota" />
                       <div className="sf-category-list">
                         {categories.length ? (
                           categories.map(([name, value], index) => (
@@ -631,8 +634,7 @@ function Financeiro() {
                           />
                         )}
                       </div>
-                    </section>
-                  </div>
+                  </section>
                 </>
               )}
 
@@ -756,19 +758,9 @@ function Financeiro() {
                         />
                       )}
                     </div>
-                  ) : tab === "visao" ? (
-                    <ExpenseTable
-                      rows={orderedExpenses.slice(0, visible)}
-                      money={money}
-                      onSelect={setSelected}
-                      requests={requests}
-                    />
                   ) : (
-                    <ExpenseList
-                      rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(
-                        0,
-                        visible,
-                      )}
+                    <ExpenseTable
+                      rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(0, visible)}
                       money={money}
                       onSelect={setSelected}
                       requests={tab === "balanco" ? new Set<string>() : requests}
