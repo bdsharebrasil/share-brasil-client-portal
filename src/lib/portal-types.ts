@@ -228,6 +228,17 @@ export type Balanco = {
   meses: string[];
   lancamentos: LancamentoBalanco[];
   cotistas: CotistaBalanco[];
+  /** Conciliação pelo mesmo motor do Financeiro Share; saldos pessoais, sem eventos de terceiros. */
+  conciliacao?: {
+    status: "PRELIMINAR";
+    avisos: string[];
+    custoTotalCentavos: number;
+    devidoCentavos: number;
+    pagoPessoalCentavos: number;
+    saldoPessoalCentavos: number;
+    aporteCentavos: number;
+    posicaoHoldingCentavos: number | null;
+  } | null;
 };
 
 export type Abastecimento = {
