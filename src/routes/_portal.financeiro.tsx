@@ -6,15 +6,6 @@ import { CustosBalanco } from "@/components/portal/CustosBalanco";
 import { PeriodPicker } from "@/components/portal/PeriodPicker";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
   ArrowDownLeft,
   ArrowUpRight,
   BarChart3,
@@ -47,7 +38,6 @@ import { usePortalClock } from "@/lib/clock";
 import { mensagemErro } from "@/lib/api";
 import {
   centavos,
-  compactoCentavos,
   data,
   diasAte,
   mesAtual,
@@ -265,22 +255,6 @@ function Financeiro() {
       categoria: linha.categoria_nome ?? "",
       suaParteCentavos: n(linha.valor_rateado_centavos),
     })),
-  );
-  const series = useMemo(
-    () =>
-      [...historyMonths].map((m) => ({
-        month: m,
-        label: mesLabel(m),
-        total: sum(
-          allHistory.filter((d) => d.mes === m),
-          (d) => d.valor_rateado_centavos,
-        ),
-        paid: sum(
-          allHistory.filter((d) => d.mes === m),
-          (d) => d.valor_pago_real_centavos,
-        ),
-      })),
-    [allHistory, historyMonths],
   );
   const categories = useMemo(() => {
     const map = new Map<string, number>();
@@ -1207,47 +1181,88 @@ function ExpenseTable({
   money,
   onSelect,
   requests,
+  balance = false,
 }: {
   rows: (Despesa | LancamentoBalanco)[];
   money: (value: unknown) => string;
   onSelect: (row: Despesa | LancamentoBalanco) => void;
   requests: Set<string>;
+  balance?: boolean;
 }) {
   if (!rows.length) return <EmptyState title="Nenhum lançamento encontrado" />;
   return (
-    <div className="sf-table-wrap">
-      <table className="sf-data-table">
-        <caption className="sf-sr-only">Seus lançamentos do período</caption>
+    <div className="sf-erp-table-scroll" role="region" aria-label={balance ? "Tabela de rateios do balanço" : "Tabela de lançamentos da cota"} tabIndex={0}>
+      <table className="sf-erp-table">
+        <caption className="sf-sr-only">
+          {balance ? "Detalhamento dos rateios da aeronave" : "Lançamentos da sua cota no período"}
+        </caption>
+        <colgroup>
+          <col style={{ width: 102 }} />
+          <col style={{ width: "26%" }} />
+          <col style={{ width: "15%" }} />
+          <col style={{ width: "16%" }} />
+          <col style={{ width: 118 }} />
+          <col style={{ width: 118 }} />
+          <col style={{ width: 118 }} />
+          <col style={{ width: 110 }} />
+          <col style={{ width: 52 }} />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">Emissão</th>
             <th scope="col">Descrição</th>
-            <th scope="col">Aeronave</th>
-            <th scope="col" className="sf-num">Seu rateio</th>
+            <th scope="col">Categoria</th>
+            <th scope="col">{balance ? "Fornecedor / responsável" : "Aeronave"}</th>
+            <th scope="col" className="sf-num">Rateio</th>
+            <th scope="col" className="sf-num">Pago</th>
             <th scope="col" className="sf-num">Em aberto</th>
-            <th scope="col">Status</th>
+            <th scope="col">Situação</th>
+            <th scope="col" className="sf-center">Ação</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((d) => (
             <tr key={d.id}>
-              <td>{data(d.data_emissao)}</td>
-              <td>
+              <td className="sf-erp-date sf-nowrap">{data(d.data_emissao)}</td>
+              <td className="sf-erp-desc">
                 <button
                   type="button"
-                  className="sf-data-row-button"
+                  title={titleOf(d)}
+                  className="sf-erp-link"
                   onClick={() => onSelect(d)}
                   aria-label={`Ver detalhes de ${titleOf(d)}`}
                 >
-                  <strong>{titleOf(d)}</strong>
-                  <small>{d.categoria_nome || "Outros"}</small>
+                  {titleOf(d)}
                 </button>
               </td>
-              <td>{"matricula_registro" in d ? String(d.matricula_registro || "—") : "—"}</td>
+              <td className="sf-erp-category" title={d.categoria_nome || "Sem categoria cadastrada"}>
+                <span>{d.categoria_nome || "—"}</span>
+              </td>
+              <td className="sf-erp-source" title={balance && "fornecedor" in d
+                ? `${d.fornecedor || "—"} · ${d.pago_por || "Não informado"}`
+                : String(d.matricula_registro || "—")}>
+                {balance && "fornecedor" in d ? (
+                  <>
+                    <strong>{d.fornecedor || "—"}</strong>
+                    <small>{d.pago_por || (d.pago_diretamente ? "Pagamento direto" : "Responsável não informado")}</small>
+                  </>
+                ) : (
+                  <strong>{d.matricula_registro || "—"}</strong>
+                )}
+              </td>
               <td className="sf-num">{money(d.valor_rateado_centavos)}</td>
+              <td className="sf-num sf-erp-paid">{money(d.valor_pago_real_centavos)}</td>
               <td className="sf-num">{restante(d) > 0 ? money(restante(d)) : "—"}</td>
               <td>
                 <Badge status={d.status} sent={!pago(d.status) && requests.has(d.id)} />
+              </td>
+              <td className="sf-center">
+                <button
+                  className="sf-erp-action"
+                  type="button"
+                  aria-label={`Abrir detalhes de ${titleOf(d)}`}
+                  onClick={() => onSelect(d)}
+                ><Eye size={15} aria-hidden="true" /></button>
               </td>
             </tr>
           ))}
@@ -1397,113 +1412,6 @@ function FuelCard({
         )}
       </div>
     </article>
-  );
-}
-
-function CostChart({
-  series,
-  hidden,
-}: {
-  series: { month: string; label: string; total: number; paid: number }[];
-  hidden: boolean;
-}) {
-  const id = useId().replace(/:/g, "");
-  if (hidden)
-    return (
-      <div className="sf-chart-hidden">
-        <EyeOff size={24} />
-        <p>Os valores do gráfico estão ocultos.</p>
-      </div>
-    );
-  if (!series.some((s) => s.total || s.paid))
-    return <EmptyState title="Sem dados para o gráfico" />;
-  return (
-    <div className="sf-chart">
-      <div
-        className="sf-chart-canvas"
-        role="img"
-        aria-label="Evolução dos valores rateados e pagos por mês"
-      >
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={series} margin={{ top: 12, right: 18, bottom: 0, left: -8 }}>
-            <defs>
-              <linearGradient id={`sf-area-${id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#297b68" stopOpacity={0.14} />
-                <stop offset="100%" stopColor="#297b68" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid stroke="#ffffff18" vertical={false} strokeDasharray="3 5" />
-            <XAxis
-              dataKey="label"
-              tick={{ fontSize: 11, fill: "#99a8b5" }}
-              axisLine={false}
-              tickLine={false}
-              minTickGap={28}
-              tickMargin={12}
-            />
-            <YAxis
-              tick={{ fontSize: 10, fill: "#99a8b5" }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(v: number) => compactoCentavos(v).replace("R$", "")}
-              width={57}
-            />
-            <Tooltip
-              contentStyle={{
-                background: "#182129",
-                color: "#edf1f5",
-                border: "1px solid #ffffff18",
-                borderRadius: 14,
-                boxShadow: "0 8px 30px #18283012",
-                fontSize: 12,
-              }}
-              formatter={(value) => centavos(n(value))}
-            />
-            <Area
-              type="monotone"
-              dataKey="total"
-              name="Rateado"
-              stroke="#297b68"
-              strokeWidth={2.5}
-              fill={`url(#sf-area-${id})`}
-              isAnimationActive={false}
-            />
-            <Area
-              type="monotone"
-              dataKey="paid"
-              name="Pago"
-              stroke="#9ca9bc"
-              strokeWidth={1.8}
-              strokeDasharray="4 4"
-              fill="transparent"
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-      <details className="sf-chart-data">
-        <summary>Consultar valores do gráfico</summary>
-        <table>
-          <caption>Histórico mensal</caption>
-          <thead>
-            <tr>
-              <th>Mês</th>
-              <th>Rateado</th>
-              <th>Pago</th>
-            </tr>
-          </thead>
-          <tbody>
-            {series.map((s) => (
-              <tr key={s.month}>
-                <td>{s.label}</td>
-                <td>{centavos(s.total)}</td>
-                <td>{centavos(s.paid)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
-    </div>
   );
 }
 
