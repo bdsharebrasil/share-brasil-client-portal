@@ -901,8 +901,8 @@ export function DiarioBordo() {
   const seletorClasse =
     "rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground";
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="diario-bordo space-y-3">
+      <div className="diario-bordo-controles flex flex-wrap items-center gap-3">
         <Tabs
           value={subTab}
           onChange={setSubTab}
