@@ -40,7 +40,10 @@ const user = z.object({ id: z.string(), login: z.string() }).passthrough();
 const costSummary = z.object({
   total_centavos: integerCents,
   minutos_voo: z.number().int().nonnegative(),
+  minutos_operacionais: z.number().int().nonnegative().optional(),
+  etapas_atribuidas: z.number().int().nonnegative().optional(),
   etapas_sem_tempo: z.number().int().nonnegative(),
+  etapas_sem_tempo_voo: z.number().int().nonnegative().optional(),
   custo_hora_centavos: integerCents.nullable(),
   grupos: z.object(
     Object.fromEntries(
@@ -125,6 +128,16 @@ const schemas: Record<string, z.ZodTypeAny> = {
           .object({ total_centavos: integerCents, pago_centavos: integerCents })
           .passthrough(),
       ),
+      conciliacao: z.object({
+        status: z.literal("PRELIMINAR"),
+        avisos: z.array(z.string()),
+        custoTotalCentavos: integerCents,
+        devidoCentavos: integerCents,
+        pagoPessoalCentavos: integerCents,
+        saldoPessoalCentavos: integerCents,
+        aporteCentavos: integerCents,
+        posicaoHoldingCentavos: integerCents.nullable(),
+      }).nullable().optional(),
     })
     .passthrough(),
   abastecimentos: z
