@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import agendamento from "../routes/_portal.agendamento.tsx?raw";
 import simulador from "../components/portal/SimuladorCustosVoo.tsx?raw";
-import estilo from "../routes/agendamento-compacto.css?raw";
+const estilo = readFileSync("src/routes/agendamento-compacto.css", "utf8");
 
 describe("Agendamento compacto sem perda de dados", () => {
   it("mantém calendário e resumo em cards compactos com layout de 2 colunas", () => {
