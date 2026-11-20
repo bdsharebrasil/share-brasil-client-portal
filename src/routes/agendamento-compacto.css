@@ -303,3 +303,23 @@
     flex-basis: 100%;
   }
 }
+
+.diario-bordo .diario-bordo-resumos {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.diario-bordo .diario-bordo-tabela-scroll {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.diario-bordo .diario-bordo-tabela-voos {
+  min-width: 980px;
+}
+.diario-bordo .diario-bordo-tabela-emprestimos {
+  min-width: 700px;
+}
+@media (max-width: 399px) {
+  .diario-bordo .diario-bordo-resumos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

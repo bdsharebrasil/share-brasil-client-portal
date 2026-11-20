@@ -237,12 +237,12 @@ function Manutencao() {
                       <Wrench className="size-3.5" /> Próxima revisão
                     </span>
                     {aeronave?.matricula_registro && (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="min-w-0 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
                         {aeronave.matricula_registro}
                       </span>
                     )}
                   </div>
-                  <h2 className="mt-4 text-xl font-semibold sm:text-2xl">
+                  <h2 className="mt-4 min-w-0 break-words text-xl font-semibold [overflow-wrap:anywhere] sm:text-2xl">
                     {[aeronave?.fabricante, aeronave?.modelo].filter(Boolean).join(" ") ||
                       "Sua aeronave"}
                   </h2>
@@ -328,14 +328,16 @@ function Manutencao() {
                       key={item.id}
                       className="grid gap-4 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-start"
                     >
-                      <div>
-                        <h3 className="font-semibold">
+                      <div className="min-w-0">
+                        <h3 className="min-w-0 break-words font-semibold [overflow-wrap:anywhere]">
                           {item.objetivo || item.descricao || "Serviço de manutenção"}
                         </h3>
                         {item.descricao && item.objetivo && (
-                          <p className="mt-1 text-sm text-muted-foreground">{item.descricao}</p>
+                          <p className="mt-1 min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                            {item.descricao}
+                          </p>
                         )}
-                        <p className="mt-2 text-xs text-muted-foreground">
+                        <p className="mt-2 min-w-0 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
                           {item.numero ? `Registro ${item.numero} · ` : ""}
                           {item.tipo_manutencao}
                         </p>
@@ -363,12 +365,14 @@ function Manutencao() {
             )}
 
             <section className="panel overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <CalendarDays className="size-4 text-primary" />
-                  <h2 className="text-sm font-semibold">Histórico de revisões concluídas</h2>
+              <div className="flex flex-col items-start gap-1 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <CalendarDays className="size-4 shrink-0 text-primary" />
+                  <h2 className="min-w-0 break-words text-sm font-semibold [overflow-wrap:anywhere]">
+                    Histórico de revisões concluídas
+                  </h2>
                 </div>
-                <span className="text-xs text-muted-foreground">
+                <span className="min-w-0 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   {concluidas.length} registro(s)
                 </span>
               </div>
@@ -394,21 +398,21 @@ function Manutencao() {
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <CheckCircle2 className="size-4 shrink-0 text-success" />
-                                <h4 className="font-medium">
+                                <h4 className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">
                                   {item.objetivo || item.descricao || "Revisão concluída"}
                                 </h4>
                                 {item.numero && (
-                                  <span className="text-xs text-muted-foreground">
+                                  <span className="min-w-0 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
                                     · {item.numero}
                                   </span>
                                 )}
                               </div>
                               {item.descricao && item.objetivo && (
-                                <p className="mt-1 pl-6 text-sm text-muted-foreground">
+                                <p className="mt-1 min-w-0 break-words pl-6 text-sm text-muted-foreground [overflow-wrap:anywhere]">
                                   {item.descricao}
                                 </p>
                               )}
-                              <p className="mt-1 pl-6 text-xs capitalize text-muted-foreground">
+                              <p className="mt-1 min-w-0 break-words pl-6 text-xs capitalize text-muted-foreground [overflow-wrap:anywhere]">
                                 {item.tipo_manutencao}
                                 {item.matricula_registro ? ` · ${item.matricula_registro}` : ""}
                               </p>

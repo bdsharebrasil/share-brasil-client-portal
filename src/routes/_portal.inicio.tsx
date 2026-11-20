@@ -104,22 +104,24 @@ function Inicio() {
             </h1>
           </div>
           {atual && (
-            <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
-              <div>
+            <div className="mt-8 flex min-w-0 flex-wrap items-end justify-between gap-4">
+              <div className="min-w-0 flex-1">
                 <p className="eyebrow text-foreground/70">Sua aeronave</p>
-                <p className="font-display text-xl font-semibold">{atual.matricula_registro}</p>
-                <p className="text-sm text-foreground/75">
+                <p className="font-display break-words text-xl font-semibold">{atual.matricula_registro}</p>
+                <p className="break-words text-sm text-foreground/75">
                   {[atual.fabricante, atual.modelo].filter(Boolean).join(" ")} ·{" "}
                   {Number(atual.percentual_sociedade).toLocaleString("pt-BR")}% de participação
                 </p>
               </div>
               {aeronaves.length > 1 && (
-                <div className="flex gap-1.5">
+                <div role="group" aria-label="Selecionar aeronave" className="flex max-w-full flex-wrap gap-1.5">
                   {aeronaves.map((a) => (
                     <button
                       key={a.id}
                       onClick={() => setAeronaveId(a.aeronave_id)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${a.aeronave_id === aeronaveId ? "bg-foreground text-background" : "bg-background/60 text-foreground hover:bg-background/80"}`}
+                      aria-pressed={a.aeronave_id === aeronaveId}
+                      title={a.matricula_registro}
+                      className={`max-w-full whitespace-normal break-words rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${a.aeronave_id === aeronaveId ? "bg-foreground text-background" : "bg-background/60 text-foreground hover:bg-background/80"}`}
                     >
                       {a.matricula_registro}
                     </button>
@@ -133,11 +135,11 @@ function Inicio() {
 
       <div className="space-y-4 px-4 py-5 sm:space-y-6 sm:px-8 sm:py-8">
         {/* Destaques */}
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           {podeFinanceiro && (
             <Link
               to="/financeiro"
-              className="panel group flex flex-col gap-4 p-5 transition-colors hover:border-primary/30"
+              className="panel group flex min-w-0 flex-col gap-4 p-5 transition-colors hover:border-primary/30"
             >
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Atenção financeira</p>
@@ -147,7 +149,7 @@ function Inicio() {
                 <Skeleton className="h-16" />
               ) : (
                 <>
-                  <div className="flex items-baseline gap-3">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-3">
                     <p
                       className={`num text-3xl font-semibold ${resumoFinanceiro.abertoCentavos ? "text-warning" : "text-success"}`}
                     >
@@ -197,7 +199,7 @@ function Inicio() {
           {podeAgendamento && (
             <Link
               to="/agendamento"
-              className="panel group flex flex-col gap-4 p-5 transition-colors hover:border-primary/30"
+              className="panel group flex min-w-0 flex-col gap-4 p-5 transition-colors hover:border-primary/30"
             >
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Próximo voo</p>
@@ -207,16 +209,16 @@ function Inicio() {
                 <Skeleton className="h-16" />
               ) : proximoVoo ? (
                 <>
-                  <div className="flex items-center gap-4">
-                    <span className="font-display text-3xl font-semibold">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(48px,auto)_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                    <span className="min-w-0 break-words font-display text-xl font-semibold sm:text-3xl">
                       {proximoVoo.origem}
                     </span>
-                    <div className="flex flex-1 items-center gap-2 text-muted-foreground">
+                    <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
                       <span className="h-px flex-1 bg-border" />
                       <Plane className="size-4 text-primary" />
                       <span className="h-px flex-1 bg-border" />
                     </div>
-                    <span className="font-display text-3xl font-semibold">
+                    <span className="min-w-0 break-words text-right font-display text-xl font-semibold sm:text-3xl">
                       {proximoVoo.destino}
                     </span>
                   </div>
@@ -229,7 +231,7 @@ function Inicio() {
                       })}
                     </span>
                     <span>{hora(proximoVoo.horario_previsto_agendamento)}</span>
-                    <span>{proximoVoo.matricula_registro}</span>
+                    <span className="min-w-0 break-words">{proximoVoo.matricula_registro}</span>
                     <StatusBadge status={proximoVoo.status} />
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -251,7 +253,7 @@ function Inicio() {
         </div>
 
         {/* Acesso rápido */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           {[
             {
               to: "/agendamento",
@@ -275,7 +277,7 @@ function Inicio() {
               <Link
                 key={c.to}
                 to={c.to}
-                className="panel group relative p-4 transition-colors hover:border-primary/30 sm:p-5"
+                className="panel group relative min-w-0 p-4 transition-colors hover:border-primary/30 sm:p-5"
               >
                 <span className="absolute right-3 top-3 grid size-7 place-items-center rounded-full border border-[rgba(86,138,31,0.85)] bg-neutral-900 text-white transition group-hover:bg-primary">
                   <ArrowUpRight className="size-3.5" />
@@ -286,8 +288,8 @@ function Inicio() {
                 >
                   <c.icon className="size-5" />
                 </div>
-                <p className="text-sm font-semibold">{c.t}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{c.d}</p>
+                <p className="break-words text-sm font-semibold">{c.t}</p>
+                <p className="mt-0.5 break-words text-xs text-muted-foreground">{c.d}</p>
               </Link>
             ))}
         </div>
@@ -324,19 +326,19 @@ function Inicio() {
                 {voosRecentes.map((v) => (
                   <li
                     key={v.id}
-                    className="grid grid-cols-[1fr_auto] items-center gap-3 px-5 py-3.5 sm:grid-cols-[1.4fr_1fr_0.7fr_1fr]"
+                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-5 py-3.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1fr)]"
                   >
-                    <p className="text-sm font-medium">
+                    <p className="col-span-2 min-w-0 break-words text-sm font-medium sm:col-span-1">
                       {v.aerodromo_partida} <span className="text-muted-foreground">→</span>{" "}
                       {v.aerodromo_chegada}
                     </p>
-                    <p className="text-right text-xs text-muted-foreground sm:text-left sm:text-sm">
+                    <p className="min-w-0 text-xs text-muted-foreground sm:text-left sm:text-sm">
                       {data(v.data_registro)}
                     </p>
-                    <p className="num hidden text-sm sm:block">
+                    <p className="num min-w-0 text-right text-sm sm:text-left">
                       {horas(v.tempo_total || v.tempo_voo)}
                     </p>
-                    <p className="num hidden text-right text-sm sm:block">{v.matricula_registro}</p>
+                    <p className="num col-span-2 min-w-0 break-words text-xs text-muted-foreground sm:col-span-1 sm:text-right sm:text-sm">{v.matricula_registro}</p>
                   </li>
                 ))}
               </ul>

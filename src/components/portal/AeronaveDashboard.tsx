@@ -195,7 +195,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
             role="tablist"
             aria-label="Visão da aeronave"
             ref={tabs}
-            className="inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
+            className="grid w-full max-w-[40rem] grid-cols-2 gap-1 rounded-2xl border border-border bg-surface p-1 md:inline-flex md:w-auto md:max-w-none"
             onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
               event.preventDefault();
@@ -229,7 +229,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
                 aria-controls={`${id}-panel`}
                 tabIndex={tab === item.value ? 0 : -1}
                 onClick={() => setTab(item.value)}
-                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
+                className={`inline-flex min-w-0 items-center justify-center gap-2 whitespace-normal rounded-xl px-2 py-2 text-center text-xs font-medium transition-colors md:whitespace-nowrap md:px-4 md:text-sm ${tab === item.value ? "bg-surface-2 text-foreground shadow-sm ring-1 ring-[#B7E963]" : "text-muted-foreground hover:text-[#B7E963]"}`}
               >
                 <item.icon size={16} aria-hidden="true" />
                 {item.label}
@@ -420,18 +420,18 @@ function Metric({
   detail: string;
 }) {
   return (
-    <article className="panel p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <IconComponent size={18} aria-hidden="true" className="text-primary" />
-        <span>{title}</span>
+    <article className="panel min-w-0 p-3 sm:p-5">
+      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+        <IconComponent size={18} aria-hidden="true" className="shrink-0 text-primary" />
+        <span className="min-w-0 break-words">{title}</span>
       </div>
       <strong
         title={value}
-        className={`mt-3 block break-words font-semibold tracking-tight num ${value.startsWith("R$") ? "text-lg sm:text-xl" : "text-xl sm:text-2xl"}`}
+        className={`mt-3 block min-w-0 [overflow-wrap:anywhere] font-semibold tracking-tight num ${value.startsWith("R$") ? "text-base sm:text-xl" : "text-lg sm:text-2xl"}`}
       >
         {value}
       </strong>
-      <small className="mt-1 block text-[11px] text-muted-foreground">{detail}</small>
+      <small className="mt-1 block min-w-0 break-words text-[11px] text-muted-foreground">{detail}</small>
     </article>
   );
 }
@@ -1196,36 +1196,36 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
         subtitle={`Dados de ${data.ano} · ${projection.months} ${projection.months === 1 ? "mês considerado" : "meses considerados"}`}
       >
         <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
-          <div>
+          <div className="min-w-0">
             <span className="block text-xs text-muted-foreground">Fixo médio mensal</span>
-            <strong className="mt-1.5 block text-xl font-semibold tracking-tight num">
+            <strong className="mt-1.5 block min-w-0 [overflow-wrap:anywhere] text-lg font-semibold tracking-tight num sm:text-xl">
               {money(projection.fixedMonthly)}
             </strong>
             <small className="mt-1.5 block text-[10px] text-muted-foreground">
               Fixo acumulado ÷ {projection.months} meses
             </small>
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="block text-xs text-muted-foreground">Variável por hora</span>
-            <strong className="mt-1.5 block text-xl font-semibold tracking-tight num">
+            <strong className="mt-1.5 block min-w-0 [overflow-wrap:anywhere] text-lg font-semibold tracking-tight num sm:text-xl">
               {projection.insufficientHours ? "—" : money(projection.variableHourly)}
             </strong>
             <small className="mt-1.5 block text-[10px] text-muted-foreground">
               Variáveis por voo e hora ÷ horas
             </small>
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="block text-xs text-muted-foreground">Extras por hora</span>
-            <strong className="mt-1.5 block text-xl font-semibold tracking-tight num">
+            <strong className="mt-1.5 block min-w-0 [overflow-wrap:anywhere] text-lg font-semibold tracking-tight num sm:text-xl">
               {projection.insufficientHours ? "—" : money(projection.extraHourly)}
             </strong>
             <small className="mt-1.5 block text-[10px] text-muted-foreground">
               Extras acumulados ÷ horas
             </small>
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="block text-xs text-muted-foreground">Combustível / hora</span>
-            <strong className="mt-1.5 block text-xl font-semibold tracking-tight num">
+            <strong className="mt-1.5 block min-w-0 [overflow-wrap:anywhere] text-lg font-semibold tracking-tight num sm:text-xl">
               {projection.insufficientHours ? "—" : money(projection.fuelHourly)}
             </strong>
             <small className="mt-1.5 block text-[10px] text-muted-foreground">

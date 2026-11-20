@@ -19,7 +19,6 @@ import {
   PlaneTakeoff,
   Plus,
   Users,
-  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -944,41 +943,6 @@ export function DiarioBordo() {
   );
 }
 
-function LancamentoCard({
-  icon: Icon,
-  eyebrow,
-  aside,
-  title,
-  rows,
-}: {
-  icon: LucideIcon;
-  eyebrow: string;
-  aside: string;
-  title: string;
-  rows: { label: string; value: string }[];
-}) {
-  return (
-    <li className="panel p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2 text-primary">
-          <Icon className="size-4 shrink-0" />
-          <span className="truncate text-xs font-semibold uppercase tracking-wider">{eyebrow}</span>
-        </div>
-        <span className="num shrink-0 text-xs font-semibold text-muted-foreground">{aside}</span>
-      </div>
-      <p className="text-sm font-semibold">{title}</p>
-      <div className="mt-3 space-y-1.5 border-t border-border/60 pt-3">
-        {rows.map((row) => (
-          <div key={row.label} className="flex justify-between gap-3 text-xs">
-            <span className="shrink-0 text-muted-foreground">{row.label}</span>
-            <span className="min-w-0 break-words text-right font-medium">{row.value}</span>
-          </div>
-        ))}
-      </div>
-    </li>
-  );
-}
-
 function Diario({ ano, mes }: { ano: number; mes: number | null }) {
   const { data: res, isLoading, error } = useDiario();
   const { aeronave } = useAeronaveSelecionada();
@@ -998,7 +962,7 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
   const totalDistancia = voos.reduce((a, v) => a + Number(v.distancia_nm || 0), 0);
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3">
+      <div className="diario-bordo-resumos grid gap-3">
         <div className="panel p-4">
           <p className="eyebrow">Voos</p>
           <p className="num mt-1 text-xl font-semibold">{voos.length}</p>
@@ -1023,71 +987,54 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
         </div>
       ) : (
         <>
-          <ul className="space-y-3 md:hidden">
-            {voos.map((v) => (
-              <LancamentoCard
-                key={v.id}
-                icon={Plane}
-                eyebrow={data(v.data_registro, { day: "2-digit", month: "2-digit" })}
-                aside={horas(v.tempo_voo || v.tempo_total)}
-                title={`${v.aerodromo_partida} → ${v.aerodromo_chegada}`}
-                rows={[
-                  { label: "Voo", value: v.numero_voo || "—" },
-                  {
-                    label: "Decolagem / pouso",
-                    value: `${horaBrasilia(v.tempo_dep)} – ${horaBrasilia(v.tempo_pou)}`,
-                  },
-                  {
-                    label: "Distância",
-                    value: v.distancia_nm ? `${v.distancia_nm} NM` : "—",
-                  },
-                  { label: "Comandante", value: v.pic_nome || "—" },
-                ]}
-              />
-            ))}
-          </ul>
-          {/* Desktop */}
-          <div className="panel hidden overflow-hidden md:block">
-            <table className="w-full text-sm">
-              <thead className="border-b border-border text-left text-xs text-muted-foreground">
-                <tr>
-                  {[
-                    "Data",
-                    "Voo",
-                    "Trecho",
-                    "Decolagem",
-                    "Pouso",
-                    "Tempo",
-                    "Distância",
-                    "Comandante",
-                  ].map((h) => (
-                    <th key={h} className="px-4 py-3 font-medium">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {voos.map((v) => (
-                  <tr key={v.id} className="hover:bg-surface-2/50">
-                    <td className="num px-4 py-3">
-                      {data(v.data_registro, { day: "2-digit", month: "2-digit" })}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{v.numero_voo || "—"}</td>
-                    <td className="px-4 py-3 font-medium">
-                      {v.aerodromo_partida} → {v.aerodromo_chegada}
-                    </td>
-                    <td className="num px-4 py-3">{horaBrasilia(v.tempo_dep)}</td>
-                    <td className="num px-4 py-3">{horaBrasilia(v.tempo_pou)}</td>
-                    <td className="num px-4 py-3">{horas(v.tempo_voo || v.tempo_total)}</td>
-                    <td className="num px-4 py-3">
-                      {v.distancia_nm ? `${v.distancia_nm} NM` : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{v.pic_nome || "—"}</td>
+          <div className="panel min-w-0">
+            <div
+              className="diario-bordo-tabela-scroll overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+              role="region"
+              tabIndex={0}
+              aria-label="Tabela de voos realizados. Role horizontalmente para acessar todas as colunas."
+            >
+              <table className="diario-bordo-tabela-voos w-full text-sm">
+                <thead className="border-b border-border text-left text-xs text-muted-foreground">
+                  <tr>
+                    {[
+                      "Data",
+                      "Voo",
+                      "Trecho",
+                      "Decolagem",
+                      "Pouso",
+                      "Tempo",
+                      "Distância",
+                      "Comandante",
+                    ].map((h) => (
+                      <th key={h} className="px-4 py-3 font-medium">
+                        {h}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {voos.map((v) => (
+                    <tr key={v.id} className="hover:bg-surface-2/50">
+                      <td className="num px-4 py-3">
+                        {data(v.data_registro, { day: "2-digit", month: "2-digit" })}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{v.numero_voo || "—"}</td>
+                      <td className="px-4 py-3 font-medium">
+                        {v.aerodromo_partida} → {v.aerodromo_chegada}
+                      </td>
+                      <td className="num px-4 py-3">{horaBrasilia(v.tempo_dep)}</td>
+                      <td className="num px-4 py-3">{horaBrasilia(v.tempo_pou)}</td>
+                      <td className="num px-4 py-3">{horas(v.tempo_voo || v.tempo_total)}</td>
+                      <td className="num px-4 py-3">
+                        {v.distancia_nm ? `${v.distancia_nm} NM` : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{v.pic_nome || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       )}
@@ -1127,7 +1074,7 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
           utilizadas por outros cotistas.
         </p>
       </div>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="diario-bordo-resumos grid gap-3">
         <div className="panel p-4">
           <p className="eyebrow">Voos cedidos</p>
           <p className="num mt-1 text-xl font-semibold">{voos.length}</p>
@@ -1147,54 +1094,42 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
         </div>
       ) : (
         <>
-          <ul className="space-y-3 md:hidden">
-            {voos.map((voo) => (
-              <LancamentoCard
-                key={voo.id}
-                icon={ArrowRightLeft}
-                eyebrow={data(voo.data_registro)}
-                aside={horas(voo.tempo_total || voo.tempo_voo)}
-                title={`${voo.aerodromo_partida} → ${voo.aerodromo_chegada}`}
-                rows={[
-                  { label: "Voo", value: voo.numero_voo || "—" },
-                  {
-                    label: "Utilizado por",
-                    value: voo.utilizado_por || voo.pic_nome || "Não identificado",
-                  },
-                  { label: "Aeronave", value: voo.matricula_registro || "—" },
-                ]}
-              />
-            ))}
-          </ul>
-          <div className="panel hidden overflow-hidden md:block">
-            <table className="w-full text-sm">
-              <thead className="border-b border-border text-left text-xs text-muted-foreground">
-                <tr>
-                  {["Data", "Trecho", "Tempo utilizado", "Utilizado por", "Aeronave"].map(
-                    (heading) => (
-                      <th key={heading} className="px-4 py-3 font-medium">
-                        {heading}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {voos.map((voo) => (
-                  <tr key={voo.id} className="hover:bg-surface-2/50">
-                    <td className="num px-4 py-3">{data(voo.data_registro)}</td>
-                    <td className="px-4 py-3 font-medium">
-                      {voo.aerodromo_partida} → {voo.aerodromo_chegada}
-                    </td>
-                    <td className="num px-4 py-3">{horas(voo.tempo_total || voo.tempo_voo)}</td>
-                    <td className="px-4 py-3">
-                      {voo.utilizado_por || voo.pic_nome || "Não identificado"}
-                    </td>
-                    <td className="px-4 py-3">{voo.matricula_registro || "—"}</td>
+          <div className="panel min-w-0">
+            <div
+              className="diario-bordo-tabela-scroll overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+              role="region"
+              tabIndex={0}
+              aria-label="Tabela de voos de empréstimo. Role horizontalmente para acessar todas as colunas."
+            >
+              <table className="diario-bordo-tabela-emprestimos w-full text-sm">
+                <thead className="border-b border-border text-left text-xs text-muted-foreground">
+                  <tr>
+                    {["Data", "Trecho", "Tempo utilizado", "Utilizado por", "Aeronave"].map(
+                      (heading) => (
+                        <th key={heading} className="px-4 py-3 font-medium">
+                          {heading}
+                        </th>
+                      ),
+                    )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {voos.map((voo) => (
+                    <tr key={voo.id} className="hover:bg-surface-2/50">
+                      <td className="num px-4 py-3">{data(voo.data_registro)}</td>
+                      <td className="px-4 py-3 font-medium">
+                        {voo.aerodromo_partida} → {voo.aerodromo_chegada}
+                      </td>
+                      <td className="num px-4 py-3">{horas(voo.tempo_total || voo.tempo_voo)}</td>
+                      <td className="px-4 py-3">
+                        {voo.utilizado_por || voo.pic_nome || "Não identificado"}
+                      </td>
+                      <td className="px-4 py-3">{voo.matricula_registro || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       )}

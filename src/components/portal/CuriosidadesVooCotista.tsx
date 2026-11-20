@@ -347,7 +347,8 @@ const CSS_CURIOSIDADES = `
 .bcp .bcp-cur{border:1px solid var(--bcp-border);border-radius:14px;background:var(--bcp-card);padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
 .bcp .bcp-cur-topo{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .bcp .bcp-cur-etiqueta{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--bcp-heading)}
-.bcp .bcp-cur-topo h3{font-size:18px;font-weight:650;margin-top:3px;text-transform:capitalize}
+.bcp .bcp-cur-topo>div:first-child{min-width:0;max-width:100%}
+.bcp .bcp-cur-topo h3{font-size:18px;font-weight:650;margin-top:3px;text-transform:capitalize;overflow-wrap:anywhere}
 .bcp .bcp-cur-unidade{display:inline-flex;padding:3px;border-radius:9px;background:var(--bcp-soft);gap:2px}
 .bcp .bcp-cur-unidade button{border:0;background:none;padding:6px 11px;border-radius:7px;font-size:12px;color:var(--bcp-muted)}
 .bcp .bcp-cur-unidade button[aria-pressed="true"]{background:var(--bcp-card);color:var(--bcp-fg);box-shadow:0 1px 2px rgba(0,0,0,.18)}
@@ -355,11 +356,12 @@ const CSS_CURIOSIDADES = `
 .bcp .bcp-cur-card{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0;padding:16px;border-radius:12px;background:var(--bcp-soft)}
 .bcp .bcp-cur-icone{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--bcp-card);color:var(--bcp-accent);margin-bottom:6px}
 .bcp .bcp-cur-rotulo{font-size:12px;color:var(--bcp-muted)}
-.bcp .bcp-cur-numero{font-size:30px;line-height:1.15;font-weight:650;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.bcp .bcp-cur-numero{min-width:0;font-size:30px;line-height:1.15;font-weight:650;letter-spacing:-.6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .bcp .bcp-cur-numero small{font-size:15px;font-weight:500;color:var(--bcp-muted);letter-spacing:0}
 .bcp .bcp-cur-destino{font-size:22px;line-height:1.2;font-weight:650;letter-spacing:-.3px;overflow-wrap:anywhere}
 .bcp .bcp-cur-legenda{font-size:12px;color:var(--bcp-muted);line-height:1.5}
 .bcp .bcp-cur-distancia{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bcp .bcp-cur-distancia>div:first-child{min-width:0}
 .bcp .bcp-cur-anel-caixa{position:relative;width:64px;height:64px;flex-shrink:0}
 .bcp .bcp-cur-anel-caixa>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
 .bcp .bcp-cur-anel{width:100%;height:100%}
@@ -368,7 +370,7 @@ const CSS_CURIOSIDADES = `
 .bcp .bcp-cur-ranking{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:7px}
 .bcp .bcp-cur-ranking li{display:grid;grid-template-columns:22px minmax(0,1fr) 56px 20px;align-items:center;gap:8px;font-size:12px}
 .bcp .bcp-cur-posicao{color:var(--bcp-muted);font-size:11px}
-.bcp .bcp-cur-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bcp .bcp-cur-nome{min-width:0;overflow-wrap:anywhere}
 .bcp .bcp-cur-barra{height:5px;border-radius:4px;background:var(--bcp-border);overflow:hidden}
 .bcp .bcp-cur-barra i{display:block;height:100%;background:var(--bcp-accent);opacity:.65;border-radius:4px}
 .bcp .bcp-cur-qtd{text-align:right;color:var(--bcp-muted);font-variant-numeric:tabular-nums}
@@ -377,7 +379,7 @@ const CSS_CURIOSIDADES = `
 .bcp .bcp-cur-fato b{color:var(--bcp-accent);font-weight:600}
 .bcp .bcp-cur-fato button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bcp-border);background:var(--bcp-card);border-radius:8px;padding:7px 11px;font-size:12px}
 .bcp .bcp-cur-fato button:hover{background:var(--bcp-soft)}
-@container(max-width:900px){.bcp .bcp-cur-grade{grid-template-columns:repeat(2,minmax(0,1fr))}.bcp .bcp-cur-grade>:last-child{grid-column:1 / -1}}
-@container(max-width:560px){.bcp .bcp-cur{padding:14px}.bcp .bcp-cur-grade{grid-template-columns:minmax(0,1fr)}.bcp .bcp-cur-numero{font-size:26px}}
+@media(max-width:900px){.bcp .bcp-cur-grade{grid-template-columns:repeat(2,minmax(0,1fr))}.bcp .bcp-cur-grade>:last-child{grid-column:1 / -1}}
+@media(max-width:560px){.bcp .bcp-cur{padding:14px}.bcp .bcp-cur-grade{grid-template-columns:minmax(0,1fr)}.bcp .bcp-cur-grade>:last-child{grid-column:auto}.bcp .bcp-cur-numero{font-size:26px}}
 @media(prefers-reduced-motion:no-preference){.bcp .bcp-cur-anel-valor{transition:stroke-dashoffset .9s cubic-bezier(.4,0,.2,1)}}
 `;

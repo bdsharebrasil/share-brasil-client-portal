@@ -306,8 +306,13 @@
   overflow: hidden;
 }
 .sf.sf-erp .sf-erp-table-scroll {
+  width: 100%;
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-color: #202a30 #0d1317;
   scrollbar-width: thin;
   outline-offset: -2px;
@@ -549,7 +554,7 @@
     grid-template-columns: repeat(2, minmax(0,1fr));
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .sf.sf-erp .sf-erp-table {
     font-size: 9px;
   }
@@ -595,6 +600,35 @@
   .sf.sf-erp .sf-search { min-width: 200px; }
   .sf.sf-erp .custos-portal .cp-metrics {
     grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@media (max-width: 719px) {
+  .sf.sf-erp .sf-erp-expense-table {
+    min-width: 680px;
+  }
+  .sf.sf-erp .sf-erp-balance-table {
+    min-width: 740px;
+  }
+  .sf.sf-erp .sf-erp-fuel-table {
+    min-width: 820px;
+  }
+}
+@media (min-width: 320px) and (max-width: 430px) {
+  .sf.sf-erp .sf-stat-grid,
+  .sf.sf-erp .sf-balance-stats,
+  .sf.sf-erp .sf-balance-stats:has(> :nth-child(4)),
+  .sf.sf-erp .custos-portal .cp-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sf.sf-erp .sf-stat:last-child {
+    display: flex;
+    text-align: left;
+  }
+  .sf.sf-erp .sf-stat:last-child strong {
+    text-align: left;
+  }
+  .sf.sf-erp .custos-portal .cp-metric:last-child {
+    grid-column: auto;
   }
 }
 @media print {

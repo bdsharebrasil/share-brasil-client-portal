@@ -121,20 +121,25 @@
 .custos-portal .cp-bars {
   display: flex;
   align-items: flex-end;
-  justify-content: space-around;
+  justify-content: flex-start;
   gap: 10px;
+  min-width: 0;
   min-height: 200px;
   padding-top: 25px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
 .custos-portal .cp-bar-column {
-  flex: 1;
-  min-width: 0;
+  flex: 0 0 44px;
   display: flex;
   align-items: center;
   flex-direction: column;
   gap: 10px;
   color: var(--cp-muted);
   font-size: 9px;
+  scroll-snap-align: start;
 }
 .custos-portal .cp-bar-column > span:first-child {
   white-space: nowrap;

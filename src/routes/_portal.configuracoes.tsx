@@ -378,16 +378,16 @@ function Configuracoes() {
             </form>
 
             <section className="panel overflow-hidden">
-              <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                <div className="flex items-start gap-3">
+              <div className="flex min-w-0 flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <div className="flex min-w-0 items-start gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky/10 text-sky">
                     <KeyRound className="size-5" />
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="text-sm font-semibold">Acessos adicionais</h2>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Login principal:{" "}
-                      <strong className="font-medium text-foreground">
+                      <strong className="break-all font-medium text-foreground">
                         {data.login_principal}
                       </strong>
                       . Os acessos adicionais ficam limitados aos módulos selecionados.
@@ -542,8 +542,10 @@ function Configuracoes() {
                           <h3 className="truncate text-sm font-semibold">
                             {item.nome || "Acesso secundário"}
                           </h3>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Login: <span className="font-medium text-foreground">{item.login}</span>
+                          <p className="mt-1 min-w-0 text-xs text-muted-foreground">
+                            Login: <span className="break-all font-medium text-foreground">
+                              {item.login}
+                            </span>
                           </p>
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {permissoes.length ? (
