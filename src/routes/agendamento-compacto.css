@@ -3,6 +3,25 @@
  * Calendário, formulário e resumo do voo têm escala compacta, sem
  * alterar o calendário de outras páginas.
  */
+.agendamento-page > div:first-child {
+  padding: 12px 16px 8px;
+  gap: 6px;
+}
+.agendamento-page > div:first-child h1 {
+  font-size: 20px;
+  line-height: 1.25;
+}
+.agendamento-page > div:first-child p {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.agendamento-page .agendamento-tabs {
+  padding-inline: 8px;
+}
+.agendamento-page .agendamento-tabs > div {
+  padding-inline: 4px;
+}
 .agendamento-page .agendamento-conteudo {
   padding-top: 10px;
   padding-bottom: 14px;
