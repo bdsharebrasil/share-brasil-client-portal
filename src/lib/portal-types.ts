@@ -159,6 +159,16 @@ export type AeronaveDashboard = {
     destinoMaisVisitado: string;
     custoHoraCentavos: number;
     custoTotalCentavos: number;
+    /** Custos e tempo operacional AC–COR, mesma apuração do Fechamento Share. */
+    custoTotalAeronaveCentavos: number;
+    custoCotistaCentavos: number;
+    custoHoraAeronaveCentavos: number | null;
+    custoHoraCotistaCentavos: number | null;
+    horasOperacionaisAeronave: number;
+    horasOperacionaisCotista: number;
+    /** Tempo de voo DEP–POU, sem confundir com tempo operacional. */
+    horasVooAeronave: number;
+    horasVooCotista: number;
     vooMaisLongo: { data: string; origem: string; destino: string; horas: number } | null;
   };
   destinosMaisVisitados: Array<{ destino: string; quantidade: number }>;
@@ -177,6 +187,7 @@ export type AeronaveDashboard = {
     variavelPorHoraCentavos: number;
     extraCentavos: number;
     combustivelCentavos: number;
+    naoClassificadosCentavos?: number;
   };
   categorias: Array<{ categoria: string; valorCentavos: number }>;
 };
