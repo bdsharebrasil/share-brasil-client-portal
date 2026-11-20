@@ -41,6 +41,7 @@ import { ComprovanteDialog, type AlvoComprovante } from "@/components/portal/Com
 import { useUploadComprovante, COMPROVANTE_ACCEPT } from "@/hooks/useUploadComprovante";
 import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
 import { estaPago } from "@/lib/financeiro";
+import { calcularIndicadoresViagemCombustivel } from "@/lib/indicadores-despesas-cotista";
 import { usePortalClock } from "@/lib/clock";
 import { mensagemErro } from "@/lib/api";
 import {
@@ -149,9 +150,10 @@ function Financeiro() {
   const [documentPath, setDocumentPath] = useState<string | null>(null);
   const [visible, setVisible] = useState(12);
   const [refreshing, setRefreshing] = useState(false);
+  const { aeronave } = useAeronaveSelecionada();
   const financial = useFinanceiro();
   const settlements = useBaixas();
-  const balance = useBalanco(months);
+  const balance = useBalanco(months, aeronave?.aeronave_id ?? "");
   const fuel = useAbastecimentos(months);
   // Período anterior de igual tamanho, sem sobreposição. Meses avulsos usam a mesma
   // distância do intervalo completo; o rótulo deixa explícita a comparação.
@@ -171,7 +173,7 @@ function Financeiro() {
       ].sort(),
     [currentMonth, months, previousMonths],
   );
-  const history = useBalanco(historyMonths);
+  const history = useBalanco(historyMonths, aeronave?.aeronave_id ?? "");
   const requests = useMemo(() => new Set(settlements.data?.ids ?? []), [settlements.data]);
   const money = (value: unknown) => (hidden ? "••••••" : centavos(n(value)));
   const allExpenses = useMemo(() => financial.data?.despesas ?? [], [financial.data?.despesas]);
@@ -180,14 +182,13 @@ function Financeiro() {
   const allHistory = useMemo(() => history.data?.lancamentos ?? [], [history.data?.lancamentos]);
   const normalizedQuery = fold(query.trim());
 
-  const { aeronave } = useAeronaveSelecionada();
   const aeronaveMatricula = aeronave?.matricula_registro ?? "";
   const categoryOptions = useMemo(
     () =>
       [
-        ...new Set(allExpenses.map((d) => d.categoria_nome).filter((v): v is string => Boolean(v))),
+        ...new Set([...allExpenses, ...balanceRows].map((d) => d.categoria_nome).filter((v): v is string => Boolean(v))),
       ].sort(),
-    [allExpenses],
+    [allExpenses, balanceRows],
   );
   const filterCount =
     Number(Boolean(category)) +
@@ -257,15 +258,12 @@ function Financeiro() {
     (d) => months.includes(d.mes) && d.matricula_registro === aeronaveMatricula,
   );
   const analysisTotal = sum(analysisRows, (d) => d.valor_rateado_centavos);
-  const travelRows = analysisRows.filter((d) =>
-    /viagem|voo|a[eé]reo|passagem|aeroportu|taxa/i.test(
-      `${d.categoria_nome || ""} ${d.descricao_despesa || ""}`,
-    ),
-  );
-  const combustionRows = analysisRows.filter((d) =>
-    /combust|querosene|abastec|avgas|jeta/i.test(
-      `${d.categoria_nome || ""} ${d.descricao_despesa || ""}`,
-    ),
+  const indicadoresPeriodo = calcularIndicadoresViagemCombustivel(
+    analysisRows.map((linha) => ({
+      id: linha.id,
+      categoria: linha.categoria_nome ?? "",
+      suaParteCentavos: n(linha.valor_rateado_centavos),
+    })),
   );
   const series = useMemo(
     () =>
@@ -462,6 +460,33 @@ function Financeiro() {
                     hidden={hidden}
                     onSelectMonth={(mes) => setMonths([mes])}
                   />
+                  <section className="sf-panel" aria-label="Indicadores de viagens e combustível">
+                    <SectionTitle title="Viagens e combustível" caption="Custos rateados e ticket médio por lançamento" />
+                    <div className="sf-stat-grid">
+                      <Metric label="Custo de viagem" value={money(indicadoresPeriodo.viagens.totalCentavos)} hint={`${indicadoresPeriodo.viagens.quantidade} lançamento(s)`} />
+                      <Metric label="Ticket médio · viagem" value={indicadoresPeriodo.viagens.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.viagens.ticketMedioCentavos)} hint="Sua parcela ÷ lançamentos únicos" />
+                      <Metric label="Custo de combustível" value={money(indicadoresPeriodo.combustivel.totalCentavos)} hint={`${indicadoresPeriodo.combustivel.quantidade} abastecimento(s)`} />
+                      <Metric label="Ticket médio · combustível" value={indicadoresPeriodo.combustivel.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.combustivel.ticketMedioCentavos)} hint="Sua parcela ÷ abastecimentos únicos" />
+                    </div>
+                  </section>
+                  {balance.data?.conciliacao && (
+                    <section className="sf-panel" aria-label="Conciliação financeira pessoal">
+                      <SectionTitle title="Sua posição no fechamento" caption="Mesmo motor de conciliação do Financeiro Share · preliminar" />
+                      <div className="sf-stat-grid">
+                        <Metric label="Despesas devidas" value={money(balance.data.conciliacao.devidoCentavos)} hint="Seu rateio no período" />
+                        <Metric label="Pagamentos pessoais" value={money(balance.data.conciliacao.pagoPessoalCentavos)} hint="Pagamentos próprios confirmados" />
+                        <Metric label="Saldo pessoal" value={money(balance.data.conciliacao.saldoPessoalCentavos)} hint="Pagamentos próprios menos despesas" />
+                        {balance.data.conciliacao.posicaoHoldingCentavos !== null && (
+                          <Metric label="Posição da holding" value={money(balance.data.conciliacao.posicaoHoldingCentavos)} hint="Inclui aportes identificados" />
+                        )}
+                      </div>
+                      {balance.data.conciliacao.avisos.length > 0 && (
+                        <p className="mt-3 text-xs text-muted-foreground">
+                          Há pendências de conciliação; confira o fechamento com a Share Brasil antes de realizar acertos.
+                        </p>
+                      )}
+                    </section>
+                  )}
                   <section className="sf-panel">
                     <SectionTitle
                       title="Entre cotistas"
@@ -544,22 +569,13 @@ function Financeiro() {
                     />
                     <Metric
                       label="Ticket médio · viagem"
-                      value={money(
-                        travelRows.length
-                          ? sum(travelRows, (d) => d.valor_rateado_centavos) / travelRows.length
-                          : 0,
-                      )}
-                      hint={`${travelRows.length} lançamentos classificados por descrição`}
+                      value={indicadoresPeriodo.viagens.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.viagens.ticketMedioCentavos)}
+                      hint={`${indicadoresPeriodo.viagens.quantidade} lançamentos de viagem`}
                     />
                     <Metric
                       label="Ticket médio · combustível"
-                      value={money(
-                        combustionRows.length
-                          ? sum(combustionRows, (d) => d.valor_rateado_centavos) /
-                              combustionRows.length
-                          : 0,
-                      )}
-                      hint={`${combustionRows.length} lançamentos classificados por descrição`}
+                      value={indicadoresPeriodo.combustivel.ticketMedioCentavos === null ? "—" : money(indicadoresPeriodo.combustivel.ticketMedioCentavos)}
+                      hint={`${indicadoresPeriodo.combustivel.quantidade} abastecimentos`}
                     />
                   </div>
                   <div className="sf-analysis-grid">

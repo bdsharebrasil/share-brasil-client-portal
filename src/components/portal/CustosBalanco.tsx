@@ -77,7 +77,7 @@ export function CustosBalanco({
   const maximo = Math.max(
     1,
     ...dados.mensal.map((m) =>
-      metrica === "custos" ? m[escopo].total_centavos : m[escopo].minutos_voo,
+      metrica === "custos" ? m[escopo].total_centavos : (m[escopo].minutos_operacionais ?? 0),
     ),
   );
   const periodo =
@@ -102,7 +102,25 @@ export function CustosBalanco({
           </select>
         </label>
       </div>
-      <div className="cp-metrics">
+      <div className="cp-metrics" aria-label="Custos e denominadores separados por escopo">
+        <div className="cp-panel cp-metric">
+          <span>CUSTO TOTAL DA AERONAVE</span>
+          <strong>{money(dados.resumo.aeronave.total_centavos)}</strong>
+          <small>
+            {dados.resumo.aeronave.minutos_operacionais == null
+              ? "Tempo operacional indisponível"
+              : `${duracaoCusto(dados.resumo.aeronave.minutos_operacionais)} AC–COR · ${dados.resumo.aeronave.custo_hora_centavos == null ? "custo/h indisponível" : `${money(dados.resumo.aeronave.custo_hora_centavos)}/h`}`}
+          </small>
+        </div>
+        <div className="cp-panel cp-metric">
+          <span>CUSTO ATRIBUÍDO AO COTISTA</span>
+          <strong>{money(dados.resumo.cotista.total_centavos)}</strong>
+          <small>
+            {dados.resumo.cotista.minutos_operacionais == null
+              ? "Tempo operacional atribuído indisponível"
+              : `${duracaoCusto(dados.resumo.cotista.minutos_operacionais)} AC–COR atribuído · ${dados.resumo.cotista.custo_hora_centavos == null ? "custo/h indisponível" : `${money(dados.resumo.cotista.custo_hora_centavos)}/h`}`}
+          </small>
+        </div>
         <div className="cp-panel cp-metric">
           <span>
             {escopo === "aeronave"
@@ -124,7 +142,7 @@ export function CustosBalanco({
           </small>
         </div>
         <div className="cp-panel cp-metric cp-highlight">
-          <span>CUSTO EFETIVO POR HORA</span>
+          <span>{escopo === "aeronave" ? "CUSTO/HORA DA AERONAVE" : "CUSTO/HORA ATRIBUÍDO AO COTISTA"}</span>
           <strong>
             {resumo.custo_hora_centavos === null
               ? "—"
@@ -133,7 +151,7 @@ export function CustosBalanco({
           <small>
             {resumo.custo_hora_centavos === null
               ? "Exige horas de voo completas no período"
-              : "Despesas + reserva ÷ horas do período"}
+              : "Custo atribuído ÷ horas operacionais AC–COR do mesmo escopo"}
           </small>
         </div>
       </div>
@@ -155,7 +173,7 @@ export function CustosBalanco({
                 aria-pressed={metrica === "horas"}
                 onClick={() => setMetrica("horas")}
               >
-                Horas
+                Horas operacionais
               </button>
             </div>
           </div>
@@ -168,7 +186,7 @@ export function CustosBalanco({
               const valor =
                 metrica === "custos"
                   ? m[escopo].total_centavos
-                  : m[escopo].minutos_voo;
+                  : (m[escopo].minutos_operacionais ?? 0);
               const label =
                 metrica === "custos" ? money(valor) : duracaoCusto(valor);
               return (
@@ -261,8 +279,10 @@ export function CustosBalanco({
         {escopo === "aeronave"
           ? "Total das parcelas de rateio da aeronave, sem duplicar o valor integral de cada despesa."
           : "Despesas da sua cota e voos atribuídos a você, incluindo empréstimos registrados."}{" "}
-        Competência financeira e horas usam o mesmo período. Estornos e
-        cancelamentos são excluídos.
+        Despesas por data de emissão; horas pelo diário de bordo no mesmo
+        período. AC–COR determina o custo/hora; DEP–POU informa tempo de voo.
+        TR/VT é compartilhado igualmente entre cotistas ativos; empréstimo
+        pertence exclusivamente ao tomador. Estornos e cancelamentos são excluídos.
       </p>
     </section>
   );

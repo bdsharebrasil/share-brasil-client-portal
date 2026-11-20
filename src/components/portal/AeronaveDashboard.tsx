@@ -458,6 +458,22 @@ function Panorama({
   const flight = stats.vooMaisLongo;
   return (
     <div className="space-y-5">
+      <div className="grid gap-3 sm:grid-cols-2" aria-label="Custos independentes da aeronave e da cota">
+        <div className="panel flex min-w-0 flex-col gap-1 p-4">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Custo total da aeronave</span>
+          <strong className="text-xl font-semibold num">{money(stats.custoTotalAeronaveCentavos)}</strong>
+          <span className="text-xs text-muted-foreground">
+            {number.format(stats.horasOperacionaisAeronave)} h operacionais AC–COR · {stats.custoHoraAeronaveCentavos === null ? "Custo/h indisponível" : `${money(stats.custoHoraAeronaveCentavos)}/h`}
+          </span>
+        </div>
+        <div className="panel flex min-w-0 flex-col gap-1 p-4">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Custo atribuído à sua cota</span>
+          <strong className="text-xl font-semibold num">{money(stats.custoCotistaCentavos)}</strong>
+          <span className="text-xs text-muted-foreground">
+            {number.format(stats.horasOperacionaisCotista)} h atribuídas AC–COR · {stats.custoHoraCotistaCentavos === null ? "Custo/h indisponível" : `${money(stats.custoHoraCotistaCentavos)}/h`}
+          </span>
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Metric
           icon={Timer}
@@ -490,8 +506,8 @@ function Panorama({
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Panel
-          title="Composição dos custos"
-          subtitle="Valores registrados no período"
+          title="Composição dos custos da sua cota"
+          subtitle="Rateios atribuídos à sua cota no período"
           action={
             <span className="whitespace-nowrap rounded-md bg-surface-2 px-2 py-1 text-[11px] font-medium text-muted-foreground">
               {categories.length} categorias
@@ -643,7 +659,7 @@ function MonthlyChart({
           mes,
           label: monthLabel(mes),
           value:
-            included && !future && record && Number.isFinite(record.custoHoraCentavos)
+            included && !future && record && record.horas > 0 && Number.isFinite(record.custoHoraCentavos)
               ? record.custoHoraCentavos
               : null,
         };
@@ -656,7 +672,8 @@ function MonthlyChart({
   );
   const totalCost = selectedRecords.reduce((sum, item) => sum + safe(item.valorCentavos), 0);
   const totalHours = selectedRecords.reduce((sum, item) => sum + safe(item.horas), 0);
-  const costPerHour = totalHours > 0 ? Math.round(totalCost / totalHours) : null;
+  const costPerHour = totalHours > 0 && selectedRecords.every(item => item.valorCentavos === 0 || item.horas > 0)
+    ? Math.round(totalCost / totalHours) : null;
   const periodLabel =
     meses.length === 0
       ? `Todos os meses · ${year}`
@@ -676,7 +693,7 @@ function MonthlyChart({
     );
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `custos-aeronave-${year}.csv`;
+    anchor.download = `custos-cotista-${year}.csv`;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
@@ -685,8 +702,8 @@ function MonthlyChart({
   }
   return (
     <Panel
-      title="Custo por hora"
-      subtitle="Valores dos meses selecionados"
+      title="Custo por hora da sua cota"
+      subtitle="Custo atribuído ÷ horas operacionais atribuídas (AC–COR)"
       action={
         <button
           type="button"
@@ -846,16 +863,21 @@ export function buildProjection(data: DashboardData, monthsInScope?: number) {
     (data.ano === currentYear() ? Math.max(1, Number(hojeBrasilia().slice(5, 7))) : 12);
   const costs = data.projecaoCustos;
   const fixedMonthly = safe(costs.fixoCentavos) / months;
-  const flownHours = Math.max(0, safe(data.estatisticas.horas));
+  const flownHours = Math.max(0, safe(data.estatisticas.horasOperacionaisCotista));
   const variableTotal = safe(costs.variavelPorVooCentavos) + safe(costs.variavelPorHoraCentavos);
   const extraTotal = safe(costs.extraCentavos);
+  const outros = safe(costs.naoClassificadosCentavos);
+  const valorRealDaCota = safe(data.estatisticas.custoCotistaCentavos);
+  const metodo = outros > 0 ? "media_historica" : "natureza_custo";
+  const mediaHistorica = flownHours > 0 ? valorRealDaCota / flownHours : 0;
   const variableHourly = flownHours > 0 ? variableTotal / flownHours : 0;
   const extraHourly = flownHours > 0 ? extraTotal / flownHours : 0;
   const fuelHourly = flownHours > 0 ? safe(costs.combustivelCentavos) / flownHours : 0;
   const rows = Array.from({ length: MAX_HOURS }, (_, index) => {
     const hours = index + 1;
-    const fixedPerHour = fixedMonthly / hours;
-    const hourlyCost = fixedPerHour + variableHourly + extraHourly;
+    const fixedPerHour = metodo === "media_historica" ? 0 : fixedMonthly / hours;
+    const hourlyCost = metodo === "media_historica"
+      ? mediaHistorica : fixedPerHour + variableHourly + extraHourly;
     return {
       hours,
       fixedPerHour,
@@ -863,7 +885,8 @@ export function buildProjection(data: DashboardData, monthsInScope?: number) {
       extraHourly,
       fuelHourly,
       hourlyCost,
-      totalCost: fixedMonthly + (variableHourly + extraHourly) * hours,
+      totalCost: metodo === "media_historica"
+        ? mediaHistorica * hours : fixedMonthly + (variableHourly + extraHourly) * hours,
     };
   });
   return {
@@ -874,12 +897,8 @@ export function buildProjection(data: DashboardData, monthsInScope?: number) {
     extraHourly,
     fuelHourly,
     rows,
-    noCosts: [
-      costs.fixoCentavos,
-      costs.variavelPorVooCentavos,
-      costs.variavelPorHoraCentavos,
-      costs.extraCentavos,
-    ].every((value) => safe(value) === 0),
+    metodo,
+    noCosts: valorRealDaCota === 0,
     insufficientHours: flownHours === 0,
   };
 }
@@ -897,7 +916,7 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
       ? ((selected.hourlyCost - comparison.hourlyCost) / selected.hourlyCost) * 100
       : 0;
   const sliderId = useId();
-  const hasCost = !projection.noCosts;
+  const hasCost = !projection.noCosts && !projection.insufficientHours;
   const update = (value: number) => {
     const next = clamp(value);
     setTarget(next);
@@ -918,9 +937,16 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
         <div className={alertClass}>
           <Info size={18} className="mt-0.5 shrink-0 text-primary" />
           <span>
-            Sem horas registradas. A simulação considera apenas o custo fixo; não é possível estimar
-            variáveis e extras por hora.
+            Sem horas operacionais AC–COR atribuídas à sua cota. Não é possível calcular
+            uma projeção por hora confiável.
           </span>
+        </div>
+      )}
+      {projection.metodo === "media_historica" && hasCost && (
+        <div className={alertClass}>
+          <Info size={18} className="mt-0.5 shrink-0 text-primary" />
+          <span>Existem despesas sem natureza econômica classificada. A projeção usa a
+          média histórica do custo atribuído à cota, sem presumir parcelas fixas ou variáveis.</span>
         </div>
       )}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

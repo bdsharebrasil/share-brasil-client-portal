@@ -111,12 +111,14 @@ export const useDisponibilidade = (de: string, ate: string) =>
     queryFn: () => api<Disponibilidade>(`disponibilidade?de=${de}&ate=${ate}`),
   });
 
-export const useBalanco = (meses: string[]) =>
+export const useBalanco = (meses: string[], aeronaveId: string) =>
   useQuery({
-    queryKey: ["balanco", [...meses].sort().join(",")],
-    queryFn: () => api<Balanco>(`balanco?meses=${[...meses].sort().join(",")}`),
+    queryKey: ["balanco", aeronaveId, [...meses].sort().join(",")],
+    queryFn: () => api<Balanco>(`balanco?${new URLSearchParams({
+      aeronave_id: aeronaveId, meses: [...meses].sort().join(","),
+    })}`),
     retry: false,
-    enabled: meses.length > 0,
+    enabled: Boolean(aeronaveId) && meses.length > 0,
   });
 
 export const useAbastecimentos = (meses: string[]) =>

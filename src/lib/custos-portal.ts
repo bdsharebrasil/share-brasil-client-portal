@@ -3,7 +3,11 @@ export type GrupoCusto =
 export type ResumoCusto = {
   total_centavos: number;
   minutos_voo: number;
+  /** Tempo AC–COR usado no custo por hora; DEP–POU permanece separado. */
+  minutos_operacionais?: number;
+  etapas_atribuidas?: number;
   etapas_sem_tempo: number;
+  etapas_sem_tempo_voo?: number;
   custo_hora_centavos: number | null;
   grupos: Record<GrupoCusto, { valor_centavos: number; percentual: number }>;
 };
