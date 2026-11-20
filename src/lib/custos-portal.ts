@@ -1,3 +1,34 @@
+/**
+ * Estimativa do custo operacional de UMA rota específica (ida e volta).
+ * Não representa a mensalidade, crédito ou valor a cobrar ao cotista.
+ */
+export type EstimativaVooIndividual = {
+  total_centavos: number;
+  distancia_nm: number;
+  tempo_voo_minutos: number;
+  ida_e_volta: boolean;
+  aviso: string | null;
+  modelo_estimativa?: "voo_individual";
+  inclui_estrutura_fixa_mensal?: boolean;
+  componentes: {
+    combustivel_centavos: number;
+    manutencao_reservas_centavos: number;
+    taxas_centavos: number;
+    pernoite_centavos: number;
+  };
+  componentes_disponiveis?: {
+    combustivel: boolean;
+    manutencao_reservas: boolean;
+    taxas: boolean;
+    pernoite: boolean;
+  };
+  combustivel?: {
+    tipo: "JET" | "AVGAS";
+    preco_medio: number;
+    fonte: string[];
+  };
+};
+
 export type GrupoCusto =
   "fixos" | "variaveis" | "reservas" | "extras" | "nao_classificados";
 export type ResumoCusto = {

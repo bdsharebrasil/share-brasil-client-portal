@@ -1,7 +1,5 @@
 import { adicionarDias, hojeBrasilia, usePortalClock, TIME_ZONE } from "@/lib/clock";
-import { centavos } from "@/lib/format";
 import { SimuladorCustosVoo } from "@/components/portal/SimuladorCustosVoo";
-import { usePortalMe } from "@/lib/queries";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,7 +32,7 @@ import {
 } from "@/components/portal/ui";
 import { FolderCard } from "@/components/portal/FolderCard";
 import { SearchableCombobox, type ComboboxItem } from "@/components/ui/searchable-combobox";
-import { api, ApiError, mensagemErro } from "@/lib/api";
+import { api, mensagemErro } from "@/lib/api";
 import { data, hora, horaBrasilia, horas, mesLabel } from "@/lib/format";
 import { urlMapaRastreio, vooConfirmadoAtivo } from "@/lib/flight-tracking";
 import {
@@ -45,6 +43,7 @@ import {
   useSolicitacoes,
 } from "@/lib/queries";
 import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
+import "./agendamento-compacto.css";
 type Tab = "agendar" | "historico" | "simulador";
 
 export const Route = createFileRoute("/_portal/agendamento")({
@@ -96,7 +95,7 @@ function Agendamento() {
           ]}
         />
       </div>
-      <div className="w-full px-4 py-4 sm:px-8 sm:py-6">
+      <div className="agendamento-conteudo w-full px-4 py-4 sm:px-8 sm:py-6">
         {tab === "agendar" && (
           <NovoAgendamento onDone={() => navigate({ search: { tab: "historico" } })} />
         )}
@@ -262,6 +261,14 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       toast.error("A data final precisa ser igual ou posterior à data inicial.");
       return;
     }
+    let cursor = inicio;
+    while (cursor <= fim) {
+      if (ocupados.has(cursor)) {
+        toast.error("Existe uma reserva confirmada dentro do período escolhido.");
+        return;
+      }
+      cursor = adicionarDias(cursor, 1);
+    }
     setEnviando(true);
     try {
       await api("solicitacoes", {
@@ -306,16 +313,16 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   return (
     <form
       onSubmit={enviar}
-      className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
+      className="agendamento-form mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
-      <div className="min-w-0 space-y-5 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
-        <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-[13px]">
+      <div className="agendamento-formulario min-w-0 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
+        <div className="agendamento-rota relative grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-[13px]">
           <AerodromoInput
             label="Saindo de"
             labelClassName=""
             placeholder="De onde você deseja partir?"
             icon={<PlaneTakeoff className="size-5 shrink-0" />}
-            className="h-14"
+            className="h-11"
             value={origem}
             selectedLabel={origemLabel}
             onChange={(value, label) => {
@@ -329,7 +336,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
             labelClassName=""
             placeholder="Para onde você quer ir?"
             icon={<PlaneLanding className="size-5 shrink-0" />}
-            className="h-14"
+            className="h-11"
             value={destino}
             selectedLabel={destinoLabel}
             onChange={(value, label) => {
@@ -345,14 +352,14 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(destinoLabel);
               setDestinoLabel(origemLabel);
             }}
-            className="relative z-10 order-3 mx-auto grid size-9 place-items-center rounded-full border border-[#b7e963] bg-[#b7e963] text-[rgba(43,56,25,1)] shadow-sm transition hover:brightness-110 sm:absolute sm:left-1/2 sm:top-[54px] sm:-translate-x-1/2 sm:-translate-y-1/2"
+            className="relative z-10 order-3 mx-auto grid size-9 place-items-center rounded-full border border-[#b7e963] bg-[#b7e963] text-[rgba(43,56,25,1)] shadow-sm transition hover:brightness-110 sm:absolute sm:left-1/2 sm:top-[45px] sm:-translate-x-1/2 sm:-translate-y-1/2"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />
           </button>
         </div>
 
-        <div className="min-w-0">
+        <div className="agendamento-calendario min-w-0">
           <div className="mb-2 flex items-center justify-between">
             <label className="eyebrow">Data do voo</label>
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
@@ -368,15 +375,24 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
             start={inicio}
             end={fim}
             onSelect={(date) => {
-              if (!inicio || (inicio && fim)) {
+              if (!inicio || fim) {
                 setInicio(date);
                 setFim("");
-              } else if (date < inicio) {
-                setInicio(date);
-                setFim(inicio);
-              } else {
-                setFim(date);
+                return;
               }
+              const comeco = date < inicio ? date : inicio;
+              const termino = date < inicio ? inicio : date;
+              // Não permitir selecionar um período que atravesse dias ocupados.
+              let cursor = comeco;
+              while (cursor <= termino) {
+                if (ocupados.has(cursor)) {
+                  toast.error("O período inclui um dia ocupado. Escolha outro intervalo.");
+                  return;
+                }
+                cursor = adicionarDias(cursor, 1);
+              }
+              setInicio(comeco);
+              setFim(termino);
             }}
             minDate={de}
             maxDate={ate}
@@ -388,12 +404,12 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="agendamento-horarios grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="min-w-0">
             <label className="eyebrow mx-auto mb-1.5 block text-center">
               Horário previsto · Brasília
             </label>
-            <div className="mx-[29px] flex h-12 items-center gap-2 rounded-2xl bg-background/60 px-[66px] focus-within:ring-1 focus-within:ring-primary">
+            <div className="agendamento-horario-campo mx-[29px] flex h-12 items-center gap-2 rounded-2xl bg-background/60 px-[66px] focus-within:ring-1 focus-within:ring-primary">
               <Clock className="size-4 text-muted-foreground" />
               <input
                 type="time"
@@ -413,12 +429,12 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
         </div>
 
-        <div>
+        <div className="agendamento-observacoes">
           <label className="eyebrow mb-1.5 block">Observações</label>
           <textarea
             value={obs}
             onChange={(e) => setObs(e.target.value)}
-            rows={3}
+            rows={2}
             maxLength={800}
             placeholder="Escalas, preferências, bagagem…"
             className="w-full resize-none rounded-xl border border-input bg-background/40 px-3.5 py-3 text-base outline-none focus:border-primary sm:text-sm"
@@ -427,8 +443,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       </div>
 
       {/* Resumo */}
-      <aside className="h-fit overflow-hidden rounded-3xl border border-border bg-surface shadow-lg lg:sticky lg:top-6">
-        <div className="relative h-44">
+      <aside className="agendamento-resumo h-fit overflow-hidden rounded-3xl border border-border bg-surface shadow-lg lg:sticky lg:top-6">
+        <div className="agendamento-resumo-foto relative h-44">
           <AircraftImage
             key={aeronaveId}
             url={imagemAeronave}
@@ -449,7 +465,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
             <span className="font-display text-3xl font-semibold">{destino || "----"}</span>
           </div>
         </div>
-        <div className="space-y-5 px-5 pb-5 pt-3">
+        <div className="agendamento-resumo-corpo px-5 pb-5 pt-3">
           <p className="eyebrow">Resumo da solicitação</p>
           <dl className="space-y-2.5 text-sm">
             {[
@@ -475,7 +491,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           <button
             type="submit"
             disabled={enviando}
-            className="flight-submit-button flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+            className="flight-submit-button agendamento-enviar flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
           >
             Solicitar voo
             <span className="grid size-9 place-items-center rounded-full bg-background text-foreground">
@@ -523,8 +539,8 @@ function MobileDatePicker({
   }).format(first);
   const ym = `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, "0")}`;
   return (
-    <div className="-mx-px rounded-2xl border border-border bg-background/30 px-8 py-3 sm:py-4">
-      <div className="mb-3 flex items-center justify-between">
+    <div className="agendamento-grade -mx-px rounded-2xl border border-border bg-background/30 px-8 py-3 sm:py-4">
+      <div className="agendamento-mes-cabecalho mb-3 flex items-center justify-between">
         <button
           type="button"
           aria-label="Mês anterior"
@@ -532,7 +548,7 @@ function MobileDatePicker({
           onClick={() =>
             setMonth(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() - 1, 1, 12)))
           }
-          className="grid size-10 place-items-center rounded-xl border border-border disabled:opacity-30"
+          className="agendamento-navegacao grid size-10 place-items-center rounded-xl border border-border disabled:opacity-30"
         >
           <ChevronLeft className="size-4" />
         </button>
@@ -547,7 +563,7 @@ function MobileDatePicker({
           onClick={() =>
             setMonth(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1, 12)))
           }
-          className="grid size-10 place-items-center rounded-xl border border-border disabled:opacity-30"
+          className="agendamento-navegacao grid size-10 place-items-center rounded-xl border border-border disabled:opacity-30"
         >
           <ChevronRight className="size-4" />
         </button>
@@ -578,7 +594,7 @@ function MobileDatePicker({
               disabled={blocked}
               aria-pressed={active}
               onClick={() => onSelect(key)}
-              className={`relative mx-auto grid aspect-square w-full max-w-12 place-items-center rounded-2xl text-sm font-semibold transition ${active ? "bg-primary text-primary-foreground shadow-lg" : inRange ? "bg-primary/20 text-primary" : blocked ? "text-muted-foreground/40" : "hover:bg-surface-2 active:scale-95"}`}
+              className={`agendamento-dia relative mx-auto grid aspect-square w-full max-w-12 place-items-center rounded-2xl text-sm font-semibold transition ${active ? "bg-primary text-primary-foreground shadow-lg" : inRange ? "bg-primary/20 text-primary" : blocked ? "text-muted-foreground/40" : "hover:bg-surface-2 active:scale-95"}`}
             >
               {i + 1}
               {busy && <span className="absolute bottom-1 size-1 rounded-full bg-destructive" />}
@@ -588,13 +604,6 @@ function MobileDatePicker({
       </div>
     </div>
   );
-}
-
-function simulationDuration(hours: number): string {
-  const minutes = Math.max(1, Math.round(hours * 60));
-  return minutes < 60
-    ? `${minutes} min`
-    : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
 }
 
 type RouteAirport = { code: string; label: string };
@@ -653,237 +662,11 @@ function AerodromoRota({
 }
 
 function SimuladorVoo() {
-  const { data, isLoading } = usePortalMe();
-  if (isLoading) return <Skeleton className="h-64" />;
-  const user = data?.user;
-  const financeiro = Boolean(user && (!user.principal_id || user.permissoes == null || user.permissoes.includes("financeiro")));
-  return financeiro ? <SimuladorCustosVoo CampoAerodromo={AerodromoRota} /> : <SimuladorVooBasico />;
+  // Estimativa exclusiva de uma rota individual. Não depende de uso anual,
+  // número hipotético de cotas nem da planilha financeira do mês.
+  return <SimuladorCustosVoo CampoAerodromo={AerodromoRota} />;
 }
 
-function SimuladorVooBasico() {
-  const [period] = useState(() => ({
-    de: hojeBrasilia(),
-    ate: adicionarDias(hojeBrasilia(), 365),
-  }));
-  const availability = useDisponibilidade(period.de, period.ate);
-  const aeronaves = availability.data?.aeronaves ?? [];
-  const { aeronaveId } = useAeronaveSelecionada();
-  const aircraft = aeronaves.find((a) => a.id === aeronaveId) ?? aeronaves[0];
-  const [origin, setOrigin] = useState<RouteAirport | null>(null);
-  const [destination, setDestination] = useState<RouteAirport | null>(null);
-  const [idaEVolta, setIdaEVolta] = useState(false);
-  const [diasFora, setDiasFora] = useState(0);
-  const hasRoute = Boolean(origin && destination && origin.code !== destination.code);
-
-  const simulation = useQuery({
-    queryKey: ["simulador-voo", aircraft?.id, origin?.code, destination?.code, idaEVolta, diasFora],
-    queryFn: () =>
-      api<{
-        total_centavos: number;
-        distancia_nm: number;
-        tempo_voo_minutos: number;
-        ida_e_volta: boolean;
-        aviso: string | null;
-        componentes: {
-          combustivel_centavos: number;
-          manutencao_reservas_centavos: number;
-          taxas_centavos: number;
-          pernoite_centavos: number;
-        };
-      }>("simulador/voo", {
-        method: "POST",
-        body: JSON.stringify({
-          aeronave_id: aircraft!.id,
-          origem: origin!.code,
-          destino: destination!.code,
-          ida_e_volta: idaEVolta,
-          dias_fora: idaEVolta ? diasFora : 0,
-        }),
-      }),
-    enabled: hasRoute && Boolean(aircraft),
-    staleTime: 60_000,
-    retry: false,
-  });
-
-  const waiting = hasRoute && (availability.isLoading || simulation.isFetching);
-  const ready = hasRoute && !waiting && !simulation.isError && Boolean(simulation.data);
-  const hours = (simulation.data?.tempo_voo_minutos ?? 0) / 60;
-
-  return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <div className="panel space-y-4 p-5">
-        <h3 className="font-display text-lg font-semibold">Sua rota</h3>
-
-        <AerodromoRota
-          label="Origem"
-          value={origin}
-          onChange={setOrigin}
-          excluded={destination?.code}
-        />
-        <div className="flex items-center gap-3">
-          <span className="h-px flex-1 bg-border" />
-          <button
-            type="button"
-            aria-label="Inverter origem e destino"
-            disabled={!origin && !destination}
-            onClick={() => {
-              setOrigin(destination);
-              setDestination(origin);
-            }}
-            className="grid size-9 place-items-center rounded-full border border-border bg-background text-muted-foreground hover:bg-surface-2 disabled:opacity-40"
-          >
-            <ArrowRightLeft className="size-4" />
-          </button>
-          <span className="h-px flex-1 bg-border" />
-        </div>
-        <AerodromoRota
-          label="Destino"
-          value={destination}
-          onChange={setDestination}
-          excluded={origin?.code}
-        />
-        <div className="grid gap-3 rounded-xl bg-surface-2 p-3.5 sm:grid-cols-[1fr_auto] sm:items-center">
-          <div>
-            <p className="text-sm font-semibold">Tipo de rota</p>
-            <p className="text-xs text-muted-foreground">
-              Inclua o retorno e os dias fora da base.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <button
-              type="button"
-              aria-pressed={!idaEVolta}
-              onClick={() => {
-                setIdaEVolta(false);
-                setDiasFora(0);
-              }}
-              className={`rounded-lg border px-3 py-2 ${!idaEVolta ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
-            >
-              Só ida
-            </button>
-            <button
-              type="button"
-              aria-pressed={idaEVolta}
-              onClick={() => setIdaEVolta(true)}
-              className={`rounded-lg border px-3 py-2 ${idaEVolta ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
-            >
-              Ida e volta
-            </button>
-          </div>
-          {idaEVolta && (
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
-              <span>Dias fora</span>
-              <input
-                type="number"
-                min={0}
-                max={30}
-                value={diasFora}
-                onChange={(event) =>
-                  setDiasFora(Math.min(30, Math.max(0, Number(event.target.value) || 0)))
-                }
-                className="w-20 rounded-lg border border-border bg-surface px-2 py-2 text-center"
-              />
-            </label>
-          )}
-        </div>
-
-        {availability.isError && (
-          <button
-            type="button"
-            onClick={() => void availability.refetch()}
-            className="text-sm font-semibold text-primary hover:underline"
-          >
-            Não foi possível carregar sua aeronave. Tentar novamente
-          </button>
-        )}
-      </div>
-
-      <div className="panel flex min-h-72 flex-col justify-center p-5" aria-busy={waiting}>
-        {ready ? (
-          <div className="space-y-5">
-            <div>
-              <p className="eyebrow">Valor estimado do voo</p>
-              <p className="num mt-1 font-display text-4xl font-semibold">
-                {centavos(simulation.data!.total_centavos)}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {origin?.code} → {destination?.code}
-              </p>
-            </div>
-            <dl className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-surface p-3.5">
-                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Clock className="size-3.5" aria-hidden="true" /> Tempo de voo
-                </dt>
-                <dd className="num mt-1 font-semibold">{simulationDuration(hours)}</dd>
-              </div>
-              <div className="rounded-xl bg-surface p-3.5">
-                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <MapPin className="size-3.5" aria-hidden="true" /> Distância
-                </dt>
-                <dd className="num mt-1 font-semibold">
-                  {Math.max(1, Math.round(simulation.data!.distancia_nm))} NM
-                </dd>
-              </div>
-            </dl>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-4 text-sm">
-              <dt className="text-muted-foreground">Combustível</dt>
-              <dd className="num text-right font-semibold">
-                {centavos(simulation.data!.componentes.combustivel_centavos)}
-              </dd>
-              <dt className="text-muted-foreground">Manutenção e reservas</dt>
-              <dd className="num text-right font-semibold">
-                {centavos(simulation.data!.componentes.manutencao_reservas_centavos)}
-              </dd>
-              <dt className="text-muted-foreground">Taxas</dt>
-              <dd className="num text-right font-semibold">
-                {centavos(simulation.data!.componentes.taxas_centavos)}
-              </dd>
-              <dt className="text-muted-foreground">Pernoite</dt>
-              <dd className="num text-right font-semibold">
-                {centavos(simulation.data!.componentes.pernoite_centavos)}
-              </dd>
-            </dl>
-            <p className="text-xs text-muted-foreground">
-              {simulation.data!.aviso === "estimativa parcial"
-                ? "Estimativa parcial: apenas os custos cadastrados estão incluídos."
-                : "Valor estimado, sujeito a variações."}
-            </p>
-          </div>
-        ) : waiting ? (
-          <div className="flex flex-col items-center gap-2 text-center">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
-            <p className="font-semibold">Calculando…</p>
-          </div>
-        ) : hasRoute ? (
-          <div className="flex flex-col items-center gap-3 text-center">
-            <p className="font-semibold">Não foi possível estimar esta rota.</p>
-            <p className="text-sm text-muted-foreground">
-              {simulation.error instanceof ApiError
-                ? simulation.error.code
-                : "Falha de conexão. Verifique sua internet."}
-            </p>
-            {simulation.isError && (
-              <button
-                type="button"
-                onClick={() => void simulation.refetch()}
-                className="h-9 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-surface-2"
-              >
-                Tentar novamente
-              </button>
-            )}
-          </div>
-        ) : (
-          <Empty
-            icon={Plane}
-            title="Simule antes de solicitar"
-            text="Escolha origem e destino para ver o valor estimado."
-          />
-        )}
-      </div>
-    </div>
-  );
-}
 function Historico() {
   usePortalClock();
   const { data: lista, isLoading } = useSolicitacoes();
