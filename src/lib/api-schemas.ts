@@ -201,6 +201,23 @@ export function parseApiResponse(path: string, value: unknown): unknown {
   const parsed =
     schemas[route]?.parse(value) ??
     record.or(z.array(z.unknown())).parse(value);
+  if (route === "diario-bordo") {
+    const result = parsed as Record<string, unknown>;
+    const normalizeFlight = (flight: unknown) => {
+      if (!flight || typeof flight !== "object" || Array.isArray(flight)) return flight;
+      const row = flight as Record<string, unknown>;
+      const raw = row["distancia_nm"] ?? row["distanciaNm"] ?? row["distancia"];
+      const distance =
+        typeof raw === "string" ? Number(raw.trim().replace(",", ".")) : Number(raw);
+      return {
+        ...row,
+        distancia_nm: Number.isFinite(distance) && distance > 0 ? distance : null,
+      };
+    };
+    for (const key of ["voos", "voos_emprestimo"]) {
+      if (Array.isArray(result[key])) result[key] = (result[key] as unknown[]).map(normalizeFlight);
+    }
+  }
   if (route === "abastecimentos") {
     const result = parsed as { abastecimentos: Record<string, unknown>[] };
     result.abastecimentos = result.abastecimentos.map(

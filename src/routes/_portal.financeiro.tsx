@@ -232,17 +232,23 @@ function Financeiro() {
       matchesText(`${titleOf(d)} ${d.fornecedor} ${d.pago_por}`) &&
       matchesStatus(d.status, requests.has(d.id), dueOf(d)),
   );
-  const selectedFuel = fuelRows.filter(
-    (a) =>
-      a.matricula_registro === aeronaveMatricula &&
-      matchesText(
-        `${a.fornecedor} ${a.local} ${a.matricula_registro} ${a.voo_origem} ${a.voo_destino} ${a.tipo_combustivel}`,
-      ) &&
-      (status === "todos" ||
-        (status === "pago" && pago(a.status)) ||
-        (status === "aberto" && !pago(a.status)) ||
-        (status === "enviado" && !pago(a.status) && Boolean(a.baixa_solicitada))),
-  );
+  const selectedFuel = fuelRows
+    .filter(
+      (a) =>
+        a.matricula_registro === aeronaveMatricula &&
+        matchesText(
+          `${a.fornecedor} ${a.local} ${a.matricula_registro} ${a.voo_origem} ${a.voo_destino} ${a.tipo_combustivel}`,
+        ) &&
+        (status === "todos" ||
+          (status === "pago" && pago(a.status)) ||
+          (status === "aberto" && !pago(a.status)) ||
+          (status === "enviado" && !pago(a.status) && Boolean(a.baixa_solicitada))),
+    )
+    .sort(
+      (a, b) =>
+        String(b.data || "").localeCompare(String(a.data || "")) ||
+        String(a.id).localeCompare(String(b.id)),
+    );
   const fuelTotal = sum(selectedFuel, (a) => a.valor_total_centavos);
   const liters = sum(selectedFuel, (a) => a.litros);
   const analysisRows = allHistory.filter(
@@ -256,15 +262,6 @@ function Financeiro() {
       suaParteCentavos: n(linha.valor_rateado_centavos),
     })),
   );
-  const categories = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const row of analysisRows)
-      map.set(
-        row.categoria_nome || "Outros",
-        (map.get(row.categoria_nome || "Outros") || 0) + n(row.valor_rateado_centavos),
-      );
-    return [...map].sort((a, b) => b[1] - a[1]);
-  }, [analysisRows]);
   const activeQuery =
     tab === "balanco"
       ? balance
@@ -575,40 +572,7 @@ function Financeiro() {
                     />
                     </div>
                   </section>
-                  <section className="sf-panel sf-category-analysis">
-                    <SectionTitle title="Gastos por categoria" caption="Classificação detalhada das despesas atribuídas à sua cota" />
-                      <div className="sf-category-list">
-                        {categories.length ? (
-                          categories.map(([name, value], index) => (
-                            <div className="sf-category" key={name}>
-                              <div>
-                                <span>
-                                  <small>{String(index + 1).padStart(2, "0")}</small>
-                                  {name}
-                                </span>
-                                <strong>{money(value)}</strong>
-                              </div>
-                              <div className="sf-progress">
-                                <i
-                                  style={{
-                                    width: `${analysisTotal > 0 ? Math.max(0, Math.min(100, (value / analysisTotal) * 100)) : 0}%`,
-                                  }}
-                                />
-                              </div>
-                              <small>
-                                {pct(analysisTotal > 0 ? (value / analysisTotal) * 100 : 0)} do
-                                total
-                              </small>
-                            </div>
-                          ))
-                        ) : (
-                          <EmptyState
-                            title="Sem custos no período"
-                            text="Experimente selecionar outros meses."
-                          />
-                        )}
-                      </div>
-                  </section>
+
                 </>
               )}
 
@@ -701,37 +665,31 @@ function Financeiro() {
                     </div>
                   )}
                   {tab === "abastecimentos" ? (
-                    <div className="sf-fuel-list">
-                      {selectedFuel.length ? (
-                        selectedFuel.slice(0, visible).map((a) => (
-                          <FuelCard
-                            key={a.id}
-                            item={a}
-                            money={money}
-                            onDocument={(type) =>
-                              setDocumentPath(
-                                `abastecimentos/${encodeURIComponent(a.id)}/arquivo/${encodeURIComponent(type)}`,
-                              )
-                            }
-                            onReceipt={() =>
-                              setTarget({
-                                tipo: "abastecimento",
-                                id: a.id,
-                                titulo:
-                                  `Abastecimento ${a.fornecedor || a.local || ""} ${data(a.data)}`.trim(),
-                                valor: money(a.valor_total_centavos),
-                              })
-                            }
-                          />
-                        ))
-                      ) : (
-                        <EmptyState
-                          title="Nenhum abastecimento encontrado"
-                          text="Altere o período ou limpe os filtros."
-                          clear={query || filterCount ? resetFilters : undefined}
-                        />
-                      )}
-                    </div>
+                    selectedFuel.length ? (
+                      <FuelTable
+                        rows={selectedFuel.slice(0, visible)}
+                        money={money}
+                        onDocument={(a, type) =>
+                          setDocumentPath(
+                            `abastecimentos/${encodeURIComponent(a.id)}/arquivo/${encodeURIComponent(type)}`,
+                          )
+                        }
+                        onReceipt={(a) =>
+                          setTarget({
+                            tipo: "abastecimento",
+                            id: a.id,
+                            titulo: `Abastecimento ${a.fornecedor || a.local || ""} ${data(a.data)}`.trim(),
+                            valor: money(a.valor_total_centavos),
+                          })
+                        }
+                      />
+                    ) : (
+                      <EmptyState
+                        title="Nenhum abastecimento encontrado"
+                        text="Altere o período ou limpe os filtros."
+                        clear={query || filterCount ? resetFilters : undefined}
+                      />
+                    )
                   ) : (
                     <ExpenseTable
                       rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(0, visible)}
@@ -847,13 +805,13 @@ function Financeiro() {
               <Detail label="Vencimento" value={data(dueOf(selected))} />
               <Detail label="Pago" value={money(selected.valor_pago_real_centavos)} />
               <Detail label="Saldo deste lançamento" value={money(restante(selected))} />
-              {"matricula_registro" in selected && (
+              {tab !== "balanco" && "matricula_registro" in selected && (
                 <Detail label="Aeronave" value={String(selected.matricula_registro || "—")} />
               )}
               {"fornecedor" in selected && (
                 <Detail label="Fornecedor" value={String(selected.fornecedor || "—")} />
               )}
-              {"pago_por" in selected && (
+              {tab !== "balanco" && "pago_por" in selected && (
                 <Detail
                   label="Pago por"
                   value={String(
@@ -1126,7 +1084,7 @@ function ExpenseList({
     <div className="sf-expenses">
       <div className="sf-table-heading">
         <span>Descrição / emissão</span>
-        <span>{balance ? "Fornecedor / responsável" : "Aeronave"}</span>
+        <span>{balance ? "Fornecedor" : "Aeronave"}</span>
         <span>Seu rateio</span>
         <span>Status</span>
         <span />
@@ -1152,10 +1110,7 @@ function ExpenseList({
           </span>
           <span className="sf-expense-aircraft">
             {balance && "fornecedor" in d ? (
-              <>
-                {d.fornecedor || "—"}
-                <small>{d.pago_por || "Responsável não informado"}</small>
-              </>
+              <>{d.fornecedor || "—"}</>
             ) : "matricula_registro" in d ? (
               String(d.matricula_registro || "—")
             ) : (
@@ -1194,7 +1149,7 @@ function ExpenseTable({
     <div className="sf-erp-table-scroll" role="region" aria-label={balance ? "Tabela de rateios do balanço" : "Tabela de lançamentos da cota"} tabIndex={0}>
       <table className="sf-erp-table">
         <caption className="sf-sr-only">
-          {balance ? "Detalhamento dos rateios da aeronave" : "Lançamentos da sua cota no período"}
+          {balance ? "Detalhamento dos rateios do período" : "Lançamentos da sua cota no período"}
         </caption>
         <colgroup>
           <col style={{ width: 102 }} />
@@ -1212,7 +1167,7 @@ function ExpenseTable({
             <th scope="col">Emissão</th>
             <th scope="col">Descrição</th>
             <th scope="col">Categoria</th>
-            <th scope="col">{balance ? "Fornecedor / responsável" : "Aeronave"}</th>
+            <th scope="col">{balance ? "Fornecedor" : "Aeronave"}</th>
             <th scope="col" className="sf-num">Rateio</th>
             <th scope="col" className="sf-num">Pago</th>
             <th scope="col" className="sf-num">Em aberto</th>
@@ -1239,12 +1194,11 @@ function ExpenseTable({
                 <span>{d.categoria_nome || "—"}</span>
               </td>
               <td className="sf-erp-source" title={balance && "fornecedor" in d
-                ? `${d.fornecedor || "—"} · ${d.pago_por || "Não informado"}`
+                ? String(d.fornecedor || "—")
                 : String(d.matricula_registro || "—")}>
                 {balance && "fornecedor" in d ? (
                   <>
                     <strong>{d.fornecedor || "—"}</strong>
-                    <small>{d.pago_por || (d.pago_diretamente ? "Pagamento direto" : "Responsável não informado")}</small>
                   </>
                 ) : (
                   <strong>{d.matricula_registro || "—"}</strong>
@@ -1329,89 +1283,114 @@ function UploadReceipt({
   );
 }
 
-function FuelCard({
-  item: a,
+function FuelTable({
+  rows,
   money,
   onDocument,
   onReceipt,
 }: {
-  item: Abastecimento;
+  rows: Abastecimento[];
   money: (value: unknown) => string;
-  onDocument: (type: string) => void;
-  onReceipt: () => void;
+  onDocument: (item: Abastecimento, type: string) => void;
+  onReceipt: (item: Abastecimento) => void;
 }) {
-  const documents = [
-    { type: "comanda", present: a.tem_comanda, label: "Comanda" },
-    { type: "nota", present: a.tem_nota, label: "Nota fiscal" },
-    { type: "boleto", present: a.tem_boleto, label: "Boleto" },
-  ];
   return (
-    <article className="sf-fuel-card">
-      <div className="sf-fuel-heading">
-        <span className="sf-icon-tile">
-          <Fuel size={20} />
-        </span>
-        <div>
-          <h3>{a.fornecedor || "Fornecedor não informado"}</h3>
-          <p>
-            {data(a.data)} · {a.matricula_registro || "Aeronave não informada"}
-          </p>
-        </div>
-        <Badge status={a.status} sent={!pago(a.status) && Boolean(a.baixa_solicitada)} />
-      </div>
-      {a.voo_data && (
-        <div className="sf-flight">
-          <Plane size={15} />
-          <span>
-            {a.voo_origem || "—"}
-            <span className="sf-flight-line" />
-            {a.voo_destino || "—"}
-          </span>
-          <small>
-            {data(a.voo_data)}
-            {a.voo_numero ? ` · ${a.voo_numero}` : ""}
-          </small>
-        </div>
-      )}
-      <div className="sf-fuel-metrics">
-        <div>
-          <span>Volume · {a.tipo_combustivel || "Combustível"}</span>
-          <strong>{qty(n(a.litros))} L</strong>
-        </div>
-        <div>
-          <span>Valor integral</span>
-          <strong>{money(a.valor_total_centavos)}</strong>
-        </div>
-      </div>
-      {a.local && <p className="sf-fuel-location">{a.local}</p>}
-      <div className="sf-fuel-actions">
-        <div className="sf-documents">
-          {documents.some((d) => d.present) ? (
-            documents
-              .filter((d) => d.present)
-              .map((d) => (
-                <button
-                  type="button"
-                  className="sf-button"
-                  key={d.type}
-                  onClick={() => onDocument(d.type)}
-                >
-                  <FileText size={14} />
-                  {d.label}
-                </button>
-              ))
-          ) : (
-            <span className="sf-muted">Sem documentos anexados</span>
-          )}
-        </div>
-        {!pago(a.status) && !a.baixa_solicitada && (
-          <button type="button" className="sf-button sf-receipt" onClick={onReceipt}>
-            <Upload size={14} />
-            Enviar comprovante
-          </button>
-        )}
-      </div>
-    </article>
+    <div
+      className="sf-erp-table-scroll"
+      role="region"
+      aria-label="Tabela de abastecimentos por data"
+      tabIndex={0}
+    >
+      <table className="sf-erp-table sf-erp-fuel-table">
+        <caption className="sf-sr-only">Abastecimentos ordenados por data, do mais recente ao mais antigo</caption>
+        <colgroup>
+          <col style={{ width: 92 }} />
+          <col style={{ width: "20%" }} />
+          <col style={{ width: "19%" }} />
+          <col style={{ width: "13%" }} />
+          <col style={{ width: 84 }} />
+          <col style={{ width: 112 }} />
+          <col style={{ width: 112 }} />
+          <col style={{ width: 230 }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Data</th>
+            <th scope="col">Fornecedor / local</th>
+            <th scope="col">Voo relacionado</th>
+            <th scope="col">Combustível</th>
+            <th scope="col" className="sf-num">Volume</th>
+            <th scope="col" className="sf-num">Valor integral</th>
+            <th scope="col">Situação</th>
+            <th scope="col">Documentos / ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((a) => {
+            const documents = [
+              { type: "comanda", present: a.tem_comanda, label: "Comanda" },
+              { type: "nota", present: a.tem_nota, label: "Nota fiscal" },
+              { type: "boleto", present: a.tem_boleto, label: "Boleto" },
+            ].filter((item) => item.present);
+            const trecho = [a.voo_origem, a.voo_destino].filter(Boolean).join(" → ");
+            return (
+              <tr key={a.id}>
+                <td className="sf-erp-date sf-nowrap">{data(a.data)}</td>
+                <td className="sf-erp-source">
+                  <strong>{a.fornecedor || "Fornecedor não informado"}</strong>
+                  {a.local && a.local !== a.fornecedor && <small>{a.local}</small>}
+                </td>
+                <td className="sf-erp-source">
+                  <strong>{trecho || "—"}</strong>
+                  {(a.voo_data || a.voo_numero) && (
+                    <small>
+                      {a.voo_data ? data(a.voo_data) : ""}
+                      {a.voo_data && a.voo_numero ? " · " : ""}
+                      {a.voo_numero || ""}
+                    </small>
+                  )}
+                </td>
+                <td>{a.tipo_combustivel || "—"}</td>
+                <td className="sf-num">{qty(n(a.litros))} L</td>
+                <td className="sf-num">{money(a.valor_total_centavos)}</td>
+                <td>
+                  <Badge status={a.status} sent={!pago(a.status) && Boolean(a.baixa_solicitada)} />
+                </td>
+                <td>
+                  <div className="sf-erp-fuel-actions">
+                    {documents.map((item) => (
+                      <button
+                        key={item.type}
+                        type="button"
+                        className="sf-erp-fuel-action"
+                        title={`Abrir ${item.label.toLowerCase()}`}
+                        aria-label={`Abrir ${item.label.toLowerCase()} do abastecimento de ${data(a.data)}`}
+                        onClick={() => onDocument(a, item.type)}
+                      >
+                        <FileText size={13} aria-hidden="true" />
+                        {item.label}
+                      </button>
+                    ))}
+                    {!documents.length && <span className="sf-muted">—</span>}
+                    {!pago(a.status) && !a.baixa_solicitada && (
+                      <button
+                        type="button"
+                        className="sf-erp-fuel-action"
+                        aria-label={`Enviar comprovante do abastecimento de ${data(a.data)}`}
+                        onClick={() => onReceipt(a)}
+                      >
+                        <Upload size={13} aria-hidden="true" />
+                        Comprovante
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

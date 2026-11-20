@@ -275,15 +275,7 @@ export function CustosBalanco({
           indicadores estão incompletos.
         </p>
       )}
-      <p className="cp-muted">
-        {escopo === "aeronave"
-          ? "Total das parcelas de rateio da aeronave, sem duplicar o valor integral de cada despesa."
-          : "Despesas da sua cota e voos atribuídos a você, incluindo empréstimos registrados."}{" "}
-        Despesas por data de emissão; horas pelo diário de bordo no mesmo
-        período. AC–COR determina o custo/hora; DEP–POU informa tempo de voo.
-        TR/VT é compartilhado igualmente entre cotistas ativos; empréstimo
-        pertence exclusivamente ao tomador. Estornos e cancelamentos são excluídos.
-      </p>
+
     </section>
   );
 }

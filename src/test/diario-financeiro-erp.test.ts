@@ -27,17 +27,20 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(balanco).not.toContain("<CustosBalanco");
     expect(balanco).not.toContain("Ticket médio");
   });
-  it("reserva as análises de custos, médias, categorias e tickets para Análise", () => {
+  it("reserva custos, médias e tickets para Análise sem repetir categorias", () => {
     const analise = financeiro.slice(next, end);
     expect(analise).toContain("<CustosBalanco");
     expect(analise).toContain("Média por mês");
     expect(analise).toContain("Ticket médio · combustível");
-    expect(analise).toContain("Gastos por categoria");
+    expect(analise).not.toContain("Gastos por categoria");
     expect(analise).not.toContain("<CostChart");
   });
   it("mantém Balanço e Lançamentos na mesma tabela ERP com valores do backend", () => {
     expect(financeiro).toContain("tab === \"balanco\" ? selectedBalance : orderedExpenses");
     expect(financeiro).toContain("sf-erp-table");
+    expect(financeiro).toContain('{balance ? "Fornecedor" : "Aeronave"}');
+    expect(financeiro).not.toContain("Fornecedor / responsável");
+    expect(financeiro).toContain('tab !== "balanco" && "matricula_registro" in selected');
     for (const campo of ["Emissão", "Descrição", "Categoria", "Rateio", "Pago", "Em aberto", "Situação"]) {
       expect(financeiro).toContain(`>${campo}<`);
     }
@@ -45,6 +48,15 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(financeiro).toContain("d.valor_rateado_centavos");
     expect(financeiro).toContain("d.valor_pago_real_centavos");
     expect(financeiro).toContain("onClick={() => onSelect(d)}");
+  });
+  it("exibe abastecimentos em tabela ordenada por data, com documentos e comprovantes", () => {
+    expect(financeiro).toContain("function FuelTable");
+    expect(financeiro).toContain("Tabela de abastecimentos por data");
+    expect(financeiro).toContain('String(b.data || "").localeCompare(String(a.data || ""))');
+    expect(financeiro).toContain('type: "comanda"');
+    expect(financeiro).toContain('type: "nota"');
+    expect(financeiro).toContain('type: "boleto"');
+    expect(financeiro).toContain("Enviar comprovante do abastecimento");
   });
   it("mantém cartões, títulos, controles e tabela com a mesma paleta compacta", () => {
     expect(financeiro).toContain('<style>{ERP_STYLES}</style>');

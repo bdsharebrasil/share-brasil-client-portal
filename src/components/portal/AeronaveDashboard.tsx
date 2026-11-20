@@ -385,15 +385,19 @@ function Panel({
   subtitle,
   action,
   children,
+  compact = false,
 }: {
   title: string;
   subtitle?: string;
   action?: ReactNode;
   children: ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <section className="panel p-5 sm:p-6">
-      <div className="mb-5 flex items-center justify-between gap-3">
+    <section className={`panel ${compact ? "p-4 sm:p-5" : "p-5 sm:p-6"}`}>
+      <div
+        className={`${compact ? "mb-4" : "mb-5"} flex items-center justify-between gap-3`}
+      >
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">{title}</h2>
           {subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
@@ -504,7 +508,7 @@ function Panorama({
         <MonthlyChart data={data} year={year} meses={meses} onExport={onExport} />
         <Usage usage={data.usoCota} />
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="projection-layout grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Panel
           title="Composição dos custos da sua cota"
           subtitle="Rateios atribuídos à sua cota no período"
@@ -949,15 +953,16 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
           média histórica do custo atribuído à cota, sem presumir parcelas fixas ou variáveis.</span>
         </div>
       )}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Panel
           title="Planeje sua utilização"
           subtitle="Ajuste as horas e acompanhe o custo estimado."
+          compact
         >
-          <div className="mx-auto mb-6 mt-8 flex items-center justify-center gap-6">
+          <div className="mx-auto mb-4 mt-4 flex items-center justify-center gap-4">
             <button
               type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 transition-colors hover:text-primary disabled:cursor-default disabled:opacity-30"
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 transition-colors hover:text-primary disabled:cursor-default disabled:opacity-30"
               aria-label="Diminuir uma hora"
               disabled={target <= MIN_HOURS}
               onClick={() => update(target - 1)}
@@ -973,7 +978,7 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
                 max={MAX_HOURS}
                 step={1}
                 value={draft}
-                className="block w-32 rounded-xl border-0 bg-transparent p-0 text-center text-6xl font-semibold tracking-tight num text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="block w-32 rounded-xl border-0 bg-transparent p-0 text-center text-5xl font-semibold tracking-tight num text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 onChange={(event) => {
                   const value = event.target.value;
                   setDraft(value);
@@ -994,7 +999,7 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
             </label>
             <button
               type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 transition-colors hover:text-primary disabled:cursor-default disabled:opacity-30"
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 transition-colors hover:text-primary disabled:cursor-default disabled:opacity-30"
               aria-label="Adicionar uma hora"
               disabled={target >= MAX_HOURS}
               onClick={() => update(target + 1)}
@@ -1022,7 +1027,7 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
             <span>45 h</span>
           </div>
           <div
-            className="mb-7 mt-5 grid grid-cols-6 gap-1.5 sm:gap-2"
+            className="mb-5 mt-4 grid grid-cols-6 gap-1.5 sm:gap-2"
             role="group"
             aria-label="Cenários de horas mensais"
           >
@@ -1038,7 +1043,7 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
               </button>
             ))}
           </div>
-          <div className="flex items-center justify-between gap-4 border-t border-border pt-6">
+          <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
             <div>
               <strong className="block text-sm font-medium">Comparar cenários</strong>
               <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -1082,10 +1087,10 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
           )}
         </Panel>
         <section
-          className="panel flex flex-col bg-accent p-6 text-accent-foreground sm:p-7"
+          className="panel flex flex-col bg-accent p-4 text-accent-foreground sm:p-5"
           aria-label="Resultado da simulação"
         >
-          <div className="mb-8 flex items-center justify-between">
+          <div className="mb-5 flex items-center justify-between">
             <span className="rounded-md bg-white/10 px-2 py-1 text-[10px] font-medium tracking-wider">
               ESTIMATIVA · {data.ano}
             </span>
@@ -1101,7 +1106,7 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
           <span className="mt-3 block text-xs text-accent-foreground/70">
             Para uma utilização de {target} h por mês
           </span>
-          <div className="my-6 flex items-center justify-between gap-4 border-y border-white/10 py-6">
+          <div className="my-4 flex items-center justify-between gap-4 border-y border-white/10 py-4">
             <span className="text-xs text-accent-foreground/70">Total mensal estimado</span>
             <strong className="text-xl font-semibold tracking-tight num">
               {hasCost ? money(selected.totalCost) : "—"}
@@ -1127,7 +1132,7 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
               </strong>
             </div>
           </div>
-          <p className="mt-auto pt-7 text-[11px] leading-relaxed text-accent-foreground/60">
+          <p className="mt-auto pt-5 text-[11px] leading-relaxed text-accent-foreground/60">
             {projection.insufficientHours
               ? "Estimativa parcial: apenas custos fixos."
               : "Estimativa baseada no histórico do período selecionado."}{" "}

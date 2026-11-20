@@ -16,6 +16,25 @@ describe("status e contrato monetário", () => {
     expect(() => reaisParaCentavos("texto")).toThrow();
     expect(() => reaisParaCentavos(1.001)).toThrow();
   });
+  it("normaliza aliases de distância do diário para distancia_nm", () => {
+    expect(
+      parseApiResponse("diario-bordo", {
+        voos: [
+          { id: "camel", distanciaNm: "85,5" },
+          { id: "legacy", distancia: 42 },
+          { id: "snake", distancia_nm: 31 },
+          { id: "missing" },
+        ],
+      }),
+    ).toMatchObject({
+      voos: [
+        { id: "camel", distancia_nm: 85.5 },
+        { id: "legacy", distancia_nm: 42 },
+        { id: "snake", distancia_nm: 31 },
+        { id: "missing", distancia_nm: null },
+      ],
+    });
+  });
   it("normaliza abastecimento e remove unidades ambíguas", () => {
     expect(
       parseApiResponse("abastecimentos?meses=2026-10", {

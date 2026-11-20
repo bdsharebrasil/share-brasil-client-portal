@@ -324,6 +324,34 @@
   font-size: 11px;
   line-height: 1.25;
 }
+.sf.sf-erp .sf-erp-fuel-table {
+  min-width: 1200px;
+}
+.sf.sf-erp .sf-erp-fuel-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sf.sf-erp .sf-erp-fuel-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  border: 1px solid #202a30;
+  border-radius: 5px;
+  background: #172015;
+  color: #cdd5d0;
+  font: inherit;
+  font-size: 9px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sf.sf-erp .sf-erp-fuel-action:hover,
+.sf.sf-erp .sf-erp-fuel-action:focus-visible {
+  border-color: #b7e963;
+  color: #b7e963;
+}
 .sf.sf-erp .sf-erp-table th,
 .sf.sf-erp .sf-erp-table td {
   padding: 7px 9px;

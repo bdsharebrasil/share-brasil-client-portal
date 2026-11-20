@@ -146,8 +146,8 @@ const ESTILOS = String.raw`
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 10px 14px;
+  min-height: 36px;
+  padding: 7px 11px;
   border: 1px solid #ffffff18;
   border-radius: 11px;
   background: #14232d;
@@ -164,12 +164,12 @@ const ESTILOS = String.raw`
   border: 1px solid #ffffff18;
   border-radius: 24px;
   padding: 0;
-  width: min(520px, calc(100vw - 32px));
-  max-height: min(90dvh, 850px);
+  width: min(460px, calc(100vw - 24px));
+  max-height: min(90dvh, 620px);
   background: #182129;
   color: #edf1f5;
   box-shadow: 0 30px 100px #00000066;
-  overflow: auto;
+  overflow: hidden;
   margin: auto;
 }
 .pp-dialog::backdrop {
@@ -178,17 +178,17 @@ const ESTILOS = String.raw`
   -webkit-backdrop-filter: blur(5px);
 }
 .pp-body {
-  padding: 27px;
+  padding: 18px;
 }
 .pp-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 24px;
+  gap: 12px;
+  padding-bottom: 12px;
 }
 .pp-header h2 {
-  font-size: 21px;
+  font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.04em;
 }
@@ -214,14 +214,14 @@ const ESTILOS = String.raw`
   display: flex;
   gap: 7px;
   flex-wrap: wrap;
-  margin-bottom: 18px;
+  margin-bottom: 10px;
 }
 .pp-shortcuts .pp-action {
   flex: 1;
 }
 .pp-action {
-  min-height: 40px;
-  padding: 8px 10px;
+  min-height: 34px;
+  padding: 6px 8px;
   border: 1px solid #ffffff18;
   border-radius: 11px;
   background: #232f39;
@@ -250,20 +250,18 @@ const ESTILOS = String.raw`
 }
 .pp-months {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  max-height: 310px;
-  overflow: auto;
-  padding: 4px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  padding: 2px;
 }
 .pp-months button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 48px;
+  min-height: 34px;
   border: 1px solid #ffffff18;
-  border-radius: 11px;
+  border-radius: 9px;
   background: #232f39;
   font-size: 11px;
   color: #99a8b5;
@@ -278,9 +276,14 @@ const ESTILOS = String.raw`
 .pp-actions {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding-top: 25px;
-  margin-top: 25px;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 12px;
   border-top: 1px solid #ffffff18;
+}
+@media (max-width: 480px) {
+  .pp-body { padding: 14px; }
+  .pp-months { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .pp-months button { min-height: 32px; }
 }
 `;
