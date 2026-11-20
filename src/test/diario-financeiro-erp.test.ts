@@ -53,7 +53,7 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(erpCss).toContain(".sf.sf-erp .sf-panel");
     expect(erpCss).toContain(".sf.sf-erp .sf-erp-table");
     expect(erpCss).toContain("min-width: 1040px");
-    expect(erpCss).toContain("background: #213949");
+    expect(erpCss).toContain("background: #172015");
     expect(erpCss).toContain(".sf.sf-erp .custos-portal");
     expect(erpCss).toContain("@media (max-width: 720px)");
   });

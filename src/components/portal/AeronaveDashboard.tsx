@@ -189,7 +189,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
           </div>
         }
       />
-      <div className="space-y-5 px-4 pb-8 sm:px-8">
+      <div className="space-y-4 px-4 pb-8 sm:px-8">
         <div className="flex items-center justify-center gap-4">
           <div
             role="tablist"
@@ -269,7 +269,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
           role="tabpanel"
           aria-labelledby={`${id}-${tab}`}
           aria-busy={loading}
-          className="space-y-5 aircraft-motion-panel"
+          className="space-y-4 aircraft-motion-panel"
         >
           {context.isLoading && !context.data ? (
             <Skeleton />
@@ -423,7 +423,7 @@ function Metric({
       </div>
       <strong
         title={value}
-        className={`mt-4 block break-words font-semibold tracking-tight num ${value.startsWith("R$") ? "text-lg sm:text-xl" : "text-xl sm:text-2xl"}`}
+        className={`mt-3 block break-words font-semibold tracking-tight num ${value.startsWith("R$") ? "text-lg sm:text-xl" : "text-xl sm:text-2xl"}`}
       >
         {value}
       </strong>
@@ -457,7 +457,7 @@ function Panorama({
   const [showAll, setShowAll] = useState(false);
   const flight = stats.vooMaisLongo;
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2" aria-label="Custos independentes da aeronave e da cota">
         <div className="panel flex min-w-0 flex-col gap-1 p-4">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Custo total da aeronave</span>
@@ -567,7 +567,7 @@ function Panorama({
             <Empty text="Nenhum custo registrado neste ano." />
           )}
         </Panel>
-        <div className="space-y-5">
+        <div className="space-y-4">
           <Panel title="Destinos frequentes" subtitle="Os mais visitados no ano">
             {destinations.length ? (
               <div>
@@ -923,7 +923,7 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
     setDraft(String(next));
   };
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {projection.noCosts && (
         <div className={alertClass}>
           <Info size={18} className="mt-0.5 shrink-0 text-primary" />

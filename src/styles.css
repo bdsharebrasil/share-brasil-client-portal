@@ -1372,3 +1372,26 @@
     transform: none;
   }
 }
+
+/* Cartões mais compactos na área Sua Aeronave. */
+.aircraft-motion-page .panel {
+  padding: 1rem;
+}
+
+.aircraft-motion-page article.panel {
+  padding: 0.875rem;
+}
+
+.aircraft-motion-page section.panel > div:first-child {
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .aircraft-motion-page .panel {
+    padding: 1.125rem;
+  }
+
+  .aircraft-motion-page article.panel {
+    padding: 1rem;
+  }
+}
