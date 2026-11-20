@@ -1147,27 +1147,27 @@ function ExpenseTable({
   if (!rows.length) return <EmptyState title="Nenhum lançamento encontrado" />;
   return (
     <div className="sf-erp-table-scroll" role="region" aria-label={balance ? "Tabela de rateios do balanço" : "Tabela de lançamentos da cota"} tabIndex={0}>
-      <table className="sf-erp-table">
+      <table className={`sf-erp-table ${balance ? "sf-erp-balance-table" : "sf-erp-expense-table"}`}>
         <caption className="sf-sr-only">
           {balance ? "Detalhamento dos rateios do período" : "Lançamentos da sua cota no período"}
         </caption>
         <colgroup>
-          <col style={{ width: 102 }} />
-          <col style={{ width: "26%" }} />
-          <col style={{ width: "15%" }} />
-          <col style={{ width: "16%" }} />
-          <col style={{ width: 118 }} />
-          <col style={{ width: 118 }} />
-          <col style={{ width: 118 }} />
-          <col style={{ width: 110 }} />
-          <col style={{ width: 52 }} />
+          <col style={{ width: balance ? "8%" : "8.5%" }} />
+          <col style={{ width: balance ? "20%" : "26%" }} />
+          <col style={{ width: balance ? "12%" : "15%" }} />
+          {balance && <col style={{ width: "14%" }} />}
+          <col style={{ width: balance ? "11%" : "12%" }} />
+          <col style={{ width: balance ? "10%" : "11%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: balance ? "9%" : "10.5%" }} />
+          <col style={{ width: balance ? "5%" : "6%" }} />
         </colgroup>
         <thead>
           <tr>
             <th scope="col">Emissão</th>
             <th scope="col">Descrição</th>
             <th scope="col">Categoria</th>
-            <th scope="col">{balance ? "Fornecedor" : "Aeronave"}</th>
+            {balance && <th scope="col">Fornecedor</th>}
             <th scope="col" className="sf-num">Rateio</th>
             <th scope="col" className="sf-num">Pago</th>
             <th scope="col" className="sf-num">Em aberto</th>
@@ -1193,17 +1193,14 @@ function ExpenseTable({
               <td className="sf-erp-category" title={d.categoria_nome || "Sem categoria cadastrada"}>
                 <span>{d.categoria_nome || "—"}</span>
               </td>
-              <td className="sf-erp-source" title={balance && "fornecedor" in d
-                ? String(d.fornecedor || "—")
-                : String(d.matricula_registro || "—")}>
-                {balance && "fornecedor" in d ? (
-                  <>
-                    <strong>{d.fornecedor || "—"}</strong>
-                  </>
-                ) : (
-                  <strong>{d.matricula_registro || "—"}</strong>
-                )}
-              </td>
+              {balance && (
+                <td
+                  className="sf-erp-source"
+                  title={"fornecedor" in d ? String(d.fornecedor || "—") : "—"}
+                >
+                  <strong>{"fornecedor" in d ? d.fornecedor || "—" : "—"}</strong>
+                </td>
+              )}
               <td className="sf-num">{money(d.valor_rateado_centavos)}</td>
               <td className="sf-num sf-erp-paid">{money(d.valor_pago_real_centavos)}</td>
               <td className="sf-num">{restante(d) > 0 ? money(restante(d)) : "—"}</td>
@@ -1304,14 +1301,14 @@ function FuelTable({
       <table className="sf-erp-table sf-erp-fuel-table">
         <caption className="sf-sr-only">Abastecimentos ordenados por data, do mais recente ao mais antigo</caption>
         <colgroup>
-          <col style={{ width: 92 }} />
+          <col style={{ width: "8%" }} />
+          <col style={{ width: "17%" }} />
+          <col style={{ width: "15%" }} />
+          <col style={{ width: "10%" }} />
+          <col style={{ width: "8%" }} />
+          <col style={{ width: "12%" }} />
+          <col style={{ width: "10%" }} />
           <col style={{ width: "20%" }} />
-          <col style={{ width: "19%" }} />
-          <col style={{ width: "13%" }} />
-          <col style={{ width: 84 }} />
-          <col style={{ width: 112 }} />
-          <col style={{ width: 112 }} />
-          <col style={{ width: 230 }} />
         </colgroup>
         <thead>
           <tr>

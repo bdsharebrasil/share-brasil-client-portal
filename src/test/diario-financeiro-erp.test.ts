@@ -36,9 +36,14 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(analise).not.toContain("<CostChart");
   });
   it("mantém Balanço e Lançamentos na mesma tabela ERP com valores do backend", () => {
+    const table = financeiro.slice(
+      financeiro.indexOf("function ExpenseTable"),
+      financeiro.indexOf("function UploadReceipt"),
+    );
     expect(financeiro).toContain("tab === \"balanco\" ? selectedBalance : orderedExpenses");
     expect(financeiro).toContain("sf-erp-table");
-    expect(financeiro).toContain('{balance ? "Fornecedor" : "Aeronave"}');
+    expect(table).not.toContain("Aeronave");
+    expect(table).toContain('balance && <th scope="col">Fornecedor</th>');
     expect(financeiro).not.toContain("Fornecedor / responsável");
     expect(financeiro).toContain('tab !== "balanco" && "matricula_registro" in selected');
     for (const campo of ["Emissão", "Descrição", "Categoria", "Rateio", "Pago", "Em aberto", "Situação"]) {
@@ -64,7 +69,9 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(erpCss).toContain(".sf.sf-erp .sf-owner");
     expect(erpCss).toContain(".sf.sf-erp .sf-panel");
     expect(erpCss).toContain(".sf.sf-erp .sf-erp-table");
-    expect(erpCss).toContain("min-width: 1040px");
+    expect(erpCss).toContain("min-width: 0;");
+    expect(erpCss).not.toContain("min-width: 1040px");
+    expect(erpCss).toContain("@media (max-width: 900px)");
     expect(erpCss).toContain("background: #172015");
     expect(erpCss).toContain(".sf.sf-erp .custos-portal");
     expect(erpCss).toContain("@media (max-width: 720px)");
