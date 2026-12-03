@@ -944,8 +944,8 @@ export function DiarioBordo() {
 }
 
 function Diario({ ano, mes }: { ano: number; mes: number | null }) {
-  const { data: res, isLoading, error } = useDiario();
-  const { aeronave } = useAeronaveSelecionada();
+  const { aeronave, aeronaveId } = useAeronaveSelecionada();
+  const { data: res, isLoading, error } = useDiario(aeronaveId, ano, mes);
   if (isLoading) return <Skeleton className="h-64" />;
   if (error)
     return (
@@ -955,7 +955,7 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
     );
   const voos = (res?.voos ?? []).filter(
     (v) =>
-      v.matricula_registro === aeronave?.matricula_registro &&
+      (v.aeronave_id ? v.aeronave_id === aeronaveId : v.matricula_registro === aeronave?.matricula_registro) &&
       noPeriodo(v.data_registro, ano, mes),
   );
   const totalHoras = voos.reduce((a, v) => a + Number(v.tempo_voo || v.tempo_total || 0), 0);
@@ -1043,8 +1043,8 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
 }
 
 function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
-  const { data: res, isLoading, error } = useDiario();
-  const { aeronave } = useAeronaveSelecionada();
+  const { aeronave, aeronaveId } = useAeronaveSelecionada();
+  const { data: res, isLoading, error } = useDiario(aeronaveId, ano, mes);
   if (isLoading) return <Skeleton className="h-64" />;
   if (error)
     return (
@@ -1054,7 +1054,7 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
     );
   const voos = (res?.voos_emprestimo ?? []).filter(
     (voo) =>
-      voo.matricula_registro === aeronave?.matricula_registro &&
+      (voo.aeronave_id ? voo.aeronave_id === aeronaveId : voo.matricula_registro === aeronave?.matricula_registro) &&
       noPeriodo(voo.data_registro, ano, mes),
   );
   const totalHoras = voos.reduce(

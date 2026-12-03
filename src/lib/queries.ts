@@ -46,12 +46,22 @@ export const useSolicitacoes = () =>
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });
-export const useDiario = () =>
-  useQuery({
-    queryKey: ["diario"],
-    queryFn: () => api<{ voos: VooDiario[]; voos_emprestimo?: VooDiario[] }>("diario-bordo"),
+export const useDiario = (aeronaveId: string, ano: number, mes: number | null) => {
+  const mesInicial = String(mes ?? 1).padStart(2, "0");
+  const mesFinal = String(mes ?? 12).padStart(2, "0");
+  const ultimoDia = new Date(Date.UTC(ano, mes ?? 12, 0)).getUTCDate();
+  const params = new URLSearchParams({
+    aeronave_id: aeronaveId,
+    de: `${ano}-${mesInicial}-01`,
+    ate: `${ano}-${mesFinal}-${ultimoDia}`,
+  });
+  return useQuery({
+    queryKey: ["diario", aeronaveId, ano, mes],
+    queryFn: () => api<{ voos: VooDiario[]; voos_emprestimo?: VooDiario[] }>(`diario-bordo?${params}`),
+    enabled: Boolean(aeronaveId),
     retry: false,
   });
+};
 export const useManutencao = () =>
   useQuery({
     queryKey: ["manutencao"],
