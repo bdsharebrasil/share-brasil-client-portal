@@ -1413,12 +1413,12 @@ const VARIAVEIS_CURIOSIDADES = {
 } as CSSProperties;
 
 function FlightPeriod({ year, selectedMonths }: { year: number; selectedMonths: number[] }) {
-  const { aeronave } = useAeronaveSelecionada();
-  const diary = useDiario();
+  const { aeronave, aeronaveId } = useAeronaveSelecionada();
+  const diary = useDiario(aeronaveId, year, selectedMonths.length === 1 ? selectedMonths[0]! : null);
   const meses = selectedMonths.map((month) => `${year}-${String(month).padStart(2, "0")}`);
   const voos = (diary.data?.voos ?? []).filter(
     (voo: VooDiario) =>
-      voo.matricula_registro === aeronave?.matricula_registro &&
+      (voo.aeronave_id ? voo.aeronave_id === aeronaveId : voo.matricula_registro === aeronave?.matricula_registro) &&
       (meses.length
         ? meses.includes(voo.data_registro.slice(0, 7))
         : voo.data_registro.startsWith(`${year}-`)),

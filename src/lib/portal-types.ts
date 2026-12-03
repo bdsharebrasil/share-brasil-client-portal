@@ -119,6 +119,7 @@ export type Disponibilidade = {
 
 export type VooDiario = {
   id: string;
+  aeronave_id?: string | null;
   numero_voo: string | null;
   data_registro: string;
   aerodromo_partida: string;
