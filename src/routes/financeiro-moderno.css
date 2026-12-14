@@ -419,3 +419,56 @@
   background: var(--surface-2);
   border: 1px solid var(--border);
 }
+
+/* Abas (GlassRadio) */
+.sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio {
+  --sf-tab-col: 118px;
+  width: min(100%, 600px);
+  min-width: 0;
+  grid-template-columns: repeat(var(--glass-count), minmax(0, 1fr));
+  padding: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio-glider {
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--glass-count));
+  border-radius: 12px;
+  background: linear-gradient(135deg, #22333c, #172329);
+  box-shadow: inset 0 0 0 1px rgba(183, 233, 99, 0.22);
+}
+.sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio button {
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio button.is-active {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio button:hover:not(.is-active) {
+  color: var(--foreground);
+}
+@media (max-width: 639px) {
+  .sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio {
+    width: max-content;
+    min-width: 100%;
+    grid-template-columns: repeat(var(--glass-count), var(--sf-tab-col));
+  }
+  .sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio-glider {
+    width: var(--sf-tab-col);
+  }
+  .sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio button {
+    padding: 10px 6px;
+    font-size: 13px;
+  }
+}
