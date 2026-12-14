@@ -327,20 +327,6 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(label);
             }}
           />
-          <AerodromoInput
-            label="Indo para"
-            fieldClassName="rounded-2xl border border-border/20 bg-background/60 p-4"
-            labelClassName=""
-            placeholder="Para onde você quer ir?"
-            icon={<PlaneLanding className="size-5 shrink-0" />}
-            className="h-11"
-            value={destino}
-            selectedLabel={destinoLabel}
-            onChange={(value, label) => {
-              setDestino(value);
-              setDestinoLabel(label);
-            }}
-          />
           <button
             type="button"
             onClick={() => {
@@ -356,6 +342,20 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           >
             <ArrowRightLeft className="size-4" />
           </button>
+          <AerodromoInput
+            label="Indo para"
+            fieldClassName="mt-[9px] mb-[9px] rounded-2xl border border-border/20 bg-background/60 p-4"
+            labelClassName=""
+            placeholder="Para onde você quer ir?"
+            icon={<PlaneLanding className="size-5 shrink-0" />}
+            className="h-11"
+            value={destino}
+            selectedLabel={destinoLabel}
+            onChange={(value, label) => {
+              setDestino(value);
+              setDestinoLabel(label);
+            }}
+          />
         </div>
 
         <div className="agendamento-calendario min-w-0">
