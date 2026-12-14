@@ -81,9 +81,9 @@ function Inicio() {
   const dias = diasAte(proximoVoo?.data_agendada);
 
   return (
-    <div className="animate-rise">
+    <div className="animate-rise lg:flex lg:h-[calc(100dvh-24px)] lg:flex-col">
       {/* Hero */}
-      <section className="relative overflow-hidden lg:rounded-t-3xl">
+      <section className="relative shrink-0 overflow-hidden lg:rounded-t-3xl">
         <div className="absolute inset-0">
           <AircraftImage
             key={atual?.aeronave_id ?? "x"}
@@ -94,15 +94,15 @@ function Inicio() {
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-side)" }} />
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-fade)" }} />
         </div>
-        <div className="relative -mb-[13px] -mt-[13px] flex min-h-[225px] flex-col justify-between overflow-hidden rounded-lg border border-[rgba(9,12,14,1)] px-4 pb-6 pt-8 sm:px-8 sm:pt-12">
+        <div className="relative -mb-[13px] -mt-[13px] flex min-h-[190px] flex-col justify-between overflow-hidden rounded-lg border border-[rgba(9,12,14,1)] px-4 pb-5 pt-7 sm:px-8 sm:pb-6 sm:pt-12 lg:min-h-0 lg:pb-4 lg:pt-6">
           <div>
             <p className="text-base text-foreground/80 sm:text-lg">{saudacao()},</p>
-            <h1 className="mt-1 max-w-xl text-3xl font-semibold leading-tight sm:text-5xl">
+            <h1 className="mt-1 max-w-xl text-3xl font-semibold leading-tight sm:text-5xl lg:text-4xl">
               {nomeCliente(ctx) || <Skeleton className="h-10 w-64" />}
             </h1>
           </div>
           {atual && (
-            <div className="mt-8 flex min-w-0 flex-wrap items-end justify-between gap-4">
+            <div className="mt-6 flex min-w-0 flex-wrap items-end justify-between gap-4 lg:mt-3">
               <div className="min-w-0 flex-1">
                 <p className="eyebrow text-foreground/70">Sua aeronave</p>
                 <p className="font-display break-words text-xl font-semibold">{atual.matricula_registro}</p>
@@ -131,13 +131,13 @@ function Inicio() {
         </div>
       </section>
 
-      <div className="space-y-4 px-4 py-5 sm:space-y-6 sm:px-8 sm:py-8">
+      <div className="space-y-4 px-4 py-4 sm:space-y-6 sm:px-8 sm:py-8 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:space-y-4 lg:px-6 lg:py-4">
         {/* Destaques */}
         <div className="-mt-[21px] mb-[17px] grid min-w-0 gap-4 lg:grid-cols-2">
           {podeFinanceiro && (
             <Link
               to="/financeiro"
-              className="panel group flex min-w-0 flex-col gap-4 p-5 transition-colors hover:border-primary/30"
+              className="panel group flex min-w-0 flex-col gap-3 p-4 transition-colors hover:border-primary/30 sm:gap-4 sm:p-5"
             >
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Atenção financeira</p>
@@ -149,7 +149,7 @@ function Inicio() {
                 <>
                   <div className="flex min-w-0 flex-wrap items-baseline gap-3">
                     <p
-                      className={`num text-3xl font-semibold ${resumoFinanceiro.abertoCentavos ? "text-warning" : "text-success"}`}
+                      className={`num text-2xl font-semibold sm:text-3xl ${resumoFinanceiro.abertoCentavos ? "text-warning" : "text-success"}`}
                     >
                       {centavos(resumoFinanceiro.abertoCentavos)}
                     </p>
@@ -158,7 +158,7 @@ function Inicio() {
                     </p>
                   </div>
                   {proxima ? (
-                    <div className="panel-inset flex items-center gap-3 p-3">
+                    <div className="panel-inset flex items-center gap-3 p-2.5 sm:p-3">
                       <AlertCircle
                         className={`size-4 shrink-0 ${vencidas.length ? "text-destructive" : "text-warning"}`}
                       />
@@ -197,7 +197,7 @@ function Inicio() {
           {podeAgendamento && (
             <Link
               to="/agendamento"
-              className="panel group flex min-w-0 flex-col gap-4 p-5 transition-colors hover:border-primary/30"
+              className="panel group flex min-w-0 flex-col gap-3 p-4 transition-colors hover:border-primary/30 sm:gap-4 sm:p-5"
             >
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Próximo voo</p>
@@ -208,7 +208,7 @@ function Inicio() {
               ) : proximoVoo ? (
                 <>
                   <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(48px,auto)_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                    <span className="min-w-0 break-words font-display text-xl font-semibold sm:text-3xl">
+                    <span className="min-w-0 break-words font-display text-lg font-semibold sm:text-2xl">
                       {proximoVoo.origem}
                     </span>
                     <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
@@ -216,7 +216,7 @@ function Inicio() {
                       <Plane className="size-4 text-primary" />
                       <span className="h-px flex-1 bg-border" />
                     </div>
-                    <span className="min-w-0 break-words text-right font-display text-xl font-semibold sm:text-3xl">
+                    <span className="min-w-0 break-words text-right font-display text-lg font-semibold sm:text-2xl">
                       {proximoVoo.destino}
                     </span>
                   </div>
@@ -253,14 +253,14 @@ function Inicio() {
         {/* Voos recentes */}
         {podeAgendamento && (
           <section
-            className="panel overflow-hidden"
+            className="panel overflow-hidden lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
             style={{
               borderColor: "rgba(35,56,14,0.43)",
               borderStyle: "inset",
               borderRadius: "21px",
             }}
           >
-            <div className="flex items-center justify-between px-5 py-4">
+            <div className="flex items-center justify-between px-5 py-4 lg:px-4 lg:py-3">
               <div className="flex items-center gap-2.5">
                 <PlaneTakeoff className="size-4 text-primary" />
                 <h2 className="text-sm font-semibold">Voos recentes</h2>
@@ -278,11 +278,11 @@ function Inicio() {
                 <Skeleton className="h-12" />
               </div>
             ) : voosRecentes.length ? (
-                <ul className="divide-y divide-border border-t border-border">
+                <ul className="divide-y divide-border border-t border-border lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
                 {voosRecentes.map((v) => (
                   <li
                     key={v.id}
-                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-5 py-3.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1fr)]"
+                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-5 py-3 lg:px-4 lg:py-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1fr)]"
                   >
                     <p className="col-span-2 min-w-0 break-words text-sm font-medium sm:col-span-1">
                       {v.aerodromo_partida} <span className="text-muted-foreground">→</span>{" "}
