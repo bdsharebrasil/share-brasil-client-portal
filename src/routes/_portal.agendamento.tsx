@@ -490,7 +490,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           <button
             type="submit"
             disabled={enviando}
-            className="flight-submit-button agendamento-enviar flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+            className="flight-submit-button agendamento-enviar mt-6 mb-6 flex h-14 w-full items-center justify-center gap-3 rounded-full bg-[#99c353] py-0 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
           >
             Solicitar voo
             <span className="grid size-9 place-items-center rounded-full bg-background text-foreground">
@@ -501,7 +501,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               )}
             </span>
           </button>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-4 mb-4 text-[11px] leading-relaxed text-muted-foreground">
             A solicitação fica pendente até a confirmação da coordenação de voo da Share Brasil.
           </p>
         </div>
