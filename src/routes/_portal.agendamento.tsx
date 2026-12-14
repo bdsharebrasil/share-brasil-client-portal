@@ -358,8 +358,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
         </div>
 
-        <div className="agendamento-calendario min-w-0">
-          <div className="mb-2 flex items-center justify-between">
+        <div className="agendamento-calendario min-w-0 px-4">
+          <div className="mb-2 flex items-center justify-between px-9">
             <label className="eyebrow">Data do voo</label>
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1">
@@ -403,7 +403,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         </div>
 
-        <div className="agendamento-horarios grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="agendamento-horarios grid grid-cols-1 gap-2 px-2 py-[29px] sm:grid-cols-2">
           <div className="min-w-0">
             <label className="eyebrow mx-auto mb-1.5 block text-center">
               Horário previsto · Brasília
@@ -428,7 +428,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
         </div>
 
-        <div className="agendamento-observacoes">
+        <div className="agendamento-observacoes px-[11px]">
           <label className="eyebrow mb-1.5 block">Observações</label>
           <textarea
             value={obs}
