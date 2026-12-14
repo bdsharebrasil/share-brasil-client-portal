@@ -239,6 +239,14 @@ export type Balanco = {
     saldoPessoalCentavos: number;
     aporteCentavos: number;
     posicaoHoldingCentavos: number | null;
+    cotistaId?: string;
+    compensacoes?: Array<{
+      deId: string;
+      paraId: string;
+      deNome: string;
+      paraNome: string;
+      valorCentavos: number;
+    }>;
   } | null;
 };
 

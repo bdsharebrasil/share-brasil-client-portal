@@ -68,10 +68,7 @@ export function CustosBalanco({
   let acumulado = 0;
   const cores = grupos.map((g) => {
     const inicio = acumulado;
-    acumulado += percentualCusto(
-      resumo.grupos[g.id].valor_centavos,
-      resumo.total_centavos,
-    );
+    acumulado += percentualCusto(resumo.grupos[g.id].valor_centavos, resumo.total_centavos);
     return `${g.cor} ${inicio}% ${acumulado}%`;
   });
   const maximo = Math.max(
@@ -81,9 +78,7 @@ export function CustosBalanco({
     ),
   );
   const periodo =
-    meses.length === 1
-      ? mesLabel(meses[0]!, true)
-      : `${meses.length} meses selecionados`;
+    meses.length === 1 ? mesLabel(meses[0]!, true) : `${meses.length} meses selecionados`;
   return (
     <section className="custos-portal" aria-label="Custos e horas do balanço">
       <div className="cp-toolbar">
@@ -102,37 +97,17 @@ export function CustosBalanco({
           </select>
         </label>
       </div>
-      <div className="cp-metrics" aria-label="Custos e denominadores separados por escopo">
-        <div className="cp-panel cp-metric">
-          <span>CUSTO TOTAL DA AERONAVE</span>
-          <strong>{money(dados.resumo.aeronave.total_centavos)}</strong>
-          <small>
-            {dados.resumo.aeronave.minutos_operacionais == null
-              ? "Tempo operacional indisponível"
-              : `${duracaoCusto(dados.resumo.aeronave.minutos_operacionais)} AC–COR · ${dados.resumo.aeronave.custo_hora_centavos == null ? "custo/h indisponível" : `${money(dados.resumo.aeronave.custo_hora_centavos)}/h`}`}
-          </small>
-        </div>
-        <div className="cp-panel cp-metric">
-          <span>CUSTO ATRIBUÍDO AO COTISTA</span>
-          <strong>{money(dados.resumo.cotista.total_centavos)}</strong>
-          <small>
-            {dados.resumo.cotista.minutos_operacionais == null
-              ? "Tempo operacional atribuído indisponível"
-              : `${duracaoCusto(dados.resumo.cotista.minutos_operacionais)} AC–COR atribuído · ${dados.resumo.cotista.custo_hora_centavos == null ? "custo/h indisponível" : `${money(dados.resumo.cotista.custo_hora_centavos)}/h`}`}
-          </small>
-        </div>
+      <div className="cp-metrics" aria-label="Resumo do escopo selecionado">
         <div className="cp-panel cp-metric">
           <span>
-            {escopo === "aeronave"
-              ? "DESPESAS DA AERONAVE"
-              : "SUA PARTE NAS DESPESAS"}
+            {escopo === "aeronave" ? "CUSTO TOTAL DA AERONAVE" : "CUSTO ATRIBUÍDO À SUA COTA"}
           </span>
           <strong>{money(resumo.total_centavos)}</strong>
           <small>{periodo} · despesas e reservas registradas</small>
         </div>
         <div className="cp-panel cp-metric">
           <span>
-            {escopo === "aeronave" ? "TEMPO DE VOO TOTAL" : "SEU TEMPO DE VOO"}
+            {escopo === "aeronave" ? "HORAS DE VOO DA AERONAVE" : "HORAS DE VOO ATRIBUÍDAS"}
           </span>
           <strong>{duracaoCusto(resumo.minutos_voo)}</strong>
           <small>
@@ -142,11 +117,13 @@ export function CustosBalanco({
           </small>
         </div>
         <div className="cp-panel cp-metric cp-highlight">
-          <span>{escopo === "aeronave" ? "CUSTO/HORA DA AERONAVE" : "CUSTO/HORA ATRIBUÍDO AO COTISTA"}</span>
+          <span>
+            {escopo === "aeronave"
+              ? "CUSTO POR HORA OPERACIONAL"
+              : "CUSTO POR HORA OPERACIONAL DA COTA"}
+          </span>
           <strong>
-            {resumo.custo_hora_centavos === null
-              ? "—"
-              : money(resumo.custo_hora_centavos)}
+            {resumo.custo_hora_centavos === null ? "—" : money(resumo.custo_hora_centavos)}
           </strong>
           <small>
             {resumo.custo_hora_centavos === null
@@ -158,37 +135,23 @@ export function CustosBalanco({
       <div className="cp-charts">
         <div className="cp-panel">
           <div className="cp-panel-heading">
-            <h3>
-              Evolução de{" "}
-              {escopo === "aeronave" ? "toda a aeronave" : "sua cota"}
-            </h3>
+            <h3>Evolução de {escopo === "aeronave" ? "toda a aeronave" : "sua cota"}</h3>
             <div className="cp-toggle">
-              <button
-                aria-pressed={metrica === "custos"}
-                onClick={() => setMetrica("custos")}
-              >
+              <button aria-pressed={metrica === "custos"} onClick={() => setMetrica("custos")}>
                 Custos
               </button>
-              <button
-                aria-pressed={metrica === "horas"}
-                onClick={() => setMetrica("horas")}
-              >
+              <button aria-pressed={metrica === "horas"} onClick={() => setMetrica("horas")}>
                 Horas operacionais
               </button>
             </div>
           </div>
-          <div
-            className="cp-bars"
-            role="group"
-            aria-label="Evolução mensal dos custos e horas"
-          >
+          <div className="cp-bars" role="group" aria-label="Evolução mensal dos custos e horas">
             {dados.mensal.map((m) => {
               const valor =
                 metrica === "custos"
                   ? m[escopo].total_centavos
                   : (m[escopo].minutos_operacionais ?? 0);
-              const label =
-                metrica === "custos" ? money(valor) : duracaoCusto(valor);
+              const label = metrica === "custos" ? money(valor) : duracaoCusto(valor);
               return (
                 <button
                   key={m.mes}
@@ -208,9 +171,7 @@ export function CustosBalanco({
                         : `${(valor / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`}
                   </span>
                   <span className="cp-bar-track">
-                    <i
-                      style={{ height: `${percentualCusto(valor, maximo)}%` }}
-                    />
+                    <i style={{ height: `${percentualCusto(valor, maximo)}%` }} />
                   </span>
                   <small>{mesLabel(m.mes)}</small>
                 </button>
@@ -219,7 +180,7 @@ export function CustosBalanco({
           </div>
         </div>
         <div className="cp-panel">
-          <h3>Centro de custo · {periodo}</h3>
+          <h3>Natureza dos custos · {periodo}</h3>
           <div className="cp-distribution">
             <div
               className="cp-donut"
@@ -271,11 +232,10 @@ export function CustosBalanco({
       </div>
       {(!dados.fontes.custos || !dados.fontes.voos) && (
         <p className="cp-notice">
-          Uma das fontes de custos ou diário de bordo está indisponível. Os
-          indicadores estão incompletos.
+          Uma das fontes de custos ou diário de bordo está indisponível. Os indicadores estão
+          incompletos.
         </p>
       )}
-
     </section>
   );
 }

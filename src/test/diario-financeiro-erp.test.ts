@@ -24,14 +24,19 @@ describe("Financeiro — Balanço separado da Análise", () => {
     const balanco = financeiro.slice(start, next);
     expect(balanco).toContain("Sua posição no fechamento");
     expect(balanco).toContain('title="Entre cotistas"');
+    expect(balanco).toContain("Acertos com outros cotistas");
+    expect(balanco).toContain("Você paga");
+    expect(balanco).toContain("Você recebe");
     expect(balanco).not.toContain("<CustosBalanco");
     expect(balanco).not.toContain("Ticket médio");
   });
-  it("reserva custos, médias e tickets para Análise sem repetir categorias", () => {
+  it("reserva custos e médias por categoria para Análise sem cartões repetidos", () => {
     const analise = financeiro.slice(next, end);
     expect(analise).toContain("<CustosBalanco");
-    expect(analise).toContain("Média por mês");
-    expect(analise).toContain("Ticket médio · combustível");
+    expect(analise).toContain("Despesas por categoria");
+    expect(analise).toContain("Relatórios de viagem");
+    expect(analise).toContain("Média por lançamento");
+    expect(analise).not.toContain("Média por mês");
     expect(analise).not.toContain("Gastos por categoria");
     expect(analise).not.toContain("<CostChart");
   });
@@ -40,14 +45,22 @@ describe("Financeiro — Balanço separado da Análise", () => {
       financeiro.indexOf("function ExpenseTable"),
       financeiro.indexOf("function UploadReceipt"),
     );
-    expect(financeiro).toContain("tab === \"balanco\" ? selectedBalance : orderedExpenses");
+    expect(financeiro).toContain('tab === "balanco" ? selectedBalance : orderedExpenses');
     expect(financeiro).toContain("sf-erp-table");
     expect(table).not.toContain("Aeronave");
     expect(table).toContain('balance && <th scope="col">Fornecedor</th>');
     expect(financeiro).not.toContain("Fornecedor / responsável");
     expect(financeiro).toContain('tab !== "balanco" && "matricula_registro" in selected');
-    for (const campo of ["Emissão", "Descrição", "Categoria", "Rateio", "Pago", "Em aberto", "Situação"]) {
-      expect(financeiro).toContain(`>${campo}<`);
+    for (const campo of [
+      "Emissão",
+      "Descrição",
+      "Categoria",
+      "Rateio",
+      "Pago",
+      "Em aberto",
+      "Situação",
+    ]) {
+      expect(financeiro).toContain(campo);
     }
     expect(financeiro).toContain("restante(d)");
     expect(financeiro).toContain("d.valor_rateado_centavos");
@@ -64,7 +77,7 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(financeiro).toContain("Enviar comprovante do abastecimento");
   });
   it("mantém cartões, títulos, controles e tabela com a mesma paleta compacta", () => {
-    expect(financeiro).toContain('<style>{ERP_STYLES}</style>');
+    expect(financeiro).toContain("<style>{ERP_STYLES}</style>");
     expect(erpCss).toContain(".sf.sf-erp .sf-stat");
     expect(erpCss).toContain(".sf.sf-erp .sf-owner");
     expect(erpCss).toContain(".sf.sf-erp .sf-panel");

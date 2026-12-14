@@ -1,8 +1,6 @@
 import { z } from "zod";
 
-const numeric = z
-  .union([z.number(), z.string().regex(/^-?\d+(?:\.\d+)?$/)])
-  .transform(Number);
+const numeric = z.union([z.number(), z.string().regex(/^-?\d+(?:\.\d+)?$/)]).transform(Number);
 export const integerCents = numeric.pipe(z.number().int().safe());
 
 // Adaptador do contrato legado: valor_total/valor_unitario chegam em REAIS.
@@ -15,8 +13,7 @@ export function reaisParaCentavos(value: unknown): number {
   const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(text);
   if (!match) throw new Error("valor_monetario_invalido");
   const cents = Number(
-    (BigInt(match[2]!) * 100n + BigInt((match[3] ?? "").padEnd(2, "0"))) *
-      (match[1] ? -1n : 1n),
+    (BigInt(match[2]!) * 100n + BigInt((match[3] ?? "").padEnd(2, "0"))) * (match[1] ? -1n : 1n),
   );
   return integerCents.parse(cents);
 }
@@ -47,15 +44,13 @@ const costSummary = z.object({
   custo_hora_centavos: integerCents.nullable(),
   grupos: z.object(
     Object.fromEntries(
-      ["fixos", "variaveis", "reservas", "extras", "nao_classificados"].map(
-        (key) => [
-          key,
-          z.object({
-            valor_centavos: integerCents,
-            percentual: z.number().finite(),
-          }),
-        ],
-      ),
+      ["fixos", "variaveis", "reservas", "extras", "nao_classificados"].map((key) => [
+        key,
+        z.object({
+          valor_centavos: integerCents,
+          percentual: z.number().finite(),
+        }),
+      ]),
     ),
   ),
 });
@@ -106,9 +101,7 @@ const schemas: Record<string, z.ZodTypeAny> = {
   overview: z
     .object({
       proximoVoo: record.nullable(),
-      voosRecentes: z.array(
-        z.object({ custo_centavos: integerCents }).passthrough(),
-      ),
+      voosRecentes: z.array(z.object({ custo_centavos: integerCents }).passthrough()),
       resumo: summary.extend({
         mesCentavos: integerCents,
         abertas: z.number().int().nonnegative(),
@@ -119,25 +112,36 @@ const schemas: Record<string, z.ZodTypeAny> = {
     .object({
       meses: z.array(z.string()),
       lancamentos: z.array(
-        expense
-          .omit({ status: true })
-          .extend({ valor_total_centavos: integerCents }),
+        expense.omit({ status: true }).extend({ valor_total_centavos: integerCents }),
       ),
       cotistas: z.array(
-        z
-          .object({ total_centavos: integerCents, pago_centavos: integerCents })
-          .passthrough(),
+        z.object({ total_centavos: integerCents, pago_centavos: integerCents }).passthrough(),
       ),
-      conciliacao: z.object({
-        status: z.literal("PRELIMINAR"),
-        avisos: z.array(z.string()),
-        custoTotalCentavos: integerCents,
-        devidoCentavos: integerCents,
-        pagoPessoalCentavos: integerCents,
-        saldoPessoalCentavos: integerCents,
-        aporteCentavos: integerCents,
-        posicaoHoldingCentavos: integerCents.nullable(),
-      }).nullable().optional(),
+      conciliacao: z
+        .object({
+          status: z.literal("PRELIMINAR"),
+          avisos: z.array(z.string()),
+          custoTotalCentavos: integerCents,
+          devidoCentavos: integerCents,
+          pagoPessoalCentavos: integerCents,
+          saldoPessoalCentavos: integerCents,
+          aporteCentavos: integerCents,
+          posicaoHoldingCentavos: integerCents.nullable(),
+          cotistaId: z.string().optional(),
+          compensacoes: z
+            .array(
+              z.object({
+                deId: z.string(),
+                paraId: z.string(),
+                deNome: z.string(),
+                paraNome: z.string(),
+                valorCentavos: integerCents,
+              }),
+            )
+            .optional(),
+        })
+        .nullable()
+        .optional(),
     })
     .passthrough(),
   abastecimentos: z
@@ -198,17 +202,14 @@ function normalizeMoney(value: unknown): unknown {
 }
 export function parseApiResponse(path: string, value: unknown): unknown {
   const route = path.split("?")[0]!;
-  const parsed =
-    schemas[route]?.parse(value) ??
-    record.or(z.array(z.unknown())).parse(value);
+  const parsed = schemas[route]?.parse(value) ?? record.or(z.array(z.unknown())).parse(value);
   if (route === "diario-bordo") {
     const result = parsed as Record<string, unknown>;
     const normalizeFlight = (flight: unknown) => {
       if (!flight || typeof flight !== "object" || Array.isArray(flight)) return flight;
       const row = flight as Record<string, unknown>;
       const raw = row["distancia_nm"] ?? row["distanciaNm"] ?? row["distancia"];
-      const distance =
-        typeof raw === "string" ? Number(raw.trim().replace(",", ".")) : Number(raw);
+      const distance = typeof raw === "string" ? Number(raw.trim().replace(",", ".")) : Number(raw);
       return {
         ...row,
         distancia_nm: Number.isFinite(distance) && distance > 0 ? distance : null,

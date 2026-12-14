@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CustosBalanco } from "@/components/portal/CustosBalanco";
@@ -95,9 +89,7 @@ function Campo({
       <select
         aria-label={label}
         value={value?.code ?? ""}
-        onChange={(e) =>
-          onChange({ code: e.target.value, label: e.target.value })
-        }
+        onChange={(e) => onChange({ code: e.target.value, label: e.target.value })}
       >
         <option value="">Escolha</option>
         <option value="SBCY">SBCY</option>
@@ -109,9 +101,7 @@ function Campo({
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <AeronaveSelecionadaProvider
         aeronaves={[
@@ -155,18 +145,16 @@ describe("Custos reais do portal", () => {
       />,
       { wrapper },
     );
-    await screen.findByText("DESPESAS DA AERONAVE");
+    await screen.findByText("CUSTO TOTAL DA AERONAVE");
     expect(screen.getByText("150h 00min")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Visualização dos custos"), {
       target: { value: "cotista" },
     });
-    expect(screen.getByText("SUA PARTE NAS DESPESAS")).toBeInTheDocument();
+    expect(screen.getByText("CUSTO ATRIBUÍDO À SUA COTA")).toBeInTheDocument();
     expect(screen.getByText("120h 00min")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /setembro de 2026/ }));
     expect(selecionar).toHaveBeenCalledWith("2026-09");
-    expect(vi.mocked(api).mock.calls[0]![0]).toContain(
-      "aeronave_id=aeronave-a",
-    );
+    expect(vi.mocked(api).mock.calls[0]![0]).toContain("aeronave_id=aeronave-a");
   });
 
   it("estima ida e volta de uma rota sem pedir horas anuais nem quantidade de cotas", async () => {
@@ -207,9 +195,9 @@ describe("Custos reais do portal", () => {
   });
 
   it("diferencia campos ausentes de valor zero e rejeita indicadores inválidos da API", () => {
-    expect(
-      parseApiResponse("financeiro/custos?meses=2026-10", custos),
-    ).toMatchObject({ resumo: custos.resumo });
+    expect(parseApiResponse("financeiro/custos?meses=2026-10", custos)).toMatchObject({
+      resumo: custos.resumo,
+    });
     expect(() =>
       parseApiResponse("financeiro/custos", {
         ...custos,
