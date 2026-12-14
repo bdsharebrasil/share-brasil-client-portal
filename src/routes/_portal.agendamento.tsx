@@ -315,7 +315,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
         <div className="agendamento-rota relative flex flex-col">
           <AerodromoInput
             label="Saindo de"
-            fieldClassName="rounded-2xl border border-border/20 bg-background/60 p-4"
+            fieldClassName="rounded-2xl border border-border/20 bg-background/60 px-4 py-[22px]"
             labelClassName=""
             placeholder="De onde você deseja partir?"
             icon={<PlaneTakeoff className="size-5 shrink-0" />}
@@ -358,7 +358,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
         </div>
 
-        <div className="agendamento-calendario min-w-0 px-4">
+        <div className="agendamento-calendario min-w-0 px-4 py-[23px]">
           <div className="mb-2 flex items-center justify-between px-9">
             <label className="eyebrow">Data do voo</label>
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
