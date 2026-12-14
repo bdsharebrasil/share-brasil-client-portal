@@ -97,22 +97,22 @@ function Inicio() {
         <div className="relative -mb-[13px] -mt-[13px] flex min-h-[190px] flex-col justify-between overflow-hidden rounded-lg border border-[rgba(9,12,14,1)] px-4 pb-5 pt-7 sm:px-8 sm:pb-6 sm:pt-12 lg:min-h-0 lg:pb-4 lg:pt-6">
           <div>
             <p className="text-base text-foreground/80 sm:text-lg">{saudacao()},</p>
-            <h1 className="mt-1 max-w-xl text-3xl font-semibold leading-tight sm:text-5xl lg:text-4xl">
+            <h1 className="mt-1 max-w-xl text-3xl font-semibold leading-tight sm:text-5xl lg:text-[27px]">
               {nomeCliente(ctx) || <Skeleton className="h-10 w-64" />}
             </h1>
           </div>
           {atual && (
-            <div className="mt-6 flex min-w-0 flex-wrap items-end justify-between gap-4 lg:mt-3">
+            <div className="mt-6 mb-[18px] flex min-w-0 flex-wrap items-end justify-between gap-4 lg:mt-px">
               <div className="min-w-0 flex-1">
                 <p className="eyebrow text-foreground/70">Sua aeronave</p>
-                <p className="font-display break-words text-xl font-semibold">{atual.matricula_registro}</p>
+                <p className="font-display break-words text-base font-semibold">{atual.matricula_registro}</p>
                 <p className="break-words text-sm text-foreground/75">
                   {[atual.fabricante, atual.modelo].filter(Boolean).join(" ")} ·{" "}
                   {Number(atual.percentual_sociedade).toLocaleString("pt-BR")}% de participação
                 </p>
               </div>
               {aeronaves.length > 1 && (
-                <div role="group" aria-label="Selecionar aeronave" className="flex max-w-full flex-wrap gap-1.5">
+                <div role="group" aria-label="Selecionar aeronave" className="flex max-w-full flex-wrap items-center justify-start gap-5">
                   {aeronaves.map((a) => (
                     <button
                       key={a.id}
@@ -133,7 +133,7 @@ function Inicio() {
 
       <div className="space-y-4 px-4 py-4 sm:space-y-6 sm:px-8 sm:py-8 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:space-y-4 lg:px-6 lg:py-4">
         {/* Destaques */}
-        <div className="-mt-[21px] mb-[17px] grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="-ml-[26px] -mr-[18px] -mt-[2px] mb-[17px] grid min-w-0 gap-4 pl-[21px] pr-[21px] lg:grid-cols-2">
           {podeFinanceiro && (
             <Link
               to="/financeiro"
