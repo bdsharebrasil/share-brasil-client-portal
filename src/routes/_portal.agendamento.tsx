@@ -230,6 +230,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const [pax, setPax] = useState(1);
   const [obs, setObs] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [flipRot, setFlipRot] = useState(0);
 
   const { aeronaveId } = useAeronaveSelecionada();
   const imagemAeronave =
@@ -315,9 +316,10 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
       className="agendamento-form mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
       <div className="agendamento-formulario min-w-0 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
-        <div className="agendamento-rota relative grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-[13px]">
+        <div className="agendamento-rota relative flex flex-col">
           <AerodromoInput
             label="Saindo de"
+            fieldClassName="rounded-2xl border border-border/20 bg-background/60 p-4"
             labelClassName=""
             placeholder="De onde você deseja partir?"
             icon={<PlaneTakeoff className="size-5 shrink-0" />}
@@ -331,7 +333,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
           <AerodromoInput
             label="Indo para"
-            fieldClassName=""
+            fieldClassName="rounded-2xl border border-border/20 bg-background/60 p-4"
             labelClassName=""
             placeholder="Para onde você quer ir?"
             icon={<PlaneLanding className="size-5 shrink-0" />}
@@ -346,12 +348,14 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             onClick={() => {
+              setFlipRot((r) => r + 180);
               setOrigem(destino);
               setDestino(origem);
               setOrigemLabel(destinoLabel);
               setDestinoLabel(origemLabel);
             }}
-            className="relative z-10 order-3 mx-auto grid size-9 place-items-center rounded-full border border-[#b7e963] bg-[#b7e963] text-[rgba(43,56,25,1)] shadow-sm transition hover:brightness-110 sm:absolute sm:left-1/2 sm:top-[45px] sm:-translate-x-1/2 sm:-translate-y-1/2"
+            style={{ transform: `rotate(${flipRot}deg)` }}
+            className="relative z-10 mx-auto -my-3 grid size-9 place-items-center rounded-full border-4 border-surface bg-[#b7e963] text-[rgba(43,56,25,1)] shadow-sm transition-transform duration-500 hover:brightness-110 motion-reduce:transition-none"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />

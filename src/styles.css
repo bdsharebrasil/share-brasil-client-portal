@@ -1103,51 +1103,55 @@
 }
 
 .agendamento-tabs .glass-radio {
-  width: min(100%, 360px);
+  --sf-tab-col: 118px;
+  width: min(100%, 600px);
   min-width: 0;
-  margin: 0 auto;
+  grid-template-columns: repeat(var(--glass-count), minmax(0, 1fr));
+  padding: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.agendamento-tabs .glass-radio-glider {
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--glass-count));
+  border-radius: 12px;
+  background: linear-gradient(135deg, #22333c, #172329);
+  box-shadow: inset 0 0 0 1px rgba(183, 233, 99, 0.22);
 }
 .agendamento-tabs .glass-radio button {
   min-width: 0;
-  padding: 10px 7px;
-  font-size: 12px;
-  line-height: 1.1;
-  white-space: normal;
+  min-height: 42px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
-.agendamento-tabs .scroll-x {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 0;
-  margin: -4px 0;
-  padding: 0 3px;
+.agendamento-tabs .glass-radio button.is-active {
+  color: var(--foreground);
+  font-weight: 600;
 }
-.agendamento-page .glass-radio {
-  background: transparent;
-  border: 0;
-  border-radius: 7px;
-  color: rgba(243, 245, 242, 0.67);
-  box-shadow: inset 0 0 3px 1px #050c11;
+.agendamento-tabs .glass-radio button:hover:not(.is-active) {
+  color: var(--foreground);
 }
-.agendamento-page .glass-radio-glider {
-  left: 5px;
-  border: 1px solid rgba(32, 42, 48, 0.85);
-  border-radius: 15px;
-  color: rgba(243, 245, 242, 0.2);
-  box-shadow: inset 0 0 0 1px rgba(44, 43, 43, 0.15);
-}
-.agendamento-page .glass-radio button {
-  background: transparent;
-}
-.agendamento-page .glass-radio button.is-active {
-  border: 1px solid rgba(73, 85, 73, 0.64);
-  border-radius: 13px;
-  background: rgba(2, 3, 2, 0.89);
-  box-shadow: 1px 1px 3px 0 rgba(37, 35, 35, 0.33);
-  color: #b7e963;
-  line-height: 8.2px;
-  overflow: hidden;
+@media (max-width: 639px) {
+  .agendamento-tabs .glass-radio {
+    width: max-content;
+    min-width: 100%;
+    grid-template-columns: repeat(var(--glass-count), var(--sf-tab-col));
+  }
+  .agendamento-tabs .glass-radio-glider {
+    width: var(--sf-tab-col);
+  }
+  .agendamento-tabs .glass-radio button {
+    padding: 10px 6px;
+    font-size: 13px;
+  }
 }
 .agendamento-page h1 {
   margin: 14px 0;
@@ -1187,22 +1191,6 @@
 }
 .flight-submit-button:active {
   transform: scale(0.98);
-}
-
-@media (max-width: 380px) {
-  .agendamento-tabs {
-    padding-inline: 0.25rem;
-  }
-  .agendamento-tabs .glass-radio {
-    padding: 4px;
-  }
-  .agendamento-tabs .glass-radio-glider {
-    inset: 4px auto 4px 4px;
-  }
-  .agendamento-tabs .glass-radio button {
-    padding-inline: 4px;
-    font-size: 11px;
-  }
 }
 
 @media (max-width: 1023px) {
