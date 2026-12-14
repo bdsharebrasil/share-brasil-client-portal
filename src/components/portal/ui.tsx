@@ -46,7 +46,7 @@ export function Tabs<T extends string>({
   items: { value: T; label: string }[];
 }) {
   return (
-    <div className="scroll-x w-full px-4 sm:px-8">
+    <div className="scroll-x -mx-6 flex w-full flex-col items-start justify-center px-4 sm:px-8">
       <GlassRadio value={value} onChange={onChange} items={items} ariaLabel="Seções" />
     </div>
   );

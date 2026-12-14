@@ -81,7 +81,6 @@ function Agendamento() {
       <PageHeader
         eyebrow="Operações"
         title="Agendamento de voo"
-        description="Solicite um voo, acompanhe o status e consulte seu diário de bordo."
       />
       <div className="agendamento-tabs w-full px-2 sm:px-8">
         <Tabs
