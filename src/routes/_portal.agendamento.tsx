@@ -344,7 +344,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </button>
           <AerodromoInput
             label="Indo para"
-            fieldClassName="mt-[9px] mb-[9px] rounded-2xl border border-border/20 bg-background/60 p-4"
+            fieldClassName="-mt-[29px] -mb-[29px] rounded-2xl border border-border/20 bg-background/60 px-4 py-9"
             labelClassName=""
             placeholder="Para onde você quer ir?"
             icon={<PlaneLanding className="size-5 shrink-0" />}
