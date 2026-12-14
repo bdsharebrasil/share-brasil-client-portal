@@ -133,23 +133,23 @@ function Inicio() {
 
       <div className="space-y-4 px-4 py-4 sm:space-y-6 sm:px-8 sm:py-8 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:space-y-4 lg:px-6 lg:py-4">
         {/* Destaques */}
-        <div className="-ml-[26px] -mr-[18px] -mt-[2px] mb-[17px] grid min-w-0 gap-4 pl-[21px] pr-[21px] lg:grid-cols-2">
+        <div className="-ml-[26px] -mr-[18px] -mt-[2px] mb-[17px] grid min-w-0 gap-3 pl-[21px] pr-[21px] lg:grid-cols-2">
           {podeFinanceiro && (
             <Link
               to="/financeiro"
-              className="panel group flex min-w-0 flex-col gap-3 p-4 transition-colors hover:border-primary/30 sm:gap-4 sm:p-5"
+              className="panel group flex min-w-0 flex-col gap-2 p-3 transition-colors hover:border-primary/30 sm:gap-2.5 sm:p-3.5"
             >
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Atenção financeira</p>
                 <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-primary" />
               </div>
               {loadFin ? (
-                <Skeleton className="h-16" />
+                <Skeleton className="h-12" />
               ) : (
                 <>
                   <div className="flex min-w-0 flex-wrap items-baseline gap-3">
                     <p
-                      className={`num text-2xl font-semibold sm:text-3xl ${resumoFinanceiro.abertoCentavos ? "text-warning" : "text-success"}`}
+                      className={`num text-xl font-semibold sm:text-2xl ${resumoFinanceiro.abertoCentavos ? "text-warning" : "text-success"}`}
                     >
                       {centavos(resumoFinanceiro.abertoCentavos)}
                     </p>
@@ -158,12 +158,12 @@ function Inicio() {
                     </p>
                   </div>
                   {proxima ? (
-                    <div className="panel-inset flex items-center gap-3 p-2.5 sm:p-3">
+                    <div className="panel-inset flex items-center gap-2 p-2 sm:p-2">
                       <AlertCircle
                         className={`size-4 shrink-0 ${vencidas.length ? "text-destructive" : "text-warning"}`}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
+                        <p className="truncate text-xs font-medium">
                           {proxima.descricao_despesa || proxima.categoria_nome}
                         </p>
                         <p className="text-xs text-muted-foreground">
@@ -172,7 +172,7 @@ function Inicio() {
                             : `Vence em ${data(proxima.data_vencimento)}`}
                         </p>
                       </div>
-                      <p className="num text-sm font-semibold">
+                      <p className="num text-xs font-semibold">
                         {centavos(
                           proxima.valor_rateado_centavos - proxima.valor_pago_real_centavos,
                         )}
@@ -197,18 +197,18 @@ function Inicio() {
           {podeAgendamento && (
             <Link
               to="/agendamento"
-              className="panel group flex min-w-0 flex-col gap-3 p-4 transition-colors hover:border-primary/30 sm:gap-4 sm:p-5"
+              className="panel group flex min-w-0 flex-col gap-2 p-3 transition-colors hover:border-primary/30 sm:gap-2.5 sm:p-3.5"
             >
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Próximo voo</p>
                 <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-primary" />
               </div>
               {loadOv ? (
-                <Skeleton className="h-16" />
+                <Skeleton className="h-12" />
               ) : proximoVoo ? (
                 <>
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(48px,auto)_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                    <span className="min-w-0 break-words font-display text-lg font-semibold sm:text-2xl">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(48px,auto)_minmax(0,1fr)] items-center gap-1 sm:gap-2">
+                    <span className="min-w-0 break-words font-display text-base font-semibold sm:text-lg">
                       {proximoVoo.origem}
                     </span>
                     <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
@@ -216,11 +216,11 @@ function Inicio() {
                       <Plane className="size-4 text-primary" />
                       <span className="h-px flex-1 bg-border" />
                     </div>
-                    <span className="min-w-0 break-words text-right font-display text-lg font-semibold sm:text-2xl">
+                    <span className="min-w-0 break-words text-right font-display text-base font-semibold sm:text-lg">
                       {proximoVoo.destino}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span>
                       {data(proximoVoo.data_agendada, {
                         weekday: "short",
