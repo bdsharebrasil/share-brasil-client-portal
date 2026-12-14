@@ -28,6 +28,8 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(balanco).toContain("Você paga");
     expect(balanco).toContain("Você recebe");
     expect(balanco).not.toContain("<CustosBalanco");
+    expect(balanco).toContain("{!exclusiva && (");
+    expect(balanco).toContain("{Boolean(c.eu) && (");
     expect(balanco).not.toContain("Ticket médio");
   });
   it("reserva custos e médias por categoria para Análise sem cartões repetidos", () => {
@@ -36,9 +38,13 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(analise).toContain("Despesas por categoria");
     expect(analise).toContain("Relatórios de viagem");
     expect(analise).toContain("Média por lançamento");
+    expect(analise).toContain("<UtilizacaoMensal");
+    expect(financeiro).toContain("Utilização e médias operacionais por mês");
+    expect(analise).toContain("Gastos por categoria da aeronave");
     expect(analise).not.toContain("Média por mês");
-    expect(analise).not.toContain("Gastos por categoria");
     expect(analise).not.toContain("<CostChart");
+    expect(financeiro).toContain("H. totais atribuídas");
+    expect(financeiro).toContain("Custo/h");
   });
   it("mantém Balanço e Lançamentos na mesma tabela ERP com valores do backend", () => {
     const table = financeiro.slice(
