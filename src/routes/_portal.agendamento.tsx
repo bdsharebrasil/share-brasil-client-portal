@@ -309,7 +309,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   return (
     <form
       onSubmit={enviar}
-      className="agendamento-form mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
+      className="agendamento-form -mx-[52px] grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 px-[33px] lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
       <div className="agendamento-formulario min-w-0 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
         <div className="agendamento-rota relative flex flex-col">
@@ -358,8 +358,8 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
         </div>
 
-        <div className="agendamento-calendario min-w-0 px-4 py-[23px]">
-          <div className="mb-2 flex items-center justify-between px-9">
+        <div className="agendamento-calendario mx-0 min-w-0 px-1 py-[23px]">
+          <div className="mb-2 flex items-center justify-between gap-px px-[11px]">
             <label className="eyebrow">Data do voo</label>
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1">
