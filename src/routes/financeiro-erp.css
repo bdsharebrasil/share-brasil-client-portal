@@ -310,6 +310,28 @@
 .sf.sf-erp .sf-category-list {
   padding: 0 14px 9px;
 }
+.sf.sf-erp .sf-aircraft-category-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0 12px 12px;
+  list-style: none;
+}
+.sf.sf-erp .sf-aircraft-category-list > li {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+}
+.sf.sf-erp .sf-aircraft-category-list > li > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--sf-muted);
+}
+.sf.sf-erp .sf-aircraft-category-list strong {
+  color: var(--sf-ink);
+  font-variant-numeric: tabular-nums;
+}
 .sf.sf-erp .sf-category {
   padding: 8px 0;
 }

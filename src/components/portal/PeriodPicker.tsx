@@ -239,13 +239,14 @@ const ESTILOS = String.raw`
   border-color: #b7e963;
   color: #b7e963;
 }
-.pp-primary {
+.pp-action.pp-primary,
+.pp-action.pp-primary:hover,
+.pp-action.pp-primary:focus-visible {
   background: #b7e963;
   border-color: #b7e963;
   color: #0f1a12;
 }
-.pp-primary:hover {
-  color: #0f1a12;
+.pp-action.pp-primary:hover {
   filter: brightness(1.05);
 }
 .pp-months {
