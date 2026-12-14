@@ -1,6 +1,8 @@
 // Substitui integralmente a rota financeira enviada. CSS isolado no próprio arquivo.
 import { createFileRoute } from "@tanstack/react-router";
 import ERP_STYLES from "./financeiro-erp.css?raw";
+import MODERN_STYLES from "./financeiro-moderno.css?raw";
+import { PageHeader, Tabs } from "@/components/portal/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { CustosBalanco } from "@/components/portal/CustosBalanco";
 import { PeriodPicker } from "@/components/portal/PeriodPicker";
@@ -8,7 +10,6 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  BarChart3,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -16,15 +17,12 @@ import {
   Eye,
   EyeOff,
   FileText,
-  Fuel,
-  LayoutDashboard,
   Loader2,
   Plane,
   RefreshCw,
   Search,
   SlidersHorizontal,
   Upload,
-  Wallet,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -56,25 +54,10 @@ type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
 type Status = "todos" | "aberto" | "atrasado" | "pago" | "enviado";
 type Sort = "recente" | "vencimento" | "maior" | "menor";
 const TABS = [
-  {
-    value: "visao",
-    label: "Lançamentos",
-    short: "Lançamentos",
-    icon: LayoutDashboard,
-  },
-  { value: "balanco", label: "Balanço", short: "Balanço", icon: Wallet },
-  {
-    value: "graficos",
-    label: "Análise",
-    short: "Análise",
-    icon: BarChart3,
-  },
-  {
-    value: "abastecimentos",
-    label: "Abastecimentos",
-    short: "Combustível",
-    icon: Fuel,
-  },
+  { value: "visao", label: "Lançamentos" },
+  { value: "balanco", label: "Balanço" },
+  { value: "graficos", label: "Análise" },
+  { value: "abastecimentos", label: "Abastecimentos" },
 ] as const;
 export const Route = createFileRoute("/_portal/financeiro")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } => ({
@@ -339,20 +322,17 @@ function Financeiro() {
           ? "Entenda para onde vão os seus custos."
           : "Da pista ao seu extrato.";
   return (
-    <div className="sf sf-erp" data-private={hidden || undefined}>
+    <div className="sf sf-erp sf-moderno animate-rise" data-private={hidden || undefined}>
       <style>{STYLES}</style>
       <style>{ERP_STYLES}</style>
-      <div className="sf-page">
-        <header className="sf-header">
-          <div>
-            <h1>
-              Financeiro<span>.</span>
-              {aeronave?.matricula_registro && (
-                <small className="sf-title-aircraft">{aeronave.matricula_registro}</small>
-              )}
-            </h1>
-            <p>{subtitle}</p>
-          </div>
+      <style>{MODERN_STYLES}</style>
+      <PageHeader
+        eyebrow="Financeiro"
+        title="Financeiro"
+        description={
+          aeronave?.matricula_registro ? `${aeronave.matricula_registro} · ${subtitle}` : subtitle
+        }
+        action={
           <div className="sf-header-actions">
             <button
               type="button"
@@ -361,7 +341,7 @@ function Financeiro() {
               aria-pressed={hidden}
               onClick={() => setHidden((v) => !v)}
             >
-              {hidden ? <EyeOff size={19} /> : <Eye size={19} />}
+              {hidden ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
             <button
               type="button"
@@ -370,7 +350,7 @@ function Financeiro() {
               disabled={refreshing}
               onClick={() => void refresh()}
             >
-              <RefreshCw size={18} className={refreshing ? "sf-spin" : ""} />
+              <RefreshCw size={17} className={refreshing ? "sf-spin" : ""} />
             </button>
             <button
               type="button"
@@ -383,32 +363,20 @@ function Financeiro() {
               <span>Exportar PDF</span>
             </button>
           </div>
-        </header>
-
-        <div className="sf-navigation">
-          <nav
-            className="sf-nav-tabs inline-flex gap-1 rounded-2xl border border-border bg-surface p-1"
-            aria-label="Seções do financeiro"
-          >
-            {TABS.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                aria-current={tab === item.value ? "page" : undefined}
-                className={`sf-nav-tab inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${tab === item.value ? "is-active" : ""}`}
-                onClick={() => {
-                  void navigate({
-                    search: (prev) => ({ ...prev, tab: item.value }),
-                    replace: true,
-                  });
-                }}
-              >
-                <item.icon size={16} aria-hidden="true" />
-                <span className="sf-label-desktop">{item.label}</span>
-                <span className="sf-label-mobile">{item.short}</span>
-              </button>
-            ))}
-          </nav>
+        }
+      />
+      <div className="sf-tabs-wrap w-full px-2 sm:px-8">
+        <Tabs
+          value={tab}
+          onChange={(value) => {
+            void navigate({ search: (prev) => ({ ...prev, tab: value }), replace: true });
+          }}
+          items={TABS.map(({ value, label }) => ({ value, label }))}
+        />
+      </div>
+      <div className="sf-page w-full px-4 py-4 sm:px-8 sm:py-6">
+        <div className="sf-period-bar">
+          <span className="eyebrow">Período</span>
           <PeriodFilter months={months} currentMonth={currentMonth} onChange={setMonths} />
         </div>
 
