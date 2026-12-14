@@ -127,13 +127,13 @@ function AerodromoInput({
   icon: ReactNode;
 }) {
   const [q, setQ] = useState("");
+  const termo = q.trim().length >= 2 ? q.trim() : "";
   const { data: res, isLoading } = useQuery({
-    queryKey: ["aerodromos", q],
+    queryKey: ["aerodromos", termo],
     queryFn: () =>
       api<{ aerodromos: { id: string; nome: string; designativo_icao: string }[] }>(
-        `aerodromos?q=${encodeURIComponent(q)}`,
+        `aerodromos?q=${encodeURIComponent(termo)}`,
       ),
-    enabled: q.trim().length >= 2,
     staleTime: 60_000,
   });
   const items: ComboboxItem[] = (res?.aerodromos ?? []).map((a) => ({
@@ -153,14 +153,10 @@ function AerodromoInput({
         onChange={onChange}
         onSearchChange={setQ}
         className={className}
-        isLoading={isLoading && q.trim().length >= 2}
+        isLoading={isLoading}
         placeholder={placeholder}
         searchPlaceholder="Buscar ..."
-        emptyMessage={
-          q.trim().length < 2
-            ? "Digite ao menos 2 caracteres para buscar."
-            : "Nenhuma cidade encontrada."
-        }
+        emptyMessage="Nenhum aeródromo encontrado."
         loadingMessage="Buscando cidades na base..."
         icon={icon}
         clearable
@@ -623,13 +619,13 @@ function AerodromoRota({
   excluded?: string | undefined;
 }) {
   const [q, setQ] = useState("");
+  const termo = q.trim().length >= 2 ? q.trim() : "";
   const { data: res, isLoading } = useQuery({
-    queryKey: ["aerodromos", q],
+    queryKey: ["aerodromos", termo],
     queryFn: () =>
       api<{ aerodromos: { id: string; nome: string; designativo_icao: string }[] }>(
-        `aerodromos?q=${encodeURIComponent(q)}`,
+        `aerodromos?q=${encodeURIComponent(termo)}`,
       ),
-    enabled: q.trim().length >= 2,
     staleTime: 60_000,
   });
   const items: ComboboxItem[] = (res?.aerodromos ?? [])
@@ -648,14 +644,10 @@ function AerodromoRota({
         selectedLabel={value?.label ?? ""}
         onChange={(code, text) => onChange(code ? { code, label: text } : null)}
         onSearchChange={setQ}
-        isLoading={isLoading && q.trim().length >= 2}
+        isLoading={isLoading}
         placeholder="Selecione a cidade"
         searchPlaceholder="Buscar ..."
-        emptyMessage={
-          q.trim().length < 2
-            ? "Digite ao menos 2 caracteres para buscar."
-            : "Nenhuma cidade encontrada."
-        }
+        emptyMessage="Nenhum aeródromo encontrado."
         loadingMessage="Buscando cidades na base..."
         icon={<MapPin className="size-4" />}
         clearable
