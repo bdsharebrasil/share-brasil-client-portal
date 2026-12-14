@@ -438,7 +438,7 @@
   margin-left: auto;
   place-items: center;
   border-radius: 10px;
-  color: var(--muted);
+  color: #b7e963;
 }
 
 .nav-label,
@@ -510,6 +510,10 @@
   border-radius: 15px;
   background: var(--surface);
   padding: 11px;
+}
+
+.account-card {
+  margin-bottom: 146px;
 }
 
 .support-card {

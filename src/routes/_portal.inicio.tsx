@@ -5,11 +5,9 @@ import { useMemo } from "react";
 import {
   AlertCircle,
   ArrowUpRight,
-  CalendarClock,
   ChevronRight,
   Plane,
   PlaneTakeoff,
-  Wallet,
 } from "lucide-react";
 import { AircraftImage, Empty, Skeleton, StatusBadge } from "@/components/portal/ui";
 import { centavos, data, diasAte, hora, horas, mesAtual, saudacao } from "@/lib/format";
@@ -250,48 +248,6 @@ function Inicio() {
               )}
             </Link>
           )}
-        </div>
-
-        {/* Acesso rápido */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-          {[
-            {
-              to: "/agendamento",
-              icon: CalendarClock,
-              t: "Agendamento",
-              d: "Reserve e acompanhe voos",
-              feature: "agendamento" as const,
-              tile: "rgba(0,0,0,0.04)",
-            },
-            {
-              to: "/financeiro",
-              icon: Wallet,
-              t: "Financeiro",
-              d: "Despesas, balanço e gráficos",
-              feature: "financeiro" as const,
-              tile: "rgba(0,0,0,0.03)",
-            },
-          ]
-            .filter((c) => podeVer(c.feature))
-            .map((c) => (
-              <Link
-                key={c.to}
-                to={c.to}
-                className="panel group relative min-w-0 p-4 transition-colors hover:border-primary/30 sm:p-5"
-              >
-                <span className="absolute right-3 top-3 grid size-7 place-items-center rounded-full border border-[rgba(86,138,31,0.85)] bg-neutral-900 text-white transition group-hover:bg-primary">
-                  <ArrowUpRight className="size-3.5" />
-                </span>
-                <div
-                  className="mb-4 grid size-10 place-items-center rounded-xl bg-primary/12 text-primary"
-                  style={{ background: c.tile }}
-                >
-                  <c.icon className="size-5" />
-                </div>
-                <p className="break-words text-sm font-semibold">{c.t}</p>
-                <p className="mt-0.5 break-words text-xs text-muted-foreground">{c.d}</p>
-              </Link>
-            ))}
         </div>
 
         {/* Voos recentes */}
