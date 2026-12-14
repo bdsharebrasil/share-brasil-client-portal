@@ -71,13 +71,22 @@ const acessoVazio = (): AcessoForm => ({
 const inputClass =
   "mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 sm:text-sm";
 const labelClass = "block text-xs font-semibold text-muted-foreground";
+function emailsDoCadastro(valor: unknown): string[] {
+  if (Array.isArray(valor)) return valor.flatMap(emailsDoCadastro);
+  if (typeof valor !== "string") return [];
+  return valor
+    .replace(/[[\]{}"'\\]/g, " ")
+    .split(/[\s,;]+/)
+    .filter(Boolean);
+}
+
 const perfilDoCadastro = (perfil: PortalConfiguracoes["perfil"]): PerfilForm => ({
   endereco: perfil.endereco || "",
   cidade: perfil.cidade || "",
   uf: perfil.uf || "",
   telefone_financeiro: perfil.telefone_financeiro || "",
   contato_financeiro: perfil.contato_financeiro || "",
-  emails: [...(perfil.emails || [])],
+  emails: emailsDoCadastro(perfil.emails),
 });
 
 function Configuracoes() {
