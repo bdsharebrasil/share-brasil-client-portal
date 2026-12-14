@@ -16,12 +16,6 @@
   font-size: 11px;
   line-height: 1.4;
 }
-.agendamento-page .agendamento-tabs {
-  padding-inline: 8px;
-}
-.agendamento-page .agendamento-tabs > div {
-  padding-inline: 4px;
-}
 .agendamento-page .agendamento-conteudo {
   padding-top: 10px;
   padding-bottom: 14px;
@@ -32,24 +26,16 @@
   align-items: start;
 }
 .agendamento-page .agendamento-formulario {
-  padding: 14px;
+  padding: 14px 16px;
   border-radius: 12px;
   box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 11px;
 }
-.agendamento-page .agendamento-rota {
-  gap: 10px;
-}
 .agendamento-page .agendamento-rota [role="combobox"],
 .agendamento-page .agendamento-rota input {
   min-height: 40px;
-}
-.agendamento-page .agendamento-rota button[aria-label="Inverter origem e destino"] {
-  width: 30px;
-  height: 30px;
-  box-shadow: none;
 }
 .agendamento-page .agendamento-calendario > div:first-child {
   margin-bottom: 5px;

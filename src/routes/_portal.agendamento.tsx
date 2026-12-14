@@ -81,7 +81,6 @@ function Agendamento() {
       <PageHeader
         eyebrow="Operações"
         title="Agendamento de voo"
-        description="Solicite um voo, acompanhe o status e consulte seu diário de bordo."
       />
       <div className="agendamento-tabs w-full px-2 sm:px-8">
         <Tabs
@@ -127,13 +126,13 @@ function AerodromoInput({
   icon: ReactNode;
 }) {
   const [q, setQ] = useState("");
+  const termo = q.trim().length >= 2 ? q.trim() : "";
   const { data: res, isLoading } = useQuery({
-    queryKey: ["aerodromos", q],
+    queryKey: ["aerodromos", termo],
     queryFn: () =>
       api<{ aerodromos: { id: string; nome: string; designativo_icao: string }[] }>(
-        `aerodromos?q=${encodeURIComponent(q)}`,
+        `aerodromos?q=${encodeURIComponent(termo)}`,
       ),
-    enabled: q.trim().length >= 2,
     staleTime: 60_000,
   });
   const items: ComboboxItem[] = (res?.aerodromos ?? []).map((a) => ({
@@ -153,14 +152,10 @@ function AerodromoInput({
         onChange={onChange}
         onSearchChange={setQ}
         className={className}
-        isLoading={isLoading && q.trim().length >= 2}
+        isLoading={isLoading}
         placeholder={placeholder}
         searchPlaceholder="Buscar ..."
-        emptyMessage={
-          q.trim().length < 2
-            ? "Digite ao menos 2 caracteres para buscar."
-            : "Nenhuma cidade encontrada."
-        }
+        emptyMessage="Nenhum aeródromo encontrado."
         loadingMessage="Buscando cidades na base..."
         icon={icon}
         clearable
@@ -230,6 +225,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   const [pax, setPax] = useState(1);
   const [obs, setObs] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [flipRot, setFlipRot] = useState(0);
 
   const { aeronaveId } = useAeronaveSelecionada();
   const imagemAeronave =
@@ -312,12 +308,13 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   return (
     <form
       onSubmit={enviar}
-      className="agendamento-form mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
+      className="agendamento-form -mx-[52px] grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 px-[33px] lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
       <div className="agendamento-formulario min-w-0 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
-        <div className="agendamento-rota relative grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-[13px]">
+        <div className="agendamento-rota relative flex flex-col">
           <AerodromoInput
             label="Saindo de"
+            fieldClassName="rounded-2xl border border-border/20 bg-background/60 px-4 py-[22px]"
             labelClassName=""
             placeholder="De onde você deseja partir?"
             icon={<PlaneTakeoff className="size-5 shrink-0" />}
@@ -329,9 +326,24 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setOrigemLabel(label);
             }}
           />
+          <button
+            type="button"
+            onClick={() => {
+              setFlipRot((r) => r + 180);
+              setOrigem(destino);
+              setDestino(origem);
+              setOrigemLabel(destinoLabel);
+              setDestinoLabel(origemLabel);
+            }}
+            style={{ transform: `rotate(${flipRot}deg)` }}
+            className="relative z-10 mx-auto -my-px grid size-9 justify-center place-items-center rounded-full border-4 border-surface bg-[#b7e963] py-[7px] text-[rgba(43,56,25,1)] shadow-sm transition-transform duration-500 hover:brightness-110 motion-reduce:transition-none"
+            aria-label="Inverter origem e destino"
+          >
+            <ArrowRightLeft className="size-4 rotate-90" />
+          </button>
           <AerodromoInput
             label="Indo para"
-            fieldClassName=""
+            fieldClassName="-mt-[29px] -mb-[29px] rounded-2xl border border-border/20 bg-background/60 px-4 py-9"
             labelClassName=""
             placeholder="Para onde você quer ir?"
             icon={<PlaneLanding className="size-5 shrink-0" />}
@@ -343,23 +355,10 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setDestinoLabel(label);
             }}
           />
-          <button
-            type="button"
-            onClick={() => {
-              setOrigem(destino);
-              setDestino(origem);
-              setOrigemLabel(destinoLabel);
-              setDestinoLabel(origemLabel);
-            }}
-            className="relative z-10 order-3 mx-auto grid size-9 place-items-center rounded-full border border-[#b7e963] bg-[#b7e963] text-[rgba(43,56,25,1)] shadow-sm transition hover:brightness-110 sm:absolute sm:left-1/2 sm:top-[45px] sm:-translate-x-1/2 sm:-translate-y-1/2"
-            aria-label="Inverter origem e destino"
-          >
-            <ArrowRightLeft className="size-4" />
-          </button>
         </div>
 
-        <div className="agendamento-calendario min-w-0">
-          <div className="mb-2 flex items-center justify-between">
+        <div className="agendamento-calendario mx-0 min-w-0 px-1 py-[23px]">
+          <div className="mb-2 flex items-center justify-between gap-px px-[11px]">
             <label className="eyebrow">Data do voo</label>
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1">
@@ -403,7 +402,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           </div>
         </div>
 
-        <div className="agendamento-horarios grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="agendamento-horarios grid grid-cols-1 gap-2 px-2 py-[29px] sm:grid-cols-2">
           <div className="min-w-0">
             <label className="eyebrow mx-auto mb-1.5 block text-center">
               Horário previsto · Brasília
@@ -428,7 +427,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           />
         </div>
 
-        <div className="agendamento-observacoes">
+        <div className="agendamento-observacoes px-[11px]">
           <label className="eyebrow mb-1.5 block">Observações</label>
           <textarea
             value={obs}
@@ -490,7 +489,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
           <button
             type="submit"
             disabled={enviando}
-            className="flight-submit-button agendamento-enviar flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+            className="flight-submit-button agendamento-enviar mt-6 mb-6 flex h-14 w-full items-center justify-center gap-3 rounded-full bg-[#99c353] py-0 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
           >
             Solicitar voo
             <span className="grid size-9 place-items-center rounded-full bg-background text-foreground">
@@ -501,7 +500,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               )}
             </span>
           </button>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-4 mb-4 text-[11px] leading-relaxed text-muted-foreground">
             A solicitação fica pendente até a confirmação da coordenação de voo da Share Brasil.
           </p>
         </div>
@@ -619,13 +618,13 @@ function AerodromoRota({
   excluded?: string | undefined;
 }) {
   const [q, setQ] = useState("");
+  const termo = q.trim().length >= 2 ? q.trim() : "";
   const { data: res, isLoading } = useQuery({
-    queryKey: ["aerodromos", q],
+    queryKey: ["aerodromos", termo],
     queryFn: () =>
       api<{ aerodromos: { id: string; nome: string; designativo_icao: string }[] }>(
-        `aerodromos?q=${encodeURIComponent(q)}`,
+        `aerodromos?q=${encodeURIComponent(termo)}`,
       ),
-    enabled: q.trim().length >= 2,
     staleTime: 60_000,
   });
   const items: ComboboxItem[] = (res?.aerodromos ?? [])
@@ -644,14 +643,10 @@ function AerodromoRota({
         selectedLabel={value?.label ?? ""}
         onChange={(code, text) => onChange(code ? { code, label: text } : null)}
         onSearchChange={setQ}
-        isLoading={isLoading && q.trim().length >= 2}
+        isLoading={isLoading}
         placeholder="Selecione a cidade"
         searchPlaceholder="Buscar ..."
-        emptyMessage={
-          q.trim().length < 2
-            ? "Digite ao menos 2 caracteres para buscar."
-            : "Nenhuma cidade encontrada."
-        }
+        emptyMessage="Nenhum aeródromo encontrado."
         loadingMessage="Buscando cidades na base..."
         icon={<MapPin className="size-4" />}
         clearable

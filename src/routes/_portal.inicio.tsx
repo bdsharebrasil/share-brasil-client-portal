@@ -5,11 +5,9 @@ import { useMemo } from "react";
 import {
   AlertCircle,
   ArrowUpRight,
-  CalendarClock,
   ChevronRight,
   Plane,
   PlaneTakeoff,
-  Wallet,
 } from "lucide-react";
 import { AircraftImage, Empty, Skeleton, StatusBadge } from "@/components/portal/ui";
 import { centavos, data, diasAte, hora, horas, mesAtual, saudacao } from "@/lib/format";
@@ -83,9 +81,9 @@ function Inicio() {
   const dias = diasAte(proximoVoo?.data_agendada);
 
   return (
-    <div className="animate-rise">
+    <div className="animate-rise lg:flex lg:h-[calc(100dvh-24px)] lg:flex-col">
       {/* Hero */}
-      <section className="relative overflow-hidden lg:rounded-t-3xl">
+      <section className="relative shrink-0 overflow-hidden lg:rounded-t-3xl">
         <div className="absolute inset-0">
           <AircraftImage
             key={atual?.aeronave_id ?? "x"}
@@ -96,31 +94,31 @@ function Inicio() {
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-side)" }} />
           <div className="absolute inset-0" style={{ background: "var(--gradient-hero-fade)" }} />
         </div>
-        <div className="relative -mb-[13px] -mt-[13px] flex min-h-[225px] flex-col justify-between overflow-hidden rounded-lg border border-[rgba(9,12,14,1)] px-4 pb-6 pt-8 sm:px-8 sm:pt-12">
+        <div className="relative -mb-[13px] -mt-[13px] flex min-h-[190px] flex-col justify-between overflow-hidden rounded-lg border border-[rgba(9,12,14,1)] px-4 pb-5 pt-7 sm:px-8 sm:pb-6 sm:pt-12 lg:min-h-0 lg:pb-4 lg:pt-6">
           <div>
             <p className="text-base text-foreground/80 sm:text-lg">{saudacao()},</p>
-            <h1 className="mt-1 max-w-xl text-3xl font-semibold leading-tight sm:text-5xl">
+            <h1 className="mt-1 max-w-xl text-3xl font-semibold leading-tight sm:text-5xl lg:text-[27px]">
               {nomeCliente(ctx) || <Skeleton className="h-10 w-64" />}
             </h1>
           </div>
           {atual && (
-            <div className="mt-8 flex min-w-0 flex-wrap items-end justify-between gap-4">
+            <div className="mt-6 mb-[18px] flex min-w-0 flex-wrap items-end justify-between gap-4 lg:mt-px">
               <div className="min-w-0 flex-1">
                 <p className="eyebrow text-foreground/70">Sua aeronave</p>
-                <p className="font-display break-words text-xl font-semibold">{atual.matricula_registro}</p>
+                <p className="font-display break-words text-base font-semibold">{atual.matricula_registro}</p>
                 <p className="break-words text-sm text-foreground/75">
                   {[atual.fabricante, atual.modelo].filter(Boolean).join(" ")} ·{" "}
                   {Number(atual.percentual_sociedade).toLocaleString("pt-BR")}% de participação
                 </p>
               </div>
               {aeronaves.length > 1 && (
-                <div role="group" aria-label="Selecionar aeronave" className="flex max-w-full flex-wrap gap-1.5">
+                <div role="group" aria-label="Selecionar aeronave" className="flex max-w-full flex-wrap items-center justify-start gap-5">
                   {aeronaves.map((a) => (
                     <button
                       key={a.id}
                       onClick={() => setAeronaveId(a.aeronave_id)}
                       aria-pressed={a.aeronave_id === aeronaveId}
-                      title={a.matricula_registro}
+                      title={a.matricula_registro ?? undefined}
                       className={`max-w-full whitespace-normal break-words rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${a.aeronave_id === aeronaveId ? "bg-foreground text-background" : "bg-background/60 text-foreground hover:bg-background/80"}`}
                     >
                       {a.matricula_registro}
@@ -133,25 +131,25 @@ function Inicio() {
         </div>
       </section>
 
-      <div className="space-y-4 px-4 py-5 sm:space-y-6 sm:px-8 sm:py-8">
+      <div className="space-y-4 px-4 py-4 sm:space-y-6 sm:px-8 sm:py-8 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:space-y-4 lg:px-6 lg:py-4">
         {/* Destaques */}
-        <div className="-mt-[21px] mb-[17px] grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="-ml-[26px] -mr-[18px] -mt-[2px] mb-[17px] grid min-w-0 gap-3 pl-[21px] pr-[21px] lg:grid-cols-2">
           {podeFinanceiro && (
             <Link
               to="/financeiro"
-              className="panel group flex min-w-0 flex-col gap-4 p-5 transition-colors hover:border-primary/30"
+              className="panel group flex min-w-0 flex-col gap-2 p-3 transition-colors hover:border-primary/30 sm:gap-2.5 sm:p-3.5"
             >
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Atenção financeira</p>
                 <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-primary" />
               </div>
               {loadFin ? (
-                <Skeleton className="h-16" />
+                <Skeleton className="h-12" />
               ) : (
                 <>
                   <div className="flex min-w-0 flex-wrap items-baseline gap-3">
                     <p
-                      className={`num text-3xl font-semibold ${resumoFinanceiro.abertoCentavos ? "text-warning" : "text-success"}`}
+                      className={`num text-xl font-semibold sm:text-2xl ${resumoFinanceiro.abertoCentavos ? "text-warning" : "text-success"}`}
                     >
                       {centavos(resumoFinanceiro.abertoCentavos)}
                     </p>
@@ -160,12 +158,12 @@ function Inicio() {
                     </p>
                   </div>
                   {proxima ? (
-                    <div className="panel-inset flex items-center gap-3 p-3">
+                    <div className="panel-inset flex items-center gap-2 p-2 sm:p-2">
                       <AlertCircle
                         className={`size-4 shrink-0 ${vencidas.length ? "text-destructive" : "text-warning"}`}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
+                        <p className="truncate text-xs font-medium">
                           {proxima.descricao_despesa || proxima.categoria_nome}
                         </p>
                         <p className="text-xs text-muted-foreground">
@@ -174,7 +172,7 @@ function Inicio() {
                             : `Vence em ${data(proxima.data_vencimento)}`}
                         </p>
                       </div>
-                      <p className="num text-sm font-semibold">
+                      <p className="num text-xs font-semibold">
                         {centavos(
                           proxima.valor_rateado_centavos - proxima.valor_pago_real_centavos,
                         )}
@@ -199,18 +197,18 @@ function Inicio() {
           {podeAgendamento && (
             <Link
               to="/agendamento"
-              className="panel group flex min-w-0 flex-col gap-4 p-5 transition-colors hover:border-primary/30"
+              className="panel group flex min-w-0 flex-col gap-2 p-3 transition-colors hover:border-primary/30 sm:gap-2.5 sm:p-3.5"
             >
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Próximo voo</p>
                 <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-primary" />
               </div>
               {loadOv ? (
-                <Skeleton className="h-16" />
+                <Skeleton className="h-12" />
               ) : proximoVoo ? (
                 <>
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(48px,auto)_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                    <span className="min-w-0 break-words font-display text-xl font-semibold sm:text-3xl">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(48px,auto)_minmax(0,1fr)] items-center gap-1 sm:gap-2">
+                    <span className="min-w-0 break-words font-display text-base font-semibold sm:text-lg">
                       {proximoVoo.origem}
                     </span>
                     <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
@@ -218,11 +216,11 @@ function Inicio() {
                       <Plane className="size-4 text-primary" />
                       <span className="h-px flex-1 bg-border" />
                     </div>
-                    <span className="min-w-0 break-words text-right font-display text-xl font-semibold sm:text-3xl">
+                    <span className="min-w-0 break-words text-right font-display text-base font-semibold sm:text-lg">
                       {proximoVoo.destino}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span>
                       {data(proximoVoo.data_agendada, {
                         weekday: "short",
@@ -252,59 +250,17 @@ function Inicio() {
           )}
         </div>
 
-        {/* Acesso rápido */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-          {[
-            {
-              to: "/agendamento",
-              icon: CalendarClock,
-              t: "Agendamento",
-              d: "Reserve e acompanhe voos",
-              feature: "agendamento" as const,
-              tile: "rgba(0,0,0,0.04)",
-            },
-            {
-              to: "/financeiro",
-              icon: Wallet,
-              t: "Financeiro",
-              d: "Despesas, balanço e gráficos",
-              feature: "financeiro" as const,
-              tile: "rgba(0,0,0,0.03)",
-            },
-          ]
-            .filter((c) => podeVer(c.feature))
-            .map((c) => (
-              <Link
-                key={c.to}
-                to={c.to}
-                className="panel group relative min-w-0 p-4 transition-colors hover:border-primary/30 sm:p-5"
-              >
-                <span className="absolute right-3 top-3 grid size-7 place-items-center rounded-full border border-[rgba(86,138,31,0.85)] bg-neutral-900 text-white transition group-hover:bg-primary">
-                  <ArrowUpRight className="size-3.5" />
-                </span>
-                <div
-                  className="mb-4 grid size-10 place-items-center rounded-xl bg-primary/12 text-primary"
-                  style={{ background: c.tile }}
-                >
-                  <c.icon className="size-5" />
-                </div>
-                <p className="break-words text-sm font-semibold">{c.t}</p>
-                <p className="mt-0.5 break-words text-xs text-muted-foreground">{c.d}</p>
-              </Link>
-            ))}
-        </div>
-
         {/* Voos recentes */}
         {podeAgendamento && (
           <section
-            className="panel overflow-hidden"
+            className="panel overflow-hidden lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
             style={{
               borderColor: "rgba(35,56,14,0.43)",
               borderStyle: "inset",
               borderRadius: "21px",
             }}
           >
-            <div className="flex items-center justify-between px-5 py-4">
+            <div className="flex items-center justify-between px-5 py-4 lg:px-4 lg:py-3">
               <div className="flex items-center gap-2.5">
                 <PlaneTakeoff className="size-4 text-primary" />
                 <h2 className="text-sm font-semibold">Voos recentes</h2>
@@ -322,11 +278,11 @@ function Inicio() {
                 <Skeleton className="h-12" />
               </div>
             ) : voosRecentes.length ? (
-                <ul className="divide-y divide-border border-t border-border">
+                <ul className="divide-y divide-border border-t border-border lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
                 {voosRecentes.map((v) => (
                   <li
                     key={v.id}
-                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-5 py-3.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1fr)]"
+                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-5 py-3 lg:px-4 lg:py-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1fr)]"
                   >
                     <p className="col-span-2 min-w-0 break-words text-sm font-medium sm:col-span-1">
                       {v.aerodromo_partida} <span className="text-muted-foreground">→</span>{" "}
