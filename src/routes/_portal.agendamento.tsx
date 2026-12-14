@@ -351,7 +351,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
               setDestinoLabel(origemLabel);
             }}
             style={{ transform: `rotate(${flipRot}deg)` }}
-            className="relative z-10 mx-auto -my-3 grid size-9 place-items-center rounded-full border-4 border-surface bg-[#b7e963] text-[rgba(43,56,25,1)] shadow-sm transition-transform duration-500 hover:brightness-110 motion-reduce:transition-none"
+            className="relative z-10 mx-auto -my-px grid size-9 justify-center place-items-center rounded-full border-4 border-surface bg-[#b7e963] py-[7px] text-[rgba(43,56,25,1)] shadow-sm transition-transform duration-500 hover:brightness-110 motion-reduce:transition-none"
             aria-label="Inverter origem e destino"
           >
             <ArrowRightLeft className="size-4" />
