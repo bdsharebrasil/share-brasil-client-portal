@@ -118,7 +118,7 @@ function Inicio() {
                       key={a.id}
                       onClick={() => setAeronaveId(a.aeronave_id)}
                       aria-pressed={a.aeronave_id === aeronaveId}
-                      title={a.matricula_registro}
+                      title={a.matricula_registro ?? undefined}
                       className={`max-w-full whitespace-normal break-words rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${a.aeronave_id === aeronaveId ? "bg-foreground text-background" : "bg-background/60 text-foreground hover:bg-background/80"}`}
                     >
                       {a.matricula_registro}
