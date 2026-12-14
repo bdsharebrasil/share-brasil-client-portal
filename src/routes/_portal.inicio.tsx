@@ -135,7 +135,7 @@ function Inicio() {
 
       <div className="space-y-4 px-4 py-5 sm:space-y-6 sm:px-8 sm:py-8">
         {/* Destaques */}
-        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="-mt-[21px] mb-[17px] grid min-w-0 gap-4 lg:grid-cols-2">
           {podeFinanceiro && (
             <Link
               to="/financeiro"
