@@ -760,24 +760,14 @@ function Financeiro() {
                 </div>
               )}
 
-              {tab !== "graficos" && (
+              {tab !== "graficos" && tab !== "balanco" && (
                 <section className="sf-panel sf-ledger">
                   <SectionTitle
-                    title={
-                      tab === "abastecimentos"
-                        ? "Abastecimentos"
-                        : tab === "balanco"
-                          ? "Detalhamento dos rateios"
-                          : "Seus lançamentos"
-                    }
+                    title={tab === "abastecimentos" ? "Abastecimentos" : "Seus lançamentos"}
                     caption={periodLabel(months)}
                     aside={
                       <span className="sf-counter">
-                        {tab === "abastecimentos"
-                          ? selectedFuel.length
-                          : tab === "balanco"
-                            ? selectedBalance.length
-                            : expenses.length}
+                        {tab === "abastecimentos" ? selectedFuel.length : expenses.length}
                       </span>
                     }
                   />
@@ -857,21 +847,13 @@ function Financeiro() {
                     )
                   ) : (
                     <ExpenseTable
-                      rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(
-                        0,
-                        visible,
-                      )}
+                      rows={orderedExpenses.slice(0, visible)}
                       money={money}
                       onSelect={setSelected}
-                      requests={tab === "balanco" ? new Set<string>() : requests}
-                      balance={tab === "balanco"}
+                      requests={requests}
                     />
                   )}
-                  {(tab === "abastecimentos"
-                    ? selectedFuel.length
-                    : tab === "balanco"
-                      ? selectedBalance.length
-                      : expenses.length) > visible && (
+                  {(tab === "abastecimentos" ? selectedFuel.length : expenses.length) > visible && (
                     <button
                       type="button"
                       className="sf-panel-link"
@@ -1377,45 +1359,37 @@ function ExpenseTable({
   money,
   onSelect,
   requests,
-  balance = false,
 }: {
   rows: (Despesa | LancamentoBalanco)[];
   money: (value: unknown) => string;
   onSelect: (row: Despesa | LancamentoBalanco) => void;
   requests: Set<string>;
-  balance?: boolean;
 }) {
   if (!rows.length) return <EmptyState title="Nenhum lançamento encontrado" />;
   return (
     <div
       className="sf-erp-table-scroll"
       role="region"
-      aria-label={balance ? "Tabela de rateios do balanço" : "Tabela de lançamentos da cota"}
+      aria-label="Tabela de lançamentos da cota"
       tabIndex={0}
     >
-      <table
-        className={`sf-erp-table ${balance ? "sf-erp-balance-table" : "sf-erp-expense-table"}`}
-      >
-        <caption className="sf-sr-only">
-          {balance ? "Detalhamento dos rateios do período" : "Lançamentos da sua cota no período"}
-        </caption>
+      <table className="sf-erp-table sf-erp-expense-table">
+        <caption className="sf-sr-only">Lançamentos da sua cota no período</caption>
         <colgroup>
-          <col style={{ width: balance ? "8%" : "8.5%" }} />
-          <col style={{ width: balance ? "20%" : "26%" }} />
-          <col style={{ width: balance ? "12%" : "15%" }} />
-          {balance && <col style={{ width: "14%" }} />}
-          <col style={{ width: balance ? "11%" : "12%" }} />
-          <col style={{ width: balance ? "10%" : "11%" }} />
+          <col style={{ width: "8.5%" }} />
+          <col style={{ width: "26%" }} />
+          <col style={{ width: "15%" }} />
+          <col style={{ width: "12%" }} />
           <col style={{ width: "11%" }} />
-          <col style={{ width: balance ? "9%" : "10.5%" }} />
-          <col style={{ width: balance ? "5%" : "6%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "10.5%" }} />
+          <col style={{ width: "6%" }} />
         </colgroup>
         <thead>
           <tr>
             <th scope="col">Emissão</th>
             <th scope="col">Descrição</th>
             <th scope="col">Categoria</th>
-            {balance && <th scope="col">Fornecedor</th>}
             <th scope="col" className="sf-num">
               Rateio
             </th>
@@ -1452,14 +1426,6 @@ function ExpenseTable({
               >
                 <span>{d.categoria_nome || "—"}</span>
               </td>
-              {balance && (
-                <td
-                  className="sf-erp-source"
-                  title={"fornecedor" in d ? String(d.fornecedor || "—") : "—"}
-                >
-                  <strong>{"fornecedor" in d ? d.fornecedor || "—" : "—"}</strong>
-                </td>
-              )}
               <td className="sf-num">{money(d.valor_rateado_centavos)}</td>
               <td className="sf-num sf-erp-paid">{money(d.valor_pago_real_centavos)}</td>
               <td className="sf-num">{restante(d) > 0 ? money(restante(d)) : "—"}</td>

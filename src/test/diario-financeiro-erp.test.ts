@@ -46,15 +46,16 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(financeiro).toContain("H. totais atribuídas");
     expect(financeiro).toContain("Custo/h");
   });
-  it("mantém Balanço e Lançamentos na mesma tabela ERP com valores do backend", () => {
+  it("mantém Lançamentos na tabela ERP com valores do backend, sem a seção de rateios do Balanço", () => {
     const table = financeiro.slice(
       financeiro.indexOf("function ExpenseTable"),
       financeiro.indexOf("function UploadReceipt"),
     );
-    expect(financeiro).toContain('tab === "balanco" ? selectedBalance : orderedExpenses');
+    expect(financeiro).not.toContain("Detalhamento dos rateios");
+    expect(financeiro).not.toContain('tab === "balanco" ? selectedBalance');
     expect(financeiro).toContain("sf-erp-table");
     expect(table).not.toContain("Aeronave");
-    expect(table).toContain('balance && <th scope="col">Fornecedor</th>');
+    expect(table).not.toContain("Fornecedor");
     expect(financeiro).not.toContain("Fornecedor / responsável");
     expect(financeiro).toContain('tab !== "balanco" && "matricula_registro" in selected');
     for (const campo of [
