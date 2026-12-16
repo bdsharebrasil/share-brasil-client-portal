@@ -19,19 +19,6 @@ const NOMES_GRUPOS: Record<GrupoCusto, string> = {
 };
 const GRUPOS = Object.keys(NOMES_GRUPOS) as GrupoCusto[];
 
-type ElementoMotion = React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement> &
-  Record<string, string | boolean | undefined>;
-
-declare module "react" {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
-  namespace JSX {
-    interface IntrinsicElements {
-      "motion-chart": ElementoMotion;
-      "motion-pie": ElementoMotion;
-    }
-  }
-}
-
 export function CustosBalanco({
   aeronaveId,
   meses,

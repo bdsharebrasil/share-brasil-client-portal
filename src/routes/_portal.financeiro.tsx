@@ -302,6 +302,10 @@ function Financeiro() {
   useEffect(() => {
     setVisible(12);
   }, [tab, months, query, category, status, sort]);
+  useEffect(() => {
+    void import("motion-components/motion-stagger");
+    void import("motion-components/motion-reveal");
+  }, []);
   // Evita filtros invisíveis ao alternar entre conjuntos com campos diferentes.
   useEffect(() => {
     setQuery("");
@@ -449,56 +453,70 @@ function Financeiro() {
                           : "Valores da sua cota, conforme os lançamentos do período"
                       }
                     />
-                    <div className="sf-stat-grid sf-balance-stats">
-                      <Metric
-                        label={conciliacao ? "Despesas devidas" : "Sua parte nas despesas"}
-                        value={money(
-                          conciliacao?.devidoCentavos ??
-                            sum(aircraftBalanceRows, (row) => row.valor_rateado_centavos),
-                        )}
-                        hint="Rateios da competência selecionada"
-                      />
-                      <Metric
-                        label={conciliacao ? "Pagamentos pessoais" : "Parcela quitada"}
-                        value={money(
-                          conciliacao?.pagoPessoalCentavos ??
-                            sum(aircraftBalanceRows, (row) => row.valor_pago_real_centavos),
-                        )}
-                        hint={
-                          conciliacao
-                            ? "Pagamentos próprios confirmados"
-                            : "Valores quitados dos lançamentos"
-                        }
-                      />
-                      <Metric
-                        label={
-                          conciliacao
-                            ? conciliacao.saldoPessoalCentavos < 0
-                              ? "Você deve"
-                              : conciliacao.saldoPessoalCentavos > 0
-                                ? "A seu favor"
-                                : "Saldo quitado"
-                            : "Em aberto nos rateios"
-                        }
-                        value={money(
-                          Math.abs(
-                            conciliacao?.saldoPessoalCentavos ?? sum(aircraftBalanceRows, restante),
-                          ),
-                        )}
-                        hint={
-                          conciliacao
-                            ? "Pagamento pessoal menos despesas devidas"
-                            : "Valores ainda não quitados"
-                        }
-                      />
-                      {conciliacao?.posicaoHoldingCentavos != null && (
+                    <motion-stagger
+                      className="sf-stat-grid sf-balance-stats"
+                      interval="0.08"
+                      y="24"
+                      from="first"
+                    >
+                      <motion-reveal y="0" duration="0.5">
                         <Metric
-                          label="Posição da holding"
-                          value={money(conciliacao.posicaoHoldingCentavos)}
-                          hint="Inclui aportes identificados"
+                          label={conciliacao ? "Despesas devidas" : "Sua parte nas despesas"}
+                          value={money(
+                            conciliacao?.devidoCentavos ??
+                              sum(aircraftBalanceRows, (row) => row.valor_rateado_centavos),
+                          )}
+                          hint="Rateios da competência selecionada"
                         />
+                      </motion-reveal>
+                      <motion-reveal y="0" duration="0.5">
+                        <Metric
+                          label={conciliacao ? "Pagamentos pessoais" : "Parcela quitada"}
+                          value={money(
+                            conciliacao?.pagoPessoalCentavos ??
+                              sum(aircraftBalanceRows, (row) => row.valor_pago_real_centavos),
+                          )}
+                          hint={
+                            conciliacao
+                              ? "Pagamentos próprios confirmados"
+                              : "Valores quitados dos lançamentos"
+                          }
+                        />
+                      </motion-reveal>
+                      <motion-reveal y="0" duration="0.5">
+                        <Metric
+                          label={
+                            conciliacao
+                              ? conciliacao.saldoPessoalCentavos < 0
+                                ? "Você deve"
+                                : conciliacao.saldoPessoalCentavos > 0
+                                  ? "A seu favor"
+                                  : "Saldo quitado"
+                              : "Em aberto nos rateios"
+                          }
+                          value={money(
+                            Math.abs(
+                              conciliacao?.saldoPessoalCentavos ??
+                                sum(aircraftBalanceRows, restante),
+                            ),
+                          )}
+                          hint={
+                            conciliacao
+                              ? "Pagamento pessoal menos despesas devidas"
+                              : "Valores ainda não quitados"
+                          }
+                        />
+                      </motion-reveal>
+                      {conciliacao?.posicaoHoldingCentavos != null && (
+                        <motion-reveal y="0" duration="0.5">
+                          <Metric
+                            label="Posição da holding"
+                            value={money(conciliacao.posicaoHoldingCentavos)}
+                            hint="Inclui aportes identificados"
+                          />
+                        </motion-reveal>
                       )}
-                    </div>
+                    </motion-stagger>
                     {exclusiva && (
                       <p className="sf-balance-notice">
                         Aeronave de uso exclusivo: sua cota é de 100%. Não há acertos nem valores
