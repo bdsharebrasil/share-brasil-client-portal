@@ -17,6 +17,15 @@ const PALETAS: Record<string, string[]> = {
   mono: ["#18181b", "#71717a", "#c4c4cc"],
 };
 
+const NOMES_GRUPOS: Record<GrupoCusto, string> = {
+  fixos: "Fixos",
+  variaveis: "Variáveis",
+  reservas: "Reservas",
+  extras: "Extras",
+  nao_classificados: "Não classificados",
+};
+const GRUPOS = Object.keys(NOMES_GRUPOS) as GrupoCusto[];
+
 type ElementoMotion = React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement> &
   Record<string, string | boolean | undefined>;
 
@@ -89,6 +98,15 @@ export function CustosBalanco({
     resumo = dados.resumo[escopo];
   const periodo =
     meses.length === 1 ? mesLabel(meses[0]!, true) : `${meses.length} meses selecionados`;
+  const gruposNoMes = GRUPOS.filter((g) =>
+    dados.mensal.some((m) => m[escopo].grupos[g].valor_centavos > 0),
+  );
+  const fatias = GRUPOS.filter((g) => resumo.grupos[g].valor_centavos > 0);
+  const valorReais = (centavos: number) => (centavos / 100).toFixed(2);
+  const rotulosMeses = dados.mensal.map((m) => mesLabel(m.mes)).join(", ");
+  const seriesMensais = gruposNoMes
+    .map((g) => dados.mensal.map((m) => valorReais(m[escopo].grupos[g].valor_centavos)).join(", "))
+    .join("; ");
   return (
     <section className="custos-portal" aria-label="Custos e horas do balanço">
       <div className="cp-toolbar">
@@ -151,16 +169,16 @@ export function CustosBalanco({
           ))}
         </div>
         <motion-chart
-          label="Sales by channel"
-          labels="Q1, Q2, Q3, Q4"
-          series="Web, Store, Partners"
-          values="42, 55, 61, 70; 30, 38, 35, 41; 12, 18, 25, 31"
+          label="Custo mensal por natureza"
+          labels={rotulosMeses}
+          series={gruposNoMes.map((g) => NOMES_GRUPOS[g]).join(", ")}
+          values={seriesMensais}
         />
         <motion-pie
           donut
-          label="Sales by channel"
-          labels="Web, Store, Partners"
-          values="228, 144, 86"
+          label="Composição do custo"
+          labels={fatias.map((g) => NOMES_GRUPOS[g]).join(", ")}
+          values={fatias.map((g) => valorReais(resumo.grupos[g].valor_centavos)).join(", ")}
         />
       </div>
       {(!dados.fontes.custos || !dados.fontes.voos) && (

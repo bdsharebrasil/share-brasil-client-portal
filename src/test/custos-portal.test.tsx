@@ -146,6 +146,10 @@ describe("Custos reais do portal", () => {
     });
     expect(screen.getByText("CUSTO ATRIBUÍDO À SUA COTA")).toBeInTheDocument();
     expect(screen.getByText("120h 00min")).toBeInTheDocument();
+    expect(document.querySelector("motion-pie")).toHaveAttribute("values", "600.00");
+    expect(document.querySelector("motion-pie")).toHaveAttribute("labels", "Fixos");
+    expect(document.querySelector("motion-chart")).toHaveAttribute("values", "600.00, 600.00");
+    expect(document.querySelector("motion-chart")).toHaveAttribute("series", "Fixos");
     const ocean = screen.getByRole("button", { name: "Ocean" });
     fireEvent.click(ocean);
     expect(ocean).toHaveAttribute("aria-pressed", "true");
