@@ -134,7 +134,7 @@ afterEach(() => {
 });
 
 describe("Custos reais do portal", () => {
-  it("separa o total da aeronave da cota e alterna a paleta dos gráficos", async () => {
+  it("separa o total da aeronave da cota e alimenta os gráficos com o escopo escolhido", async () => {
     vi.mocked(api).mockResolvedValue(custos);
     render(<CustosBalanco aeronaveId="aeronave-a" meses={["2026-10"]} money={centavos} />, {
       wrapper,
@@ -150,17 +150,7 @@ describe("Custos reais do portal", () => {
     expect(document.querySelector("motion-pie")).toHaveAttribute("labels", "Fixos");
     expect(document.querySelector("motion-chart")).toHaveAttribute("values", "600.00, 600.00");
     expect(document.querySelector("motion-chart")).toHaveAttribute("series", "Fixos");
-    const ocean = screen.getByRole("button", { name: "Ocean" });
-    fireEvent.click(ocean);
-    expect(ocean).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Default" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
-    const bloco = document.querySelector<HTMLElement>("#themed")!;
-    expect(bloco.style.getPropertyValue("--mc-chart-1")).toBe("#0369a1");
-    fireEvent.click(screen.getByRole("button", { name: "Default" }));
-    expect(bloco.style.getPropertyValue("--mc-chart-1")).toBe("");
+    expect(screen.queryByRole("button", { name: "Ocean" })).not.toBeInTheDocument();
     expect(vi.mocked(api).mock.calls[0]![0]).toContain("aeronave_id=aeronave-a");
   });
 

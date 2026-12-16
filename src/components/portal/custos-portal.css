@@ -86,30 +86,11 @@
 .custos-portal .cp-highlight > strong {
   color: var(--cp-accent);
 }
-.custos-portal .themed-charts {
+.custos-portal .cp-charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: 1.5rem;
   width: 100%;
-}
-.custos-portal .palettes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  grid-column: 1 / -1;
-}
-.custos-portal .palettes button {
-  border: 1px solid var(--cp-border);
-  background: var(--cp-bg);
-  color: var(--cp-muted);
-  font-size: 12px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.custos-portal .palettes button[aria-pressed="true"] {
-  color: var(--cp-accent);
-  background: var(--surface-2, #121a1f);
 }
 .custos-portal .cp-panel-heading {
   display: flex;

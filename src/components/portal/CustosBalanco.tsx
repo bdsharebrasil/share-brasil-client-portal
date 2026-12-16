@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, mensagemErro } from "@/lib/api";
 import { mesLabel } from "@/lib/format";
@@ -9,13 +9,6 @@ import {
   type GrupoCusto,
 } from "@/lib/custos-portal";
 import "./custos-portal.css";
-
-const PALETAS: Record<string, string[]> = {
-  default: [],
-  ocean: ["#0369a1", "#0ea5e9", "#14b8a6"],
-  sunset: ["#c2410c", "#f59e0b", "#be185d"],
-  mono: ["#18181b", "#71717a", "#c4c4cc"],
-};
 
 const NOMES_GRUPOS: Record<GrupoCusto, string> = {
   fixos: "Fixos",
@@ -49,8 +42,6 @@ export function CustosBalanco({
   money: (value: unknown) => string;
 }) {
   const [escopo, setEscopo] = useState<"aeronave" | "cotista">("aeronave");
-  const [paleta, setPaleta] = useState("default");
-  const chartsRef = useRef<HTMLDivElement>(null);
   const chaveMeses = [...meses].sort().join(",");
   const query = useQuery({
     queryKey: ["financeiro-custos", aeronaveId, chaveMeses],
@@ -63,20 +54,10 @@ export function CustosBalanco({
     retry: false,
     staleTime: 30_000,
   });
-  const carregado = Boolean(query.data);
   useEffect(() => {
     void import("motion-components/motion-chart");
     void import("motion-components/motion-pie");
   }, []);
-  useEffect(() => {
-    const el = chartsRef.current;
-    if (!el) return;
-    const cores = PALETAS[paleta] ?? [];
-    for (let i = 1; i <= 3; i++) {
-      if (cores[i - 1]) el.style.setProperty(`--mc-chart-${i}`, cores[i - 1]!);
-      else el.style.removeProperty(`--mc-chart-${i}`);
-    }
-  }, [paleta, carregado]);
   if (!aeronaveId) return null;
   if (query.isLoading)
     return (
@@ -160,14 +141,7 @@ export function CustosBalanco({
           </small>
         </div>
       </div>
-      <div ref={chartsRef} id="themed" className="themed-charts">
-        <div className="palettes" role="group" aria-label="Color palette">
-          {Object.keys(PALETAS).map((id) => (
-            <button key={id} aria-pressed={paleta === id} onClick={() => setPaleta(id)}>
-              {id.charAt(0).toUpperCase() + id.slice(1)}
-            </button>
-          ))}
-        </div>
+      <div className="cp-charts">
         <motion-chart
           label="Custo mensal por natureza"
           labels={rotulosMeses}
