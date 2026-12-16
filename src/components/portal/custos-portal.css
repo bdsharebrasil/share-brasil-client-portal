@@ -88,8 +88,9 @@
 }
 .custos-portal .cp-charts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem;
+  width: 100%;
 }
 .custos-portal .cp-panel-heading {
   display: flex;
@@ -383,8 +384,7 @@
   margin-top: 10px;
 }
 @media (max-width: 900px) {
-  .custos-portal .cp-simulator,
-  .custos-portal .cp-charts {
+  .custos-portal .cp-simulator {
     grid-template-columns: 1fr;
   }
 }

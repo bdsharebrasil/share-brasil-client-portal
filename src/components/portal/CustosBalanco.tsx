@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, mensagemErro } from "@/lib/api";
 import { mesLabel } from "@/lib/format";
@@ -10,29 +10,25 @@ import {
 } from "@/lib/custos-portal";
 import "./custos-portal.css";
 
-const GRUPOS: Array<{ id: GrupoCusto; nome: string; cor: string }> = [
-  { id: "fixos", nome: "Fixos", cor: "#d8b976" },
-  { id: "variaveis", nome: "Variáveis", cor: "#739db4" },
-  { id: "reservas", nome: "Reserva", cor: "#87b59e" },
-  { id: "extras", nome: "Extras", cor: "#b299bf" },
-  { id: "nao_classificados", nome: "Não classificados", cor: "#8b93a0" },
-];
+const NOMES_GRUPOS: Record<GrupoCusto, string> = {
+  fixos: "Fixos",
+  variaveis: "Variáveis",
+  reservas: "Reservas",
+  extras: "Extras",
+  nao_classificados: "Não classificados",
+};
+const GRUPOS = Object.keys(NOMES_GRUPOS) as GrupoCusto[];
 
 export function CustosBalanco({
   aeronaveId,
   meses,
   money,
-  hidden,
-  onSelectMonth,
 }: {
   aeronaveId: string;
   meses: string[];
   money: (value: unknown) => string;
-  hidden: boolean;
-  onSelectMonth: (mes: string) => void;
 }) {
   const [escopo, setEscopo] = useState<"aeronave" | "cotista">("aeronave");
-  const [metrica, setMetrica] = useState<"custos" | "horas">("custos");
   const chaveMeses = [...meses].sort().join(",");
   const query = useQuery({
     queryKey: ["financeiro-custos", aeronaveId, chaveMeses],
@@ -45,6 +41,10 @@ export function CustosBalanco({
     retry: false,
     staleTime: 30_000,
   });
+  useEffect(() => {
+    void import("motion-components/motion-chart");
+    void import("motion-components/motion-pie");
+  }, []);
   if (!aeronaveId) return null;
   if (query.isLoading)
     return (
@@ -64,21 +64,17 @@ export function CustosBalanco({
   if (!query.data) return null;
   const dados = query.data,
     resumo = dados.resumo[escopo];
-  const grupos = GRUPOS.filter((g) => resumo.grupos[g.id].valor_centavos !== 0);
-  let acumulado = 0;
-  const cores = grupos.map((g) => {
-    const inicio = acumulado;
-    acumulado += percentualCusto(resumo.grupos[g.id].valor_centavos, resumo.total_centavos);
-    return `${g.cor} ${inicio}% ${acumulado}%`;
-  });
-  const maximo = Math.max(
-    1,
-    ...dados.mensal.map((m) =>
-      metrica === "custos" ? m[escopo].total_centavos : (m[escopo].minutos_operacionais ?? 0),
-    ),
-  );
   const periodo =
     meses.length === 1 ? mesLabel(meses[0]!, true) : `${meses.length} meses selecionados`;
+  const gruposNoMes = GRUPOS.filter((g) =>
+    dados.mensal.some((m) => m[escopo].grupos[g].valor_centavos > 0),
+  );
+  const fatias = GRUPOS.filter((g) => resumo.grupos[g].valor_centavos > 0);
+  const valorReais = (centavos: number) => (centavos / 100).toFixed(2);
+  const rotulosMeses = dados.mensal.map((m) => mesLabel(m.mes)).join(", ");
+  const seriesMensais = gruposNoMes
+    .map((g) => dados.mensal.map((m) => valorReais(m[escopo].grupos[g].valor_centavos)).join(", "))
+    .join("; ");
   return (
     <section className="custos-portal" aria-label="Custos e horas do balanço">
       <div className="cp-toolbar">
@@ -133,102 +129,18 @@ export function CustosBalanco({
         </div>
       </div>
       <div className="cp-charts">
-        <div className="cp-panel">
-          <div className="cp-panel-heading">
-            <h3>Evolução de {escopo === "aeronave" ? "toda a aeronave" : "sua cota"}</h3>
-            <div className="cp-toggle">
-              <button aria-pressed={metrica === "custos"} onClick={() => setMetrica("custos")}>
-                Custos
-              </button>
-              <button aria-pressed={metrica === "horas"} onClick={() => setMetrica("horas")}>
-                Horas operacionais
-              </button>
-            </div>
-          </div>
-          <div className="cp-bars" role="group" aria-label="Evolução mensal dos custos e horas">
-            {dados.mensal.map((m) => {
-              const valor =
-                metrica === "custos"
-                  ? m[escopo].total_centavos
-                  : (m[escopo].minutos_operacionais ?? 0);
-              const label = metrica === "custos" ? money(valor) : duracaoCusto(valor);
-              return (
-                <button
-                  key={m.mes}
-                  className="cp-bar-column"
-                  aria-label={`${mesLabel(m.mes, true)}: ${label}`}
-                  aria-pressed={meses.includes(m.mes)}
-                  onClick={() => onSelectMonth(m.mes)}
-                >
-                  <span>
-                    {metrica === "custos" && hidden
-                      ? "••••"
-                      : metrica === "custos"
-                        ? new Intl.NumberFormat("pt-BR", {
-                            notation: "compact",
-                            maximumFractionDigits: 1,
-                          }).format(valor / 100)
-                        : `${(valor / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`}
-                  </span>
-                  <span className="cp-bar-track">
-                    <i style={{ height: `${percentualCusto(valor, maximo)}%` }} />
-                  </span>
-                  <small>{mesLabel(m.mes)}</small>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="cp-panel">
-          <h3>Natureza dos custos · {periodo}</h3>
-          <div className="cp-distribution">
-            <div
-              className="cp-donut"
-              style={{
-                background: cores.length
-                  ? `conic-gradient(${cores.join(",")})`
-                  : "var(--cp-border)",
-              }}
-              role="img"
-              aria-label={
-                grupos.length
-                  ? grupos
-                      .map(
-                        (g) =>
-                          `${g.nome}: ${resumo.grupos[g.id].percentual.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
-                      )
-                      .join("; ")
-                  : "Sem despesas no período"
-              }
-            >
-              <span>
-                <strong>{resumo.total_centavos ? "100%" : "0%"}</strong>
-                <small>distribuído</small>
-              </span>
-            </div>
-            <div className="cp-legend">
-              {grupos.map((g) => (
-                <div key={g.id}>
-                  <span>
-                    <i style={{ background: g.cor }} />
-                    {g.nome}
-                  </span>
-                  <strong>
-                    {resumo.grupos[g.id].percentual.toLocaleString("pt-BR", {
-                      maximumFractionDigits: 1,
-                    })}
-                    %
-                  </strong>
-                </div>
-              ))}
-            </div>
-          </div>
-          <p className="cp-muted">
-            {resumo.grupos.nao_classificados.valor_centavos > 0
-              ? "Despesas sem natureza identificada permanecem em Não classificados."
-              : "Despesas classificadas pela natureza do custo; reserva identificada separadamente."}
-          </p>
-        </div>
+        <motion-chart
+          label="Custo mensal por natureza"
+          labels={rotulosMeses}
+          series={gruposNoMes.map((g) => NOMES_GRUPOS[g]).join(", ")}
+          values={seriesMensais}
+        />
+        <motion-pie
+          donut
+          label="Composição do custo"
+          labels={fatias.map((g) => NOMES_GRUPOS[g]).join(", ")}
+          values={fatias.map((g) => valorReais(resumo.grupos[g].valor_centavos)).join(", ")}
+        />
       </div>
       {(!dados.fontes.custos || !dados.fontes.voos) && (
         <p className="cp-notice">
