@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+import { buscarTemperatura } from "./clima";
 import type {
   Abastecimento,
   AeronaveDashboard,
@@ -21,6 +22,15 @@ export const usePortalMe = () =>
     queryFn: () => api<{ user: PortalUser }>("me"),
     staleTime: 30_000,
     refetchOnWindowFocus: true,
+    retry: false,
+  });
+
+export const useClima = () =>
+  useQuery({
+    queryKey: ["clima"],
+    queryFn: ({ signal }) => buscarTemperatura(signal),
+    staleTime: 10 * 60_000,
+    refetchInterval: 10 * 60_000,
     retry: false,
   });
 

@@ -26,6 +26,7 @@ import icon from "@/assets/share-icon.png";
 import { api, ApiError, ensureSession, mensagemErro } from "@/lib/api";
 import { toast } from "sonner";
 import { getSession, setSession } from "@/lib/session";
+import { ClimaHora } from "@/components/portal/ClimaHora";
 import { AeronaveSelecionadaProvider } from "@/lib/aeronave-selecionada";
 import { nomeCliente, useContexto, useOverview, usePortalMe, useSolicitacoes } from "@/lib/queries";
 
@@ -196,7 +197,12 @@ function PortalLayout() {
             <img src={icon} alt="" className="size-[30px] rounded-lg object-contain" />
             <strong>Share Brasil</strong>
           </div>
+          <ClimaHora />
         </header>
+
+        <div className="hidden justify-end pb-2 pt-1 lg:flex">
+          <ClimaHora />
+        </div>
 
         <main className="min-w-0 overflow-x-clip bg-[var(--portal-page)] pb-28 lg:rounded-[26px] lg:border lg:border-[var(--line)] lg:pb-0">
           {!identity ? (
