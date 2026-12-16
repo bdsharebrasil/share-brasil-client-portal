@@ -625,8 +625,6 @@ function Financeiro() {
                     aeronaveId={aeronave?.aeronave_id ?? ""}
                     meses={months}
                     money={money}
-                    hidden={hidden}
-                    onSelectMonth={(mes) => setMonths([mes])}
                   />
                   {fuelCostQuery.data && (
                     <UtilizacaoMensal

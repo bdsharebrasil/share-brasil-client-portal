@@ -10,6 +10,8 @@ import { centavos } from "@/lib/format";
 import type { CustosPortal, EstimativaVooIndividual } from "@/lib/custos-portal";
 import type { ReactNode } from "react";
 
+vi.mock("motion-components/motion-chart", () => ({}));
+vi.mock("motion-components/motion-pie", () => ({}));
 vi.mock("@/lib/api", () => ({
   api: vi.fn(),
   mensagemErro: () => "Erro ao carregar os dados",
@@ -132,19 +134,11 @@ afterEach(() => {
 });
 
 describe("Custos reais do portal", () => {
-  it("separa o total da aeronave da cota e permite selecionar o mês pelo gráfico", async () => {
+  it("separa o total da aeronave da cota e alterna a paleta dos gráficos", async () => {
     vi.mocked(api).mockResolvedValue(custos);
-    const selecionar = vi.fn();
-    render(
-      <CustosBalanco
-        aeronaveId="aeronave-a"
-        meses={["2026-10"]}
-        hidden={false}
-        money={centavos}
-        onSelectMonth={selecionar}
-      />,
-      { wrapper },
-    );
+    render(<CustosBalanco aeronaveId="aeronave-a" meses={["2026-10"]} money={centavos} />, {
+      wrapper,
+    });
     await screen.findByText("CUSTO TOTAL DA AERONAVE");
     expect(screen.getByText("150h 00min")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Visualização dos custos"), {
@@ -152,8 +146,17 @@ describe("Custos reais do portal", () => {
     });
     expect(screen.getByText("CUSTO ATRIBUÍDO À SUA COTA")).toBeInTheDocument();
     expect(screen.getByText("120h 00min")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /setembro de 2026/ }));
-    expect(selecionar).toHaveBeenCalledWith("2026-09");
+    const ocean = screen.getByRole("button", { name: "Ocean" });
+    fireEvent.click(ocean);
+    expect(ocean).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Default" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    const bloco = document.querySelector<HTMLElement>("#themed")!;
+    expect(bloco.style.getPropertyValue("--mc-chart-1")).toBe("#0369a1");
+    fireEvent.click(screen.getByRole("button", { name: "Default" }));
+    expect(bloco.style.getPropertyValue("--mc-chart-1")).toBe("");
     expect(vi.mocked(api).mock.calls[0]![0]).toContain("aeronave_id=aeronave-a");
   });
 

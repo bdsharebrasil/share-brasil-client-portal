@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, mensagemErro } from "@/lib/api";
 import { mesLabel } from "@/lib/format";
@@ -10,29 +10,38 @@ import {
 } from "@/lib/custos-portal";
 import "./custos-portal.css";
 
-const GRUPOS: Array<{ id: GrupoCusto; nome: string; cor: string }> = [
-  { id: "fixos", nome: "Fixos", cor: "#d8b976" },
-  { id: "variaveis", nome: "Variáveis", cor: "#739db4" },
-  { id: "reservas", nome: "Reserva", cor: "#87b59e" },
-  { id: "extras", nome: "Extras", cor: "#b299bf" },
-  { id: "nao_classificados", nome: "Não classificados", cor: "#8b93a0" },
-];
+const PALETAS: Record<string, string[]> = {
+  default: [],
+  ocean: ["#0369a1", "#0ea5e9", "#14b8a6"],
+  sunset: ["#c2410c", "#f59e0b", "#be185d"],
+  mono: ["#18181b", "#71717a", "#c4c4cc"],
+};
+
+type ElementoMotion = React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement> &
+  Record<string, string | boolean | undefined>;
+
+declare module "react" {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace JSX {
+    interface IntrinsicElements {
+      "motion-chart": ElementoMotion;
+      "motion-pie": ElementoMotion;
+    }
+  }
+}
 
 export function CustosBalanco({
   aeronaveId,
   meses,
   money,
-  hidden,
-  onSelectMonth,
 }: {
   aeronaveId: string;
   meses: string[];
   money: (value: unknown) => string;
-  hidden: boolean;
-  onSelectMonth: (mes: string) => void;
 }) {
   const [escopo, setEscopo] = useState<"aeronave" | "cotista">("aeronave");
-  const [metrica, setMetrica] = useState<"custos" | "horas">("custos");
+  const [paleta, setPaleta] = useState("default");
+  const chartsRef = useRef<HTMLDivElement>(null);
   const chaveMeses = [...meses].sort().join(",");
   const query = useQuery({
     queryKey: ["financeiro-custos", aeronaveId, chaveMeses],
@@ -45,6 +54,20 @@ export function CustosBalanco({
     retry: false,
     staleTime: 30_000,
   });
+  const carregado = Boolean(query.data);
+  useEffect(() => {
+    void import("motion-components/motion-chart");
+    void import("motion-components/motion-pie");
+  }, []);
+  useEffect(() => {
+    const el = chartsRef.current;
+    if (!el) return;
+    const cores = PALETAS[paleta] ?? [];
+    for (let i = 1; i <= 3; i++) {
+      if (cores[i - 1]) el.style.setProperty(`--mc-chart-${i}`, cores[i - 1]!);
+      else el.style.removeProperty(`--mc-chart-${i}`);
+    }
+  }, [paleta, carregado]);
   if (!aeronaveId) return null;
   if (query.isLoading)
     return (
@@ -64,19 +87,6 @@ export function CustosBalanco({
   if (!query.data) return null;
   const dados = query.data,
     resumo = dados.resumo[escopo];
-  const grupos = GRUPOS.filter((g) => resumo.grupos[g.id].valor_centavos !== 0);
-  let acumulado = 0;
-  const cores = grupos.map((g) => {
-    const inicio = acumulado;
-    acumulado += percentualCusto(resumo.grupos[g.id].valor_centavos, resumo.total_centavos);
-    return `${g.cor} ${inicio}% ${acumulado}%`;
-  });
-  const maximo = Math.max(
-    1,
-    ...dados.mensal.map((m) =>
-      metrica === "custos" ? m[escopo].total_centavos : (m[escopo].minutos_operacionais ?? 0),
-    ),
-  );
   const periodo =
     meses.length === 1 ? mesLabel(meses[0]!, true) : `${meses.length} meses selecionados`;
   return (
@@ -132,103 +142,26 @@ export function CustosBalanco({
           </small>
         </div>
       </div>
-      <div className="cp-charts">
-        <div className="cp-panel">
-          <div className="cp-panel-heading">
-            <h3>Evolução de {escopo === "aeronave" ? "toda a aeronave" : "sua cota"}</h3>
-            <div className="cp-toggle">
-              <button aria-pressed={metrica === "custos"} onClick={() => setMetrica("custos")}>
-                Custos
-              </button>
-              <button aria-pressed={metrica === "horas"} onClick={() => setMetrica("horas")}>
-                Horas operacionais
-              </button>
-            </div>
-          </div>
-          <div className="cp-bars" role="group" aria-label="Evolução mensal dos custos e horas">
-            {dados.mensal.map((m) => {
-              const valor =
-                metrica === "custos"
-                  ? m[escopo].total_centavos
-                  : (m[escopo].minutos_operacionais ?? 0);
-              const label = metrica === "custos" ? money(valor) : duracaoCusto(valor);
-              return (
-                <button
-                  key={m.mes}
-                  className="cp-bar-column"
-                  aria-label={`${mesLabel(m.mes, true)}: ${label}`}
-                  aria-pressed={meses.includes(m.mes)}
-                  onClick={() => onSelectMonth(m.mes)}
-                >
-                  <span>
-                    {metrica === "custos" && hidden
-                      ? "••••"
-                      : metrica === "custos"
-                        ? new Intl.NumberFormat("pt-BR", {
-                            notation: "compact",
-                            maximumFractionDigits: 1,
-                          }).format(valor / 100)
-                        : `${(valor / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`}
-                  </span>
-                  <span className="cp-bar-track">
-                    <i style={{ height: `${percentualCusto(valor, maximo)}%` }} />
-                  </span>
-                  <small>{mesLabel(m.mes)}</small>
-                </button>
-              );
-            })}
-          </div>
+      <div ref={chartsRef} id="themed" className="themed-charts">
+        <div className="palettes" role="group" aria-label="Color palette">
+          {Object.keys(PALETAS).map((id) => (
+            <button key={id} aria-pressed={paleta === id} onClick={() => setPaleta(id)}>
+              {id.charAt(0).toUpperCase() + id.slice(1)}
+            </button>
+          ))}
         </div>
-        <div className="cp-panel">
-          <h3>Natureza dos custos · {periodo}</h3>
-          <div className="cp-distribution">
-            <div
-              className="cp-donut"
-              style={{
-                background: cores.length
-                  ? `conic-gradient(${cores.join(",")})`
-                  : "var(--cp-border)",
-              }}
-              role="img"
-              aria-label={
-                grupos.length
-                  ? grupos
-                      .map(
-                        (g) =>
-                          `${g.nome}: ${resumo.grupos[g.id].percentual.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
-                      )
-                      .join("; ")
-                  : "Sem despesas no período"
-              }
-            >
-              <span>
-                <strong>{resumo.total_centavos ? "100%" : "0%"}</strong>
-                <small>distribuído</small>
-              </span>
-            </div>
-            <div className="cp-legend">
-              {grupos.map((g) => (
-                <div key={g.id}>
-                  <span>
-                    <i style={{ background: g.cor }} />
-                    {g.nome}
-                  </span>
-                  <strong>
-                    {resumo.grupos[g.id].percentual.toLocaleString("pt-BR", {
-                      maximumFractionDigits: 1,
-                    })}
-                    %
-                  </strong>
-                </div>
-              ))}
-            </div>
-          </div>
-          <p className="cp-muted">
-            {resumo.grupos.nao_classificados.valor_centavos > 0
-              ? "Despesas sem natureza identificada permanecem em Não classificados."
-              : "Despesas classificadas pela natureza do custo; reserva identificada separadamente."}
-          </p>
-        </div>
+        <motion-chart
+          label="Sales by channel"
+          labels="Q1, Q2, Q3, Q4"
+          series="Web, Store, Partners"
+          values="42, 55, 61, 70; 30, 38, 35, 41; 12, 18, 25, 31"
+        />
+        <motion-pie
+          donut
+          label="Sales by channel"
+          labels="Web, Store, Partners"
+          values="228, 144, 86"
+        />
       </div>
       {(!dados.fontes.custos || !dados.fontes.voos) && (
         <p className="cp-notice">

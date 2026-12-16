@@ -86,10 +86,30 @@
 .custos-portal .cp-highlight > strong {
   color: var(--cp-accent);
 }
-.custos-portal .cp-charts {
+.custos-portal .themed-charts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem;
+  width: 100%;
+}
+.custos-portal .palettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+}
+.custos-portal .palettes button {
+  border: 1px solid var(--cp-border);
+  background: var(--cp-bg);
+  color: var(--cp-muted);
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.custos-portal .palettes button[aria-pressed="true"] {
+  color: var(--cp-accent);
+  background: var(--surface-2, #121a1f);
 }
 .custos-portal .cp-panel-heading {
   display: flex;
@@ -383,8 +403,7 @@
   margin-top: 10px;
 }
 @media (max-width: 900px) {
-  .custos-portal .cp-simulator,
-  .custos-portal .cp-charts {
+  .custos-portal .cp-simulator {
     grid-template-columns: 1fr;
   }
 }
