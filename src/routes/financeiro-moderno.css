@@ -1,6 +1,6 @@
 /*
- * Financeiro — visual moderno alinhado à página de Agendamento de voo.
- * Carregado por último pela rota; só altera aparência (cores, cards, espaçamento).
+- Financeiro — visual moderno alinhado à página de Agendamento de voo.
+- Carregado por último pela rota; só altera aparência (cores, cards, espaçamento).
  */
 .sf.sf-erp.sf-moderno {
   --sf-line: var(--border);
@@ -11,6 +11,19 @@
   --sf-card-2: var(--surface-2);
   --sf-radius: 24px;
   --sf-shadow: 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+
+  /* Paleta viva para badges e status */
+  --sf-badge-success: #22c55e;
+  --sf-badge-success-ink: #4ade80;
+  --sf-badge-warning: #f59e0b;
+  --sf-badge-warning-ink: #fbbf24;
+  --sf-badge-danger: #ef4444;
+  --sf-badge-danger-ink: #f87171;
+  --sf-badge-info: #38bdf8;
+  --sf-badge-info-ink: #7dd3fc;
+  --sf-badge-accent: #b7e963;
+  --sf-badge-neutral: #94a3b8;
+
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -155,15 +168,20 @@
   margin-top: 2px;
 }
 .sf.sf-erp.sf-moderno .sf-counter {
-  min-width: 26px;
-  padding: 3px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(183, 233, 99, 0.28);
-  background: rgba(183, 233, 99, 0.1);
-  color: var(--primary);
+  border: 1px solid color-mix(in oklab, var(--sf-badge-accent) 62%, transparent);
+  background: color-mix(in oklab, var(--sf-badge-accent) 20%, transparent);
+  color: var(--sf-badge-accent);
   font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-align: center;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--sf-badge-accent) 10%, transparent) inset;
 }
 
 /* Cards de métricas */
@@ -216,6 +234,7 @@
   font-size: clamp(17px, 1.7vw, 21px);
   font-weight: 600;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--foreground);
 }
 .sf.sf-erp.sf-moderno .sf-stat strong.sf-positive,
@@ -228,11 +247,12 @@
 }
 .sf.sf-erp.sf-moderno .sf-balance-notice {
   margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in oklab, var(--warning) 35%, transparent);
-  background: color-mix(in oklab, var(--warning) 10%, transparent);
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--sf-badge-warning) 58%, transparent);
+  background: color-mix(in oklab, var(--sf-badge-warning) 16%, transparent);
   font-size: 12px;
+  font-weight: 500;
   color: var(--foreground);
 }
 
@@ -257,33 +277,40 @@
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  background: rgba(183, 233, 99, 0.14);
-  color: var(--primary);
+  background: color-mix(in oklab, var(--sf-badge-accent) 22%, transparent);
+  border: 1px solid color-mix(in oklab, var(--sf-badge-accent) 45%, transparent);
+  color: var(--sf-badge-accent);
   font-weight: 700;
 }
 .sf.sf-erp.sf-moderno .sf-owner-values strong {
   font-size: 14px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .sf.sf-erp.sf-moderno .sf-progress {
   height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
 .sf.sf-erp.sf-moderno .sf-progress i {
   border-radius: 999px;
-  background: linear-gradient(90deg, #8fc23f, var(--primary));
+  background: linear-gradient(90deg, #84cc16, #b7e963);
 }
 .sf.sf-erp.sf-moderno .sf-owner-foot {
   font-size: 11px;
   color: var(--muted-foreground);
 }
 .sf.sf-erp.sf-moderno .sf-you {
+  display: inline-flex;
+  align-items: center;
   border-radius: 999px;
-  padding: 2px 8px;
-  background: rgba(183, 233, 99, 0.14);
-  color: var(--primary);
+  padding: 2px 9px;
+  border: 1px solid color-mix(in oklab, var(--sf-badge-accent) 55%, transparent);
+  background: color-mix(in oklab, var(--sf-badge-accent) 22%, transparent);
+  color: var(--sf-badge-accent);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 /* Busca, filtros e botões */
@@ -321,14 +348,15 @@
   border-color: rgba(183, 233, 99, 0.4);
 }
 .sf.sf-erp.sf-moderno .sf-filter-active {
-  border-color: rgba(183, 233, 99, 0.5) !important;
-  background: rgba(183, 233, 99, 0.1) !important;
+  border-color: color-mix(in oklab, var(--sf-badge-accent) 60%, transparent) !important;
+  background: color-mix(in oklab, var(--sf-badge-accent) 16%, transparent) !important;
 }
 .sf.sf-erp.sf-moderno .sf-filter-count {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--sf-badge-accent);
+  color: #0e1619;
   border-radius: 999px;
-  font-weight: 700;
+  font-weight: 800;
+  box-shadow: 0 2px 10px -2px color-mix(in oklab, var(--sf-badge-accent) 70%, transparent);
 }
 .sf.sf-erp.sf-moderno .sf-active-filters {
   padding: 0 12px 10px;
@@ -340,126 +368,248 @@
   font-weight: 600;
 }
 
-/* Tabelas e listas */
+/* Tabelas e listas — grids alinhados e visual moderno */
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap {
-  padding: 24px;
+  padding: 20px;
 }
-.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table-scroll {
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: 0 12px 28px -22px rgba(0, 0, 0, 0.8);
-}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table-scroll,
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-expense-scroll {
-  margin-inline: -11px;
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: 0;
   padding-inline: 0;
-  border-radius: 8px;
+  overflow: auto;
+  border: 1px solid color-mix(in oklab, var(--border) 88%, var(--primary) 12%);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 14px 32px -22px rgba(0, 0, 0, 0.85),
+    0 1px 0 color-mix(in oklab, var(--foreground) 5%, transparent) inset;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent) transparent;
 }
-.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table {
-  min-width: 880px;
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--muted-foreground) 38%, transparent);
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table-scroll::-webkit-scrollbar-track {
   background: transparent;
-  font-size: 12px;
-  line-height: 1.4;
 }
+
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table,
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-expense-table {
-  margin-inline: -3px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 880px;
+  margin-inline: 0;
   padding-inline: 0;
-  overflow: hidden;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: visible;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-fuel-table {
   min-width: 920px;
 }
+
+/* Mantém cabeçalho e células no mesmo eixo sem sobrescrever alinhamento à direita */
+:where(.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table :is(th, td)),
+:where(.sf.sf-erp.sf-moderno .sf-data-table :is(th, td)) {
+  text-align: left;
+}
+
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table th,
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table td {
+  box-sizing: border-box;
   height: auto;
-  padding: 13px 12px;
-  border-bottom: 1px solid var(--border);
+  padding: 13px 14px;
+  vertical-align: middle;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 82%, transparent);
   color: var(--foreground);
 }
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table th:not(:last-child),
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table td:not(:last-child) {
+  border-right: 1px solid color-mix(in oklab, var(--border) 42%, transparent);
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table td {
+  font-variant-numeric: tabular-nums;
+}
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table thead th {
-  height: 42px;
-  padding-block: 11px;
-  background: var(--surface-2);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 44px;
+  padding: 12px 14px;
+  white-space: nowrap;
+  background: color-mix(in oklab, var(--surface-2) 95%, var(--primary) 5%);
   border-top: 0;
-  border-bottom: 1px solid var(--border);
-  color: var(--muted-foreground);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 80%, var(--primary) 20%);
+  color: color-mix(in oklab, var(--muted-foreground) 86%, var(--foreground));
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
 }
-.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr,
-.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:nth-child(even) {
-  background: transparent;
-  transition: background-color 160ms ease;
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table thead th:first-child {
+  border-top-left-radius: 15px;
 }
-.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:hover {
-  background: color-mix(in oklab, var(--surface-2) 75%, transparent);
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table thead th:last-child {
+  border-top-right-radius: 15px;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr td {
+  background: transparent;
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:nth-child(even) td {
+  background: color-mix(in oklab, var(--surface-2) 28%, transparent);
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:hover td {
+  background: color-mix(in oklab, var(--primary) 7%, var(--surface-2));
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:last-child td {
   border-bottom: 0;
 }
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: 15px;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 15px;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-source {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-source strong {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
+  color: var(--foreground);
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-source small {
-  margin-top: 3px;
+  margin-top: 0;
   color: var(--muted-foreground);
   font-size: 11px;
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-link {
   color: var(--foreground);
   font-weight: 600;
+  text-decoration: none;
+  transition: color 150ms ease;
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-link:hover {
   color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-fuel-action,
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-action {
-  border-color: var(--border);
-  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
   background: var(--surface-2);
   color: var(--foreground);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-fuel-action:hover,
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-action:hover {
-  border-color: color-mix(in oklab, var(--primary) 50%, var(--border));
+  border-color: color-mix(in oklab, var(--primary) 60%, var(--border));
+  background: color-mix(in oklab, var(--primary) 12%, var(--surface-2));
   color: var(--primary);
+  transform: translateY(-1px);
 }
-.sf.sf-erp.sf-moderno .sf-data-table,
-.sf.sf-erp.sf-moderno .sf-data-table th {
+
+/* Demais tabelas (.sf-data-table) */
+.sf.sf-erp.sf-moderno .sf-data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
   background: transparent;
 }
+.sf.sf-erp.sf-moderno .sf-data-table th,
+.sf.sf-erp.sf-moderno .sf-data-table td {
+  box-sizing: border-box;
+  vertical-align: middle;
+  padding: 13px 16px;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 82%, transparent);
+}
+.sf.sf-erp.sf-moderno .sf-data-table th:not(:last-child),
+.sf.sf-erp.sf-moderno .sf-data-table td:not(:last-child) {
+  border-right: 1px solid color-mix(in oklab, var(--border) 42%, transparent);
+}
 .sf.sf-erp.sf-moderno .sf-data-table th {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  white-space: nowrap;
+  background: color-mix(in oklab, var(--surface-2) 95%, var(--primary) 5%);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--muted-foreground);
-  padding-block: 14px;
-  border-color: var(--border);
+  color: color-mix(in oklab, var(--muted-foreground) 86%, var(--foreground));
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 80%, var(--primary) 20%);
 }
 .sf.sf-erp.sf-moderno .sf-data-table td {
-  padding-block: 16px;
-  border-color: var(--border);
+  font-variant-numeric: tabular-nums;
 }
-.sf.sf-erp.sf-moderno .sf-data-table tbody tr {
-  transition: background 0.2s ease;
+.sf.sf-erp.sf-moderno .sf-data-table tbody tr td {
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease;
 }
-.sf.sf-erp.sf-moderno .sf-data-table tbody tr:hover,
-.sf.sf-erp.sf-moderno .sf-expense-row:hover {
-  background: color-mix(in oklab, var(--surface-2) 70%, transparent);
+.sf.sf-erp.sf-moderno .sf-data-table tbody tr:nth-child(even) td {
+  background: color-mix(in oklab, var(--surface-2) 28%, transparent);
 }
+.sf.sf-erp.sf-moderno .sf-data-table tbody tr:hover td {
+  background: color-mix(in oklab, var(--primary) 7%, var(--surface-2));
+}
+.sf.sf-erp.sf-moderno .sf-data-table tbody tr:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.sf.sf-erp.sf-moderno .sf-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 .sf.sf-erp.sf-moderno .sf-expense-row,
 .sf.sf-erp.sf-moderno .sf-table-heading {
+  align-items: center;
+  gap: 12px;
+  padding-inline: 16px;
   background: transparent;
   border-radius: 0;
-  border-color: var(--border);
+  border-color: color-mix(in oklab, var(--border) 82%, transparent);
+}
+.sf.sf-erp.sf-moderno .sf-expense-row {
+  transition: background-color 160ms ease;
+}
+.sf.sf-erp.sf-moderno .sf-expense-row:hover {
+  background: color-mix(in oklab, var(--primary) 7%, var(--surface-2));
 }
 .sf.sf-erp.sf-moderno .sf-panel-link {
-  min-height: 36px;
+  min-height: 38px;
   background: var(--surface-2);
   border-top: 1px solid var(--border);
   border-radius: 0;
@@ -467,16 +617,108 @@
   font-weight: 600;
 }
 .sf.sf-erp.sf-moderno .sf-panel-link:hover {
-  background: color-mix(in oklab, var(--primary) 10%, var(--surface-2));
+  background: color-mix(in oklab, var(--primary) 12%, var(--surface-2));
 }
 .sf.sf-erp.sf-moderno .sf-ledger-footer {
-  background: transparent;
+  background: color-mix(in oklab, var(--surface-2) 45%, transparent);
   border: 0;
   border-top: 1px solid var(--border);
   border-radius: 0;
-  padding: 14px 20px;
-  font-size: 11px;
+  padding: 13px 20px;
+  font-size: 11.5px;
   color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Badges de status (cores vivas) */
+.sf.sf-erp.sf-moderno :is(.sf-badge, .sf-status, .sf-erp-badge, .sf-erp-status) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--sf-badge-neutral) 52%, transparent);
+  background: color-mix(in oklab, var(--sf-badge-neutral) 18%, transparent);
+  color: color-mix(in oklab, var(--sf-badge-neutral) 35%, var(--foreground));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.sf.sf-erp.sf-moderno
+  :is(.sf-badge, .sf-status, .sf-erp-badge, .sf-erp-status):is(
+    .is-paid,
+    .is-success,
+    .pago,
+    .concluido,
+    .aprovado,
+    .ativo,
+    [data-tone="success"],
+    [data-status="PAGO"],
+    [data-status="CONCLUIDO"],
+    [data-status="APROVADO"]
+  ) {
+  border-color: color-mix(in oklab, var(--sf-badge-success) 68%, transparent);
+  background: color-mix(in oklab, var(--sf-badge-success) 22%, transparent);
+  color: var(--sf-badge-success-ink);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--sf-badge-success) 10%, transparent) inset;
+}
+.sf.sf-erp.sf-moderno
+  :is(.sf-badge, .sf-status, .sf-erp-badge, .sf-erp-status):is(
+    .is-pending,
+    .is-warning,
+    .pendente,
+    .em_andamento,
+    .aberto,
+    .a_pagar,
+    [data-tone="warning"],
+    [data-status="PENDENTE"],
+    [data-status="EM_ANDAMENTO"],
+    [data-status="ABERTO"]
+  ) {
+  border-color: color-mix(in oklab, var(--sf-badge-warning) 70%, transparent);
+  background: color-mix(in oklab, var(--sf-badge-warning) 22%, transparent);
+  color: var(--sf-badge-warning-ink);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--sf-badge-warning) 10%, transparent) inset;
+}
+.sf.sf-erp.sf-moderno
+  :is(.sf-badge, .sf-status, .sf-erp-badge, .sf-erp-status):is(
+    .is-overdue,
+    .is-danger,
+    .atrasado,
+    .vencido,
+    .cancelado,
+    .rejeitado,
+    .erro,
+    [data-tone="danger"],
+    [data-status="ATRASADO"],
+    [data-status="VENCIDO"],
+    [data-status="CANCELADO"],
+    [data-status="REJEITADO"]
+  ) {
+  border-color: color-mix(in oklab, var(--sf-badge-danger) 70%, transparent);
+  background: color-mix(in oklab, var(--sf-badge-danger) 22%, transparent);
+  color: var(--sf-badge-danger-ink);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--sf-badge-danger) 10%, transparent) inset;
+}
+.sf.sf-erp.sf-moderno
+  :is(.sf-badge, .sf-status, .sf-erp-badge, .sf-erp-status):is(
+    .is-info,
+    .parcial,
+    .processando,
+    .agendado,
+    .enviado,
+    [data-tone="info"],
+    [data-status="PARCIAL"],
+    [data-status="AGENDADO"],
+    [data-status="ENVIADO"]
+  ) {
+  border-color: color-mix(in oklab, var(--sf-badge-info) 68%, transparent);
+  background: color-mix(in oklab, var(--sf-badge-info) 20%, transparent);
+  color: var(--sf-badge-info-ink);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--sf-badge-info) 10%, transparent) inset;
 }
 
 /* Painéis laterais (filtros e detalhes) */
@@ -547,11 +789,15 @@
 }
 @media (max-width: 639px) {
   .sf.sf-erp.sf-moderno .sf-orders-table-wrap {
-    padding: 8px 10px 14px;
+    padding: 12px;
   }
   .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table th,
   .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table td {
-    padding: 10px 8px;
+    padding: 10px 10px;
+  }
+  .sf.sf-erp.sf-moderno .sf-data-table th,
+  .sf.sf-erp.sf-moderno .sf-data-table td {
+    padding: 10px 12px;
   }
   .sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio {
     width: max-content;
