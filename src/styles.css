@@ -1485,6 +1485,15 @@
   padding: 1rem;
 }
 
+.aircraft-motion-page .aircraft-projection .panel:not(.aircraft-cost-summary):not(.aircraft-metric-strip) {
+  padding: 0.875rem;
+}
+
+.aircraft-motion-page .aircraft-projection-result {
+  border-color: rgba(88, 149, 128, 0.22);
+  background: linear-gradient(145deg, #152927, #10171b);
+}
+
 .aircraft-motion-page .panel:hover {
   transform: translateY(-2px);
   border-color: rgba(232, 194, 82, 0.24);
