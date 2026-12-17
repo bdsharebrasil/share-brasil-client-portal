@@ -818,41 +818,43 @@ function Financeiro() {
                       </button>
                     </div>
                   )}
-                  {tab === "abastecimentos" ? (
-                    selectedFuel.length ? (
-                      <FuelTable
-                        rows={selectedFuel.slice(0, visible)}
-                        money={money}
-                        onDocument={(a, type) =>
-                          setDocumentPath(
-                            `abastecimentos/${encodeURIComponent(a.id)}/arquivo/${encodeURIComponent(type)}`,
-                          )
-                        }
-                        onReceipt={(a) =>
-                          setTarget({
-                            tipo: "abastecimento",
-                            id: a.id,
-                            titulo:
-                              `Abastecimento ${a.fornecedor || a.local || ""} ${data(a.data)}`.trim(),
-                            valor: money(a.valor_total_centavos),
-                          })
-                        }
-                      />
+                  <div className="sf-orders-table-wrap mx-auto w-full max-w-5xl p-6">
+                    {tab === "abastecimentos" ? (
+                      selectedFuel.length ? (
+                        <FuelTable
+                          rows={selectedFuel.slice(0, visible)}
+                          money={money}
+                          onDocument={(a, type) =>
+                            setDocumentPath(
+                              `abastecimentos/${encodeURIComponent(a.id)}/arquivo/${encodeURIComponent(type)}`,
+                            )
+                          }
+                          onReceipt={(a) =>
+                            setTarget({
+                              tipo: "abastecimento",
+                              id: a.id,
+                              titulo:
+                                `Abastecimento ${a.fornecedor || a.local || ""} ${data(a.data)}`.trim(),
+                              valor: money(a.valor_total_centavos),
+                            })
+                          }
+                        />
+                      ) : (
+                        <EmptyState
+                          title="Nenhum abastecimento encontrado"
+                          text="Altere o período ou limpe os filtros."
+                          clear={query || filterCount ? resetFilters : undefined}
+                        />
+                      )
                     ) : (
-                      <EmptyState
-                        title="Nenhum abastecimento encontrado"
-                        text="Altere o período ou limpe os filtros."
-                        clear={query || filterCount ? resetFilters : undefined}
+                      <ExpenseTable
+                        rows={orderedExpenses.slice(0, visible)}
+                        money={money}
+                        onSelect={setSelected}
+                        requests={requests}
                       />
-                    )
-                  ) : (
-                    <ExpenseTable
-                      rows={orderedExpenses.slice(0, visible)}
-                      money={money}
-                      onSelect={setSelected}
-                      requests={requests}
-                    />
-                  )}
+                    )}
+                  </div>
                   {(tab === "abastecimentos" ? selectedFuel.length : expenses.length) > visible && (
                     <button
                       type="button"

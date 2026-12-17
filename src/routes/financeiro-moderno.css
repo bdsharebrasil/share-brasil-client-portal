@@ -341,6 +341,83 @@
 }
 
 /* Tabelas e listas */
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap {
+  padding: 24px;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table-scroll {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px -22px rgba(0, 0, 0, 0.8);
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table {
+  min-width: 880px;
+  background: transparent;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-fuel-table {
+  min-width: 920px;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table th,
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table td {
+  height: auto;
+  padding: 13px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table thead th {
+  height: 42px;
+  padding-block: 11px;
+  background: var(--surface-2);
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr,
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:nth-child(even) {
+  background: transparent;
+  transition: background-color 160ms ease;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:hover {
+  background: color-mix(in oklab, var(--surface-2) 75%, transparent);
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-source strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-source small {
+  margin-top: 3px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-link {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-link:hover {
+  color: var(--primary);
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-fuel-action,
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-action {
+  border-color: var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--foreground);
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-fuel-action:hover,
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-action:hover {
+  border-color: color-mix(in oklab, var(--primary) 50%, var(--border));
+  color: var(--primary);
+}
 .sf.sf-erp.sf-moderno .sf-data-table,
 .sf.sf-erp.sf-moderno .sf-data-table th {
   background: transparent;
@@ -459,6 +536,13 @@
   color: var(--foreground);
 }
 @media (max-width: 639px) {
+  .sf.sf-erp.sf-moderno .sf-orders-table-wrap {
+    padding: 8px 10px 14px;
+  }
+  .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table th,
+  .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table td {
+    padding: 10px 8px;
+  }
   .sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio {
     width: max-content;
     min-width: 100%;
