@@ -1141,7 +1141,7 @@ function Badge({
   sent,
 }: {
   status?: unknown;
-  due?: string;
+  due?: string | undefined;
   sent?: boolean;
 }) {
   const isPaid = pago(status);
