@@ -818,41 +818,43 @@ function Financeiro() {
                       </button>
                     </div>
                   )}
-                  {tab === "abastecimentos" ? (
-                    selectedFuel.length ? (
-                      <FuelTable
-                        rows={selectedFuel.slice(0, visible)}
-                        money={money}
-                        onDocument={(a, type) =>
-                          setDocumentPath(
-                            `abastecimentos/${encodeURIComponent(a.id)}/arquivo/${encodeURIComponent(type)}`,
-                          )
-                        }
-                        onReceipt={(a) =>
-                          setTarget({
-                            tipo: "abastecimento",
-                            id: a.id,
-                            titulo:
-                              `Abastecimento ${a.fornecedor || a.local || ""} ${data(a.data)}`.trim(),
-                            valor: money(a.valor_total_centavos),
-                          })
-                        }
-                      />
+                  <div className="sf-orders-table-wrap mx-auto w-full max-w-5xl p-6">
+                    {tab === "abastecimentos" ? (
+                      selectedFuel.length ? (
+                        <FuelTable
+                          rows={selectedFuel.slice(0, visible)}
+                          money={money}
+                          onDocument={(a, type) =>
+                            setDocumentPath(
+                              `abastecimentos/${encodeURIComponent(a.id)}/arquivo/${encodeURIComponent(type)}`,
+                            )
+                          }
+                          onReceipt={(a) =>
+                            setTarget({
+                              tipo: "abastecimento",
+                              id: a.id,
+                              titulo:
+                                `Abastecimento ${a.fornecedor || a.local || ""} ${data(a.data)}`.trim(),
+                              valor: money(a.valor_total_centavos),
+                            })
+                          }
+                        />
+                      ) : (
+                        <EmptyState
+                          title="Nenhum abastecimento encontrado"
+                          text="Altere o período ou limpe os filtros."
+                          clear={query || filterCount ? resetFilters : undefined}
+                        />
+                      )
                     ) : (
-                      <EmptyState
-                        title="Nenhum abastecimento encontrado"
-                        text="Altere o período ou limpe os filtros."
-                        clear={query || filterCount ? resetFilters : undefined}
+                      <ExpenseTable
+                        rows={orderedExpenses.slice(0, visible)}
+                        money={money}
+                        onSelect={setSelected}
+                        requests={requests}
                       />
-                    )
-                  ) : (
-                    <ExpenseTable
-                      rows={orderedExpenses.slice(0, visible)}
-                      money={money}
-                      onSelect={setSelected}
-                      requests={requests}
-                    />
-                  )}
+                    )}
+                  </div>
                   {(tab === "abastecimentos" ? selectedFuel.length : expenses.length) > visible && (
                     <button
                       type="button"
@@ -946,6 +948,7 @@ function Financeiro() {
               <strong>{money(selected.valor_rateado_centavos)}</strong>
               <Badge
                 status={selected.status}
+                due={dueOf(selected)}
                 sent={tab === "visao" && !pago(selected.status) && requests.has(selected.id)}
               />
             </div>
@@ -1132,12 +1135,24 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
     </div>
   );
 }
-function Badge({ status = "PENDENTE", sent }: { status?: unknown; sent?: boolean }) {
+function Badge({
+  status = "PENDENTE",
+  due,
+  sent,
+}: {
+  status?: unknown;
+  due?: string | undefined;
+  sent?: boolean;
+}) {
   const isPaid = pago(status);
+  const daysUntilDue = due ? diasAte(due) : null;
+  const isOverdue = !isPaid && !sent && daysUntilDue !== null && daysUntilDue < 0;
   return (
-    <span className={`sf-badge ${isPaid ? "is-paid" : sent ? "is-sent" : "is-pending"}`}>
+    <span
+      className={`sf-badge ${isPaid ? "is-paid" : isOverdue ? "is-overdue" : sent ? "is-sent" : "is-pending"}`}
+    >
       {isPaid ? <Check size={11} /> : <span className="sf-dot" />}
-      {isPaid ? "Pago" : sent ? "Em análise" : "Em aberto"}
+      {isPaid ? "Pago" : isOverdue ? "Vencido" : sent ? "Em análise" : "Em aberto"}
     </span>
   );
 }
@@ -1345,7 +1360,7 @@ function ExpenseList({
             <small>{restante(d) > 0 ? `Aberto ${money(restante(d))}` : "Quitado"}</small>
           </span>
           <span className="sf-expense-status">
-            <Badge status={d.status} sent={!pago(d.status) && requests.has(d.id)} />
+            <Badge status={d.status} due={dueOf(d)} sent={!pago(d.status) && requests.has(d.id)} />
           </span>
           <ChevronRight size={15} className="sf-row-chevron" />
         </button>
@@ -1368,7 +1383,7 @@ function ExpenseTable({
   if (!rows.length) return <EmptyState title="Nenhum lançamento encontrado" />;
   return (
     <div
-      className="sf-erp-table-scroll"
+      className="sf-erp-table-scroll sf-erp-expense-scroll"
       role="region"
       aria-label="Tabela de lançamentos da cota"
       tabIndex={0}
@@ -1430,7 +1445,11 @@ function ExpenseTable({
               <td className="sf-num sf-erp-paid">{money(d.valor_pago_real_centavos)}</td>
               <td className="sf-num">{restante(d) > 0 ? money(restante(d)) : "—"}</td>
               <td>
-                <Badge status={d.status} sent={!pago(d.status) && requests.has(d.id)} />
+                <Badge
+                  status={d.status}
+                  due={dueOf(d)}
+                  sent={!pago(d.status) && requests.has(d.id)}
+                />
               </td>
               <td className="sf-center">
                 <button
