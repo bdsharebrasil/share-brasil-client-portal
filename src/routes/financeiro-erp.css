@@ -559,6 +559,11 @@
   background: #383326;
   color: #e1bf86;
 }
+.sf.sf-erp .sf-badge.is-overdue {
+  border: 1px solid #ef4444;
+  background: transparent;
+  color: #ef4444;
+}
 .sf.sf-erp .sf-badge.is-sent {
   background: rgba(183, 233, 99, 0.12);
   color: #b7e963;

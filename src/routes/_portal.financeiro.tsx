@@ -948,6 +948,7 @@ function Financeiro() {
               <strong>{money(selected.valor_rateado_centavos)}</strong>
               <Badge
                 status={selected.status}
+                due={dueOf(selected)}
                 sent={tab === "visao" && !pago(selected.status) && requests.has(selected.id)}
               />
             </div>
@@ -1134,12 +1135,24 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
     </div>
   );
 }
-function Badge({ status = "PENDENTE", sent }: { status?: unknown; sent?: boolean }) {
+function Badge({
+  status = "PENDENTE",
+  due,
+  sent,
+}: {
+  status?: unknown;
+  due?: string;
+  sent?: boolean;
+}) {
   const isPaid = pago(status);
+  const daysUntilDue = due ? diasAte(due) : null;
+  const isOverdue = !isPaid && !sent && daysUntilDue !== null && daysUntilDue < 0;
   return (
-    <span className={`sf-badge ${isPaid ? "is-paid" : sent ? "is-sent" : "is-pending"}`}>
+    <span
+      className={`sf-badge ${isPaid ? "is-paid" : isOverdue ? "is-overdue" : sent ? "is-sent" : "is-pending"}`}
+    >
       {isPaid ? <Check size={11} /> : <span className="sf-dot" />}
-      {isPaid ? "Pago" : sent ? "Em análise" : "Em aberto"}
+      {isPaid ? "Pago" : isOverdue ? "Vencido" : sent ? "Em análise" : "Em aberto"}
     </span>
   );
 }
@@ -1347,7 +1360,7 @@ function ExpenseList({
             <small>{restante(d) > 0 ? `Aberto ${money(restante(d))}` : "Quitado"}</small>
           </span>
           <span className="sf-expense-status">
-            <Badge status={d.status} sent={!pago(d.status) && requests.has(d.id)} />
+            <Badge status={d.status} due={dueOf(d)} sent={!pago(d.status) && requests.has(d.id)} />
           </span>
           <ChevronRight size={15} className="sf-row-chevron" />
         </button>
@@ -1432,7 +1445,11 @@ function ExpenseTable({
               <td className="sf-num sf-erp-paid">{money(d.valor_pago_real_centavos)}</td>
               <td className="sf-num">{restante(d) > 0 ? money(restante(d)) : "—"}</td>
               <td>
-                <Badge status={d.status} sent={!pago(d.status) && requests.has(d.id)} />
+                <Badge
+                  status={d.status}
+                  due={dueOf(d)}
+                  sent={!pago(d.status) && requests.has(d.id)}
+                />
               </td>
               <td className="sf-center">
                 <button
