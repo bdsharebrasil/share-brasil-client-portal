@@ -395,9 +395,7 @@ function Panel({
 }) {
   return (
     <section className={`panel ${compact ? "p-4 sm:p-5" : "p-5 sm:p-6"}`}>
-      <div
-        className={`${compact ? "mb-4" : "mb-5"} flex items-center justify-between gap-3`}
-      >
+      <div className={`${compact ? "mb-4" : "mb-5"} flex items-center justify-between gap-3`}>
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">{title}</h2>
           {subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
@@ -420,18 +418,20 @@ function Metric({
   detail: string;
 }) {
   return (
-    <article className="panel min-w-0 p-3 sm:p-5">
-      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-        <IconComponent size={18} aria-hidden="true" className="shrink-0 text-primary" />
+    <article className="aircraft-metric min-w-0 p-3 sm:p-4">
+      <div className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground sm:text-xs">
+        <IconComponent size={16} aria-hidden="true" className="shrink-0 text-primary" />
         <span className="min-w-0 break-words">{title}</span>
       </div>
       <strong
         title={value}
-        className={`mt-3 block min-w-0 [overflow-wrap:anywhere] font-semibold tracking-tight num ${value.startsWith("R$") ? "text-base sm:text-xl" : "text-lg sm:text-2xl"}`}
+        className={`mt-2 block min-w-0 [overflow-wrap:anywhere] font-semibold tracking-tight num ${value.startsWith("R$") ? "text-base sm:text-lg" : "text-lg sm:text-xl"}`}
       >
         {value}
       </strong>
-      <small className="mt-1 block min-w-0 break-words text-[11px] text-muted-foreground">{detail}</small>
+      <small className="mt-1 block min-w-0 break-words text-[10px] text-muted-foreground sm:text-[11px]">
+        {detail}
+      </small>
     </article>
   );
 }
@@ -462,23 +462,43 @@ function Panorama({
   const flight = stats.vooMaisLongo;
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2" aria-label="Custos independentes da aeronave e da cota">
-        <div className="panel flex min-w-0 flex-col gap-1 p-4">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Custo total da aeronave</span>
-          <strong className="text-xl font-semibold num">{money(stats.custoTotalAeronaveCentavos)}</strong>
-          <span className="text-xs text-muted-foreground">
-            {number.format(stats.horasOperacionaisAeronave)} h operacionais AC–COR · {stats.custoHoraAeronaveCentavos === null ? "Custo/h indisponível" : `${money(stats.custoHoraAeronaveCentavos)}/h`}
+      <section
+        className="panel aircraft-cost-summary grid min-w-0 gap-0 sm:grid-cols-2"
+        aria-label="Custos independentes da aeronave e da cota"
+      >
+        <div className="aircraft-cost-item min-w-0 px-4 py-3 sm:px-5">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Custo total da aeronave
+          </span>
+          <strong className="mt-1 block text-lg font-semibold tracking-tight num sm:text-xl">
+            {money(stats.custoTotalAeronaveCentavos)}
+          </strong>
+          <span className="mt-1 block text-[11px] text-muted-foreground">
+            {number.format(stats.horasOperacionaisAeronave)} h operacionais AC–COR ·{" "}
+            {stats.custoHoraAeronaveCentavos === null
+              ? "Custo/h indisponível"
+              : `${money(stats.custoHoraAeronaveCentavos)}/h`}
           </span>
         </div>
-        <div className="panel flex min-w-0 flex-col gap-1 p-4">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Custo atribuído à sua cota</span>
-          <strong className="text-xl font-semibold num">{money(stats.custoCotistaCentavos)}</strong>
-          <span className="text-xs text-muted-foreground">
-            {number.format(stats.horasOperacionaisCotista)} h atribuídas AC–COR · {stats.custoHoraCotistaCentavos === null ? "Custo/h indisponível" : `${money(stats.custoHoraCotistaCentavos)}/h`}
+        <div className="aircraft-cost-item min-w-0 px-4 py-3 sm:px-5">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Custo atribuído à sua cota
+          </span>
+          <strong className="mt-1 block text-lg font-semibold tracking-tight num sm:text-xl">
+            {money(stats.custoCotistaCentavos)}
+          </strong>
+          <span className="mt-1 block text-[11px] text-muted-foreground">
+            {number.format(stats.horasOperacionaisCotista)} h atribuídas AC–COR ·{" "}
+            {stats.custoHoraCotistaCentavos === null
+              ? "Custo/h indisponível"
+              : `${money(stats.custoHoraCotistaCentavos)}/h`}
           </span>
         </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      </section>
+      <div
+        className="aircraft-metric-strip panel grid grid-cols-2 gap-0 overflow-hidden lg:grid-cols-4"
+        aria-label="Indicadores do período"
+      >
         <Metric
           icon={Timer}
           title="Tempo em voo"
@@ -504,11 +524,11 @@ function Panorama({
           detail="Custo total ÷ etapas registradas"
         />
       </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(280px,1fr)]">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.8fr)_minmax(260px,1fr)]">
         <MonthlyChart data={data} year={year} meses={meses} onExport={onExport} />
         <Usage usage={data.usoCota} />
       </div>
-      <div className="projection-layout grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="projection-layout grid items-start gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Panel
           title="Composição dos custos da sua cota"
           subtitle="Rateios atribuídos à sua cota no período"
@@ -663,7 +683,11 @@ function MonthlyChart({
           mes,
           label: monthLabel(mes),
           value:
-            included && !future && record && record.horas > 0 && Number.isFinite(record.custoHoraCentavos)
+            included &&
+            !future &&
+            record &&
+            record.horas > 0 &&
+            Number.isFinite(record.custoHoraCentavos)
               ? record.custoHoraCentavos
               : null,
         };
@@ -676,8 +700,10 @@ function MonthlyChart({
   );
   const totalCost = selectedRecords.reduce((sum, item) => sum + safe(item.valorCentavos), 0);
   const totalHours = selectedRecords.reduce((sum, item) => sum + safe(item.horas), 0);
-  const costPerHour = totalHours > 0 && selectedRecords.every(item => item.valorCentavos === 0 || item.horas > 0)
-    ? Math.round(totalCost / totalHours) : null;
+  const costPerHour =
+    totalHours > 0 && selectedRecords.every((item) => item.valorCentavos === 0 || item.horas > 0)
+      ? Math.round(totalCost / totalHours)
+      : null;
   const periodLabel =
     meses.length === 0
       ? `Todos os meses · ${year}`
@@ -880,8 +906,8 @@ export function buildProjection(data: DashboardData, monthsInScope?: number) {
   const rows = Array.from({ length: MAX_HOURS }, (_, index) => {
     const hours = index + 1;
     const fixedPerHour = metodo === "media_historica" ? 0 : fixedMonthly / hours;
-    const hourlyCost = metodo === "media_historica"
-      ? mediaHistorica : fixedPerHour + variableHourly + extraHourly;
+    const hourlyCost =
+      metodo === "media_historica" ? mediaHistorica : fixedPerHour + variableHourly + extraHourly;
     return {
       hours,
       fixedPerHour,
@@ -889,8 +915,10 @@ export function buildProjection(data: DashboardData, monthsInScope?: number) {
       extraHourly,
       fuelHourly,
       hourlyCost,
-      totalCost: metodo === "media_historica"
-        ? mediaHistorica * hours : fixedMonthly + (variableHourly + extraHourly) * hours,
+      totalCost:
+        metodo === "media_historica"
+          ? mediaHistorica * hours
+          : fixedMonthly + (variableHourly + extraHourly) * hours,
     };
   });
   return {
@@ -941,16 +969,18 @@ function Projection({ data, monthsInScope }: { data: DashboardData; monthsInScop
         <div className={alertClass}>
           <Info size={18} className="mt-0.5 shrink-0 text-primary" />
           <span>
-            Sem horas operacionais AC–COR atribuídas à sua cota. Não é possível calcular
-            uma projeção por hora confiável.
+            Sem horas operacionais AC–COR atribuídas à sua cota. Não é possível calcular uma
+            projeção por hora confiável.
           </span>
         </div>
       )}
       {projection.metodo === "media_historica" && hasCost && (
         <div className={alertClass}>
           <Info size={18} className="mt-0.5 shrink-0 text-primary" />
-          <span>Existem despesas sem natureza econômica classificada. A projeção usa a
-          média histórica do custo atribuído à cota, sem presumir parcelas fixas ou variáveis.</span>
+          <span>
+            Existem despesas sem natureza econômica classificada. A projeção usa a média histórica
+            do custo atribuído à cota, sem presumir parcelas fixas ou variáveis.
+          </span>
         </div>
       )}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -1414,11 +1444,17 @@ const VARIAVEIS_CURIOSIDADES = {
 
 function FlightPeriod({ year, selectedMonths }: { year: number; selectedMonths: number[] }) {
   const { aeronave, aeronaveId } = useAeronaveSelecionada();
-  const diary = useDiario(aeronaveId, year, selectedMonths.length === 1 ? selectedMonths[0]! : null);
+  const diary = useDiario(
+    aeronaveId,
+    year,
+    selectedMonths.length === 1 ? selectedMonths[0]! : null,
+  );
   const meses = selectedMonths.map((month) => `${year}-${String(month).padStart(2, "0")}`);
   const voos = (diary.data?.voos ?? []).filter(
     (voo: VooDiario) =>
-      (voo.aeronave_id ? voo.aeronave_id === aeronaveId : voo.matricula_registro === aeronave?.matricula_registro) &&
+      (voo.aeronave_id
+        ? voo.aeronave_id === aeronaveId
+        : voo.matricula_registro === aeronave?.matricula_registro) &&
       (meses.length
         ? meses.includes(voo.data_registro.slice(0, 7))
         : voo.data_registro.startsWith(`${year}-`)),
