@@ -1685,3 +1685,127 @@
     padding: 16px 24px 48px;
   }
 }
+
+/* Tabelas compartilhadas: cabeçalho, densidade e rolagem horizontal previsíveis. */
+.portal-content main .portal-table-scroll,
+.portal-content main :where(div:has(> table)) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+.portal-content main :where(table) {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.portal-content main :where(table thead) {
+  background: color-mix(in srgb, var(--surface-2) 82%, transparent);
+}
+
+.portal-content main :where(table th) {
+  padding: 0.7rem 0.85rem;
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.portal-content main :where(table td) {
+  padding: 0.7rem 0.85rem;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.portal-content main :where(table tbody tr) {
+  transition: background-color 140ms ease;
+}
+
+.portal-content main :where(table tbody tr:hover) {
+  background-color: color-mix(in srgb, var(--surface-2) 58%, transparent);
+}
+
+.portal-content main :where(table caption) {
+  padding: 0.8rem 0.9rem;
+  color: var(--muted-foreground);
+  text-align: left;
+}
+
+.portal-content main .portal-table-scroll:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Menus continuam separados por rota; o conteúdo ganha uma largura de leitura uniforme. */
+.portal-content main > .animate-rise {
+  min-width: 0;
+}
+
+/* Minha aeronave: densidade mais próxima do painel de referência, sem cards gigantes. */
+.aircraft-motion-page {
+  max-width: 1320px;
+}
+
+.aircraft-motion-page > .module-header {
+  padding-top: 0.2rem;
+  padding-bottom: 1rem;
+}
+
+.aircraft-motion-page > div.space-y-4 {
+  gap: 0.75rem;
+}
+
+.aircraft-motion-page .aircraft-motion-panel {
+  gap: 0.75rem;
+}
+
+.aircraft-motion-page .panel:not(.aircraft-cost-summary):not(.aircraft-metric-strip) {
+  padding: 0.9rem;
+}
+
+.aircraft-motion-page .aircraft-cost-summary,
+.aircraft-motion-page .aircraft-metric-strip {
+  border-radius: 1rem;
+}
+
+.aircraft-motion-page .aircraft-metric {
+  padding: 0.7rem 0.8rem;
+}
+
+.aircraft-motion-page .projection-layout,
+.aircraft-motion-page .grid.gap-3 {
+  gap: 0.75rem;
+}
+
+@media (max-width: 639px) {
+  .portal-content main :where(table) {
+    min-width: 680px;
+    font-size: 0.75rem;
+  }
+
+  .portal-content main :where(table th, table td) {
+    padding: 0.6rem 0.7rem;
+  }
+
+  .aircraft-motion-page > div.space-y-4 {
+    padding-inline: 1rem;
+  }
+
+  .aircraft-motion-page [role="tablist"] {
+    max-width: 100%;
+  }
+
+  .aircraft-motion-page [role="tab"] {
+    min-height: 2.75rem;
+    padding-inline: 0.4rem;
+    font-size: 0.68rem;
+  }
+}
