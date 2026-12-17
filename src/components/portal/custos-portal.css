@@ -1,9 +1,15 @@
 .custos-portal {
-  --cp-bg: var(--background, #05090c);
-  --cp-surface: var(--surface, #0d1317);
-  --cp-border: var(--border, #202a30);
-  --cp-muted: var(--muted-foreground, #7d898e);
-  --cp-accent: var(--primary, #b7e963);
+  --primary: #e8b93f;
+  --primary-foreground: #1a1405;
+  --surface: #0c1118;
+  --surface-2: #121923;
+  --border: #1f2835;
+  --muted-foreground: #8190a0;
+  --cp-bg: var(--background, #06090e);
+  --cp-surface: var(--surface, #0c1118);
+  --cp-border: var(--border, #1f2835);
+  --cp-muted: var(--muted-foreground, #8190a0);
+  --cp-accent: var(--primary, #e8b93f);
   color: var(--foreground, #f3f5f2);
   font-size: 13px;
   min-width: 0;
@@ -117,7 +123,7 @@
 }
 .custos-portal .cp-toggle button[aria-pressed="true"] {
   color: var(--cp-accent);
-  background: var(--surface-2, #121a1f);
+  background: var(--surface-2, #121923);
 }
 .custos-portal .cp-bars {
   display: flex;
@@ -160,7 +166,7 @@
 .custos-portal .cp-bar-track i {
   display: block;
   width: 100%;
-  background: #7d898e;
+  background: #8190a0;
   border-radius: 4px 4px 0 0;
 }
 .custos-portal .cp-bar-column[aria-pressed="true"] .cp-bar-track i {
@@ -276,7 +282,7 @@
 }
 .custos-portal .cp-primary {
   background: var(--cp-accent);
-  color: var(--primary-foreground, #10180c);
+  color: var(--primary-foreground, #1a1405);
   border: none;
   border-radius: 24px;
   font-weight: 600;

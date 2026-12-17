@@ -1,5 +1,11 @@
 /* Simulação de um voo específico, sem distribuição de estrutura fixa anual. */
 .simulador-voo-individual {
+  --primary: #e8b93f;
+  --primary-foreground: #1a1405;
+  --surface: #0c1118;
+  --surface-2: #121923;
+  --border: #1f2835;
+  --muted-foreground: #8190a0;
   --svi-border: var(--border);
   --svi-panel: var(--surface);
   color: var(--foreground);

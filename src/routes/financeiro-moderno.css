@@ -3,6 +3,14 @@
 - Carregado por último pela rota; só altera aparência (cores, cards, espaçamento).
  */
 .sf.sf-erp.sf-moderno {
+  /* Tema escuro azul-acinzentado com detalhes dourados */
+  --primary: #e8b93f;
+  --primary-foreground: #1a1405;
+  --background: #06090e;
+  --surface: #0c1118;
+  --surface-2: #121923;
+  --border: #1f2835;
+  --muted-foreground: #8190a0;
   --sf-line: var(--border);
   --sf-muted: var(--muted-foreground);
   --sf-ink: var(--foreground);
@@ -21,7 +29,7 @@
   --sf-badge-danger-ink: #f87171;
   --sf-badge-info: #38bdf8;
   --sf-badge-info-ink: #7dd3fc;
-  --sf-badge-accent: #b7e963;
+  --sf-badge-accent: #e8b93f;
   --sf-badge-neutral: #94a3b8;
 
   background: transparent;
@@ -102,7 +110,7 @@
   color: var(--primary-foreground);
 }
 .sf.sf-erp.sf-moderno .sf-header-actions .sf-icon-button:hover:not(:disabled) {
-  border-color: rgba(183, 233, 99, 0.4);
+  border-color: rgba(232, 185, 63, 0.4);
   background: var(--surface-2);
 }
 @media (max-width: 520px) {
@@ -219,7 +227,7 @@
   opacity: 0.85;
 }
 .sf.sf-erp.sf-moderno .sf-stat:hover {
-  border-color: rgba(183, 233, 99, 0.3);
+  border-color: rgba(232, 185, 63, 0.3);
   transform: translateY(-2px);
 }
 .sf.sf-erp.sf-moderno .sf-stat > span {
@@ -271,7 +279,7 @@
   transition: border-color 0.25s ease;
 }
 .sf.sf-erp.sf-moderno .sf-owner:hover {
-  border-color: rgba(183, 233, 99, 0.3);
+  border-color: rgba(232, 185, 63, 0.3);
 }
 .sf.sf-erp.sf-moderno .sf-avatar {
   width: 28px;
@@ -295,7 +303,7 @@
 }
 .sf.sf-erp.sf-moderno .sf-progress i {
   border-radius: 999px;
-  background: linear-gradient(90deg, #84cc16, #b7e963);
+  background: linear-gradient(90deg, #c99a2e, #e8b93f);
 }
 .sf.sf-erp.sf-moderno .sf-owner-foot {
   font-size: 11px;
@@ -345,7 +353,7 @@
   gap: 8px;
 }
 .sf.sf-erp.sf-moderno .sf-toolbar > .sf-button:hover {
-  border-color: rgba(183, 233, 99, 0.4);
+  border-color: rgba(232, 185, 63, 0.4);
 }
 .sf.sf-erp.sf-moderno .sf-filter-active {
   border-color: color-mix(in oklab, var(--sf-badge-accent) 60%, transparent) !important;
@@ -353,7 +361,7 @@
 }
 .sf.sf-erp.sf-moderno .sf-filter-count {
   background: var(--sf-badge-accent);
-  color: #0e1619;
+  color: #1a1405;
   border-radius: 999px;
   font-weight: 800;
   box-shadow: 0 2px 10px -2px color-mix(in oklab, var(--sf-badge-accent) 70%, transparent);
@@ -764,8 +772,8 @@
   inset: 4px auto 4px 4px;
   width: calc((100% - 8px) / var(--glass-count));
   border-radius: 12px;
-  background: linear-gradient(135deg, #22333c, #172329);
-  box-shadow: inset 0 0 0 1px rgba(183, 233, 99, 0.22);
+  background: linear-gradient(135deg, #1b2431, #131a24);
+  box-shadow: inset 0 0 0 1px rgba(232, 185, 63, 0.22);
 }
 .sf.sf-erp.sf-moderno .sf-tabs-wrap .glass-radio button {
   min-width: 0;
