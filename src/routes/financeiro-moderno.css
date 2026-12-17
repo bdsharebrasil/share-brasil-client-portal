@@ -487,9 +487,7 @@
   border-bottom-right-radius: 15px;
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-source {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  min-width: 0;
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-source strong {
   font-size: 12.5px;
