@@ -403,15 +403,15 @@
 }
 .sf.sf-erp .sf-erp-table {
   width: 100%;
-  min-width: 0;
-  table-layout: fixed;
+  min-width: 760px;
+  table-layout: auto;
   border-collapse: collapse;
   background: var(--sf-erp-panel);
-  font-size: 10px;
-  line-height: 1.25;
+  font-size: 12px;
+  line-height: 1.4;
 }
 .sf.sf-erp .sf-erp-fuel-table {
-  min-width: 0;
+  min-width: 620px;
 }
 .sf.sf-erp .sf-erp-fuel-actions {
   display: flex;
@@ -440,8 +440,8 @@
 }
 .sf.sf-erp .sf-erp-table th,
 .sf.sf-erp .sf-erp-table td {
-  padding: 5px 5px;
-  height: 34px;
+  padding: 9px 11px;
+  height: 42px;
   vertical-align: middle;
   border-bottom: 1px solid #1f2835;
   color: #cdd5d0;
@@ -450,7 +450,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 32px;
+  height: 36px;
   padding-top: 6px;
   padding-bottom: 6px;
   background: #161e29;
@@ -642,14 +642,14 @@
 }
 @media (max-width: 1024px) {
   .sf.sf-erp .sf-erp-table {
-    font-size: 9px;
+    font-size: 11px;
   }
   .sf.sf-erp .sf-erp-table th,
   .sf.sf-erp .sf-erp-table td {
-    padding: 4px 3px;
+    padding: 8px 9px;
   }
   .sf.sf-erp .sf-erp-table thead th {
-    font-size: 8px;
+    font-size: 9px;
   }
   .sf.sf-erp .sf-erp-source strong,
   .sf.sf-erp .sf-erp-category > span {
