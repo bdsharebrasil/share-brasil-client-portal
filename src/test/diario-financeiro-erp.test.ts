@@ -11,7 +11,7 @@ describe("Diário de bordo — visual escuro consistente", () => {
     expect(agendamento).toContain('className="diario-bordo space-y-3"');
     expect(agendamento).toContain('className="diario-bordo-controles');
     expect(agendaCss).toContain(".diario-bordo .glass-radio-glider");
-    expect(agendaCss).toContain("background: #23384a");
+    expect(agendaCss).toContain("background: #1b2431");
     expect(agendaCss).toContain(".diario-bordo .glass-radio button.is-active");
   });
 });
@@ -92,7 +92,7 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(erpCss).toContain("min-width: 0;");
     expect(erpCss).not.toContain("min-width: 1040px");
     expect(erpCss).toContain("@media (max-width: 1024px)");
-    expect(erpCss).toContain("background: #172015");
+    expect(erpCss).toContain("background: #121923");
     expect(erpCss).toContain(".sf.sf-erp .custos-portal");
     expect(erpCss).toContain("@media (max-width: 720px)");
   });

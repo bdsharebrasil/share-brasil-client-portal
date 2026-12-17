@@ -245,17 +245,17 @@
   width: 100%;
   min-width: 0;
   padding: 3px;
-  background: #111b23;
-  border: 1px solid #2a3945;
+  background: #0c1118;
+  border: 1px solid #1f2835;
   border-radius: 10px;
   box-shadow: none;
 }
 .diario-bordo .glass-radio-glider {
   inset: 3px auto 3px 3px;
   width: calc((100% - 6px) / var(--glass-count));
-  border: 1px solid #365368;
+  border: 1px solid rgba(232, 185, 63, 0.45);
   border-radius: 7px;
-  background: #23384a;
+  background: #1b2431;
   box-shadow: none;
   transition: transform 230ms ease;
 }
@@ -269,14 +269,14 @@
   box-shadow: none;
   line-height: 1.25;
   font-size: 12px;
-  color: #a9b9c5;
+  color: #9aa8b6;
 }
 .diario-bordo .glass-radio button.is-active {
   color: #edf6fc;
   font-weight: 650;
 }
 .diario-bordo .glass-radio button:hover:not(.is-active) {
-  color: #d3e8f7;
+  color: #f0d58a;
 }
 .diario-bordo .diario-bordo-controles select {
   min-height: 35px;
