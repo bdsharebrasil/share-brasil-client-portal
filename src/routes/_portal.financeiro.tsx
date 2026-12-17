@@ -1383,7 +1383,7 @@ function ExpenseTable({
   if (!rows.length) return <EmptyState title="Nenhum lançamento encontrado" />;
   return (
     <div
-      className="sf-erp-table-scroll"
+      className="sf-erp-table-scroll sf-erp-expense-scroll"
       role="region"
       aria-label="Tabela de lançamentos da cota"
       tabIndex={0}

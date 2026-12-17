@@ -351,11 +351,21 @@
   background: var(--surface);
   box-shadow: 0 12px 28px -22px rgba(0, 0, 0, 0.8);
 }
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-expense-scroll {
+  margin-inline: -11px;
+  padding-inline: 0;
+  border-radius: 8px;
+}
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-table {
   min-width: 880px;
   background: transparent;
   font-size: 12px;
   line-height: 1.4;
+}
+.sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-expense-table {
+  margin-inline: -3px;
+  padding-inline: 0;
+  overflow: hidden;
 }
 .sf.sf-erp.sf-moderno .sf-orders-table-wrap .sf-erp-fuel-table {
   min-width: 920px;
