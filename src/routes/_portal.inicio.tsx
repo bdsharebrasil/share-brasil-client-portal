@@ -5,7 +5,10 @@ import { useMemo } from "react";
 import {
   AlertCircle,
   ArrowUpRight,
+  Calculator,
+  CalendarPlus,
   ChevronRight,
+  FileText,
   Plane,
   PlaneTakeoff,
 } from "lucide-react";
@@ -78,6 +81,9 @@ function Inicio() {
   }, [despesasAtuais, pendentes]);
   const vencidas = pendentes.filter((d) => (diasAte(d.data_vencimento) ?? 1) < 0);
   const proxima = pendentes[0];
+  const lancamentosRecentes = [...despesasAtuais]
+    .sort((a, b) => String(b.data_emissao ?? "").localeCompare(String(a.data_emissao ?? "")))
+    .slice(0, 5);
   const dias = diasAte(proximoVoo?.data_agendada);
 
   const gold = "text-primary";
@@ -257,50 +263,140 @@ function Inicio() {
         )}
       </div>
 
-      {podeAgendamento && (
-        <section className="panel overflow-hidden bg-gradient-to-br from-card to-background">
-          <div className="flex items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <PlaneTakeoff className="size-4 text-primary" />
-              <h2 className="text-sm font-semibold">Voos recentes</h2>
-            </div>
-            <Link to="/aeronave" className="flex items-center gap-1 text-xs font-medium text-primary">
-              Ver todos <ChevronRight className="size-3.5" />
-            </Link>
+      {(podeAgendamento || podeFinanceiro) && (
+        <section className="panel overflow-hidden bg-gradient-to-br from-card to-background p-3 sm:p-4">
+          <p className="eyebrow px-1 pb-2">Menu rápido</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {podeAgendamento && (
+              <Link
+                to="/agendamento"
+                search={{ tab: "agendar" }}
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+              >
+                <CalendarPlus className="size-4" /> Agendar voo
+              </Link>
+            )}
+            {podeAgendamento && (
+              <Link
+                to="/agendamento"
+                search={{ tab: "simulador" }}
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40"
+              >
+                <Calculator className="size-4 text-primary" /> Simular viagem
+              </Link>
+            )}
+            {podeFinanceiro && (
+              <Link
+                to="/financeiro"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40"
+              >
+                <FileText className="size-4 text-primary" /> Lançamentos
+              </Link>
+            )}
           </div>
-          {loadOv ? (
-            <div className="space-y-2 px-4 pb-4">
-              <Skeleton className="h-12" />
-              <Skeleton className="h-12" />
-            </div>
-          ) : voosRecentes.length ? (
-            <ul className="divide-y divide-border border-t border-border">
-              {voosRecentes.map((v) => (
-                <li
-                  key={v.id}
-                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1fr)]"
-                >
-                  <p className="col-span-2 min-w-0 break-words text-sm font-medium sm:col-span-1">
-                    {v.aerodromo_partida} <span className="text-primary">→</span>{" "}
-                    {v.aerodromo_chegada}
-                  </p>
-                  <p className="min-w-0 text-xs text-muted-foreground sm:text-sm">
-                    {data(v.data_registro)}
-                  </p>
-                  <p className="num min-w-0 text-right text-sm sm:text-left">
-                    {horas(v.tempo_total || v.tempo_voo)}
-                  </p>
-                  <p className="num col-span-2 min-w-0 break-words text-xs text-muted-foreground sm:col-span-1 sm:text-right sm:text-sm">
-                    {v.matricula_registro}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty icon={PlaneTakeoff} title="Sem voos registrados" />
-          )}
         </section>
       )}
+
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[1.2fr_0.8fr]">
+        {podeAgendamento && (
+          <section className="panel min-w-0 overflow-hidden bg-gradient-to-br from-card to-background">
+            <div className="flex items-center justify-between px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <PlaneTakeoff className="size-4 text-primary" />
+                <h2 className="text-sm font-semibold">Voos recentes</h2>
+              </div>
+              <Link to="/aeronave" className="flex items-center gap-1 text-xs font-medium text-primary">
+                Ver todos <ChevronRight className="size-3.5" />
+              </Link>
+            </div>
+            {loadOv ? (
+              <div className="space-y-2 px-4 pb-4">
+                <Skeleton className="h-12" />
+                <Skeleton className="h-12" />
+              </div>
+            ) : voosRecentes.length ? (
+              <ul className="divide-y divide-border border-t border-border">
+                {voosRecentes.map((v) => (
+                  <li
+                    key={v.id}
+                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1fr)]"
+                  >
+                    <p className="col-span-2 min-w-0 break-words text-sm font-medium sm:col-span-1">
+                      {v.aerodromo_partida} <span className="text-primary">→</span>{" "}
+                      {v.aerodromo_chegada}
+                    </p>
+                    <p className="min-w-0 text-xs text-muted-foreground sm:text-sm">
+                      {data(v.data_registro)}
+                    </p>
+                    <p className="num min-w-0 text-right text-sm sm:text-left">
+                      {horas(v.tempo_total || v.tempo_voo)}
+                    </p>
+                    <p className="num col-span-2 min-w-0 break-words text-xs text-muted-foreground sm:col-span-1 sm:text-right sm:text-sm">
+                      {v.matricula_registro}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty icon={PlaneTakeoff} title="Sem voos registrados" />
+            )}
+          </section>
+        )}
+
+        {podeFinanceiro && (
+          <section className="panel min-w-0 overflow-hidden bg-gradient-to-br from-card to-background">
+            <div className="flex items-center justify-between px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <FileText className="size-4 text-primary" />
+                <h2 className="text-sm font-semibold">Lançamentos recentes</h2>
+              </div>
+              <Link to="/financeiro" className="flex items-center gap-1 text-xs font-medium text-primary">
+                Ver todos <ChevronRight className="size-3.5" />
+              </Link>
+            </div>
+            {loadFin ? (
+              <div className="space-y-2 px-4 pb-4">
+                <Skeleton className="h-12" />
+                <Skeleton className="h-12" />
+              </div>
+            ) : lancamentosRecentes.length ? (
+              <ul className="divide-y divide-border border-t border-border">
+                {lancamentosRecentes.map((lancamento) => {
+                  const restante = Math.max(
+                    0,
+                    lancamento.valor_rateado_centavos - lancamento.valor_pago_real_centavos,
+                  );
+                  return (
+                    <li
+                      key={lancamento.id}
+                      className="flex min-w-0 items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {lancamento.descricao_despesa || lancamento.categoria_nome || "Lançamento"}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {data(lancamento.data_emissao)} · {lancamento.categoria_nome || "Outros"}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="num text-sm font-semibold">
+                          {centavos(lancamento.valor_rateado_centavos)}
+                        </p>
+                        <p className={`text-xs ${restante ? "text-warning" : "text-success"}`}>
+                          {restante ? `Em aberto ${centavos(restante)}` : "Pago"}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <Empty icon={FileText} title="Sem lançamentos recentes" />
+            )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }
