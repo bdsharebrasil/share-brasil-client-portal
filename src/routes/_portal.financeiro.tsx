@@ -458,7 +458,7 @@ function Financeiro() {
           <PeriodFilter months={months} currentMonth={currentMonth} onChange={setMonths} />
         </div>
 
-        <main
+        <section
           key={tab}
           className="sf-content"
           aria-label={TABS.find((t) => t.value === tab)?.label}
@@ -961,7 +961,7 @@ function Financeiro() {
               )}
             </>
           )}
-        </main>
+        </section>
       </div>
 
       <Sheet
