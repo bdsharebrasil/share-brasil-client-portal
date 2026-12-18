@@ -11,19 +11,20 @@ import { useEffect, useRef, useState } from "react";
 import {
   CalendarClock,
   Home,
+  LogOut,
   Loader2,
   Menu,
   Plane,
   Settings,
   Wallet,
   Wrench,
+  X,
 } from "lucide-react";
 import icon from "@/assets/share-icon.png";
 import { api, ApiError, ensureSession, mensagemErro } from "@/lib/api";
 import { toast } from "sonner";
 import { getSession, setSession } from "@/lib/session";
 import { ClimaHora } from "@/components/portal/ClimaHora";
-import { PortalSidebar, type PortalNavGroup } from "@/components/portal/PortalSidebar";
 import { AeronaveSelecionadaProvider } from "@/lib/aeronave-selecionada";
 import { nomeCliente, useContexto, useOverview, usePortalMe, useSolicitacoes } from "@/lib/queries";
 
@@ -91,12 +92,7 @@ function PortalLayout() {
   const visibleNav = NAV.filter(
     (item) => canSee(item.feature) && (!("primaryOnly" in item) || principal),
   );
-  const groups: PortalNavGroup[] = [
-    { label: "Menu principal", items: visibleNav.filter((item) => item.to !== "/configuracoes") },
-    { label: "Conta", items: visibleNav.filter((item) => item.to === "/configuracoes") },
-  ].filter((group) => group.items.length > 0);
   const requestedItem = NAV.find((item) => path === item.to || path.startsWith(`${item.to}/`));
-  const ActiveIcon = requestedItem?.icon;
   const blocked = Boolean(
     requestedItem &&
     (!canSee(requestedItem.feature) || ("primaryOnly" in requestedItem && !principal)),
@@ -126,16 +122,56 @@ function PortalLayout() {
 
   return (
     <div className="portal-shell pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-      <PortalSidebar
-        groups={groups}
-        path={path}
-        nome={nome}
-        logo={icon}
-        canSchedule={canSee("agendamento")}
-        mobileOpen={menuAberto}
-        onCloseMobile={() => setMenuAberto(false)}
-        onLogout={sair}
-      />
+      <aside className={`portal-sidebar ${menuAberto ? "portal-sidebar-open" : ""}`}>
+        <div className="brand">
+          <img src={icon} alt="" className="size-[38px] rounded-xl object-contain" />
+          <div>
+            <strong>Portal Cliente</strong>
+            <span>Share Brasil</span>
+          </div>
+          <button
+            aria-label="Fechar menu"
+            className="close-menu"
+            onClick={() => setMenuAberto(false)}
+            type="button"
+          >
+            <X size={21} />
+          </button>
+        </div>
+
+        <nav className="side-nav" aria-label="Navegação principal">
+          <span className="nav-label">MENU PRINCIPAL</span>
+          {visibleNav.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={ativo(item.to) ? "active" : ""}
+              aria-current={ativo(item.to) ? "page" : undefined}
+              onClick={() => setMenuAberto(false)}
+            >
+              <item.icon size={18} strokeWidth={1.8} />
+              <span>{item.label}</span>
+              {ativo(item.to) && <i />}
+            </Link>
+          ))}
+        </nav>
+
+        {canSee("agendamento") && (
+          <Link to="/agendamento" className="portal-schedule" onClick={() => setMenuAberto(false)}>
+            <Plane size={15} /> Agendar voo
+          </Link>
+        )}
+
+        <div className="account-card">
+          <div className="mx-2">
+            <strong>{nome || "Carregando…"}</strong>
+            <small>Cliente Share Brasil</small>
+          </div>
+          <button aria-label="Sair da conta" onClick={sair} type="button">
+            <LogOut size={17} />
+          </button>
+        </div>
+      </aside>
 
       {menuAberto && (
         <button
@@ -156,22 +192,6 @@ function PortalLayout() {
             <strong>Share Brasil</strong>
           </div>
           <ClimaHora />
-        </header>
-
-        <header className="portal-topbar">
-          <div className="portal-topbar-title">
-            <span className="portal-topbar-kicker">
-              SHARE BRASIL <i /> PORTAL DO COTISTA
-            </span>
-            <div className="portal-topbar-current">
-              {ActiveIcon && <ActiveIcon aria-hidden="true" />}
-              <h1>{requestedItem?.label ?? "Portal do cliente"}</h1>
-            </div>
-          </div>
-          <div className="portal-topbar-meta">
-            <span className="portal-topbar-user">{nome || "Cliente Share Brasil"}</span>
-            <ClimaHora className="portal-weather" />
-          </div>
         </header>
 
         <main className="min-w-0 overflow-x-clip pb-28 lg:pb-0">
