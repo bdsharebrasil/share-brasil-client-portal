@@ -1,0 +1,295 @@
+/* Sidebar do portal · estilo "liquid glass". Funciona nos temas claro e escuro. */
+.ps {
+  --ps-ink: var(--foreground);
+  --ps-muted: color-mix(in srgb, var(--foreground) 58%, transparent);
+  --ps-hair: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --ps-edge: color-mix(in srgb, var(--foreground) 24%, transparent);
+  --ps-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
+
+  position: fixed;
+  z-index: 60;
+  inset: 0 auto 0 0;
+  display: flex;
+  width: min(86vw, 300px);
+  flex-direction: column;
+  gap: 18px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: calc(env(safe-area-inset-top) + 16px) 14px 14px;
+  border: 1px solid var(--ps-hair);
+  border-radius: 0 26px 26px 0;
+  color: var(--ps-ink);
+  background:
+    linear-gradient(155deg, color-mix(in srgb, var(--foreground) 9%, transparent), transparent 45%),
+    color-mix(in srgb, var(--card, var(--bg)) 62%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 var(--ps-edge),
+    inset 1px 0 0 color-mix(in srgb, var(--foreground) 8%, transparent),
+    0 30px 60px -28px rgb(0 0 0 / 0.65);
+  translate: -100% 0;
+  visibility: hidden;
+  transition:
+    translate 220ms ease,
+    visibility 0s linear 220ms;
+}
+.ps[data-open="true"] {
+  translate: 0;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.ps-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 6px 0;
+}
+.ps-logo {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 1px solid var(--ps-hair);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  object-fit: contain;
+}
+.ps-brand {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.ps-brand strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.ps-brand span {
+  margin-top: 2px;
+  color: var(--ps-muted);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.ps-close {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--ps-muted);
+}
+
+.ps-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+}
+.ps-group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ps-label {
+  display: block;
+  padding: 0 12px 8px;
+  color: var(--ps-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.ps-link,
+.ps-toggle {
+  position: relative;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: var(--ps-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+}
+.ps-link:hover,
+.ps-toggle:hover {
+  background: var(--ps-hover);
+  color: var(--ps-ink);
+}
+.ps-link[data-active="true"] {
+  border-color: color-mix(in srgb, var(--primary) 32%, transparent);
+  background:
+    radial-gradient(120% 160% at 0% 50%, color-mix(in srgb, var(--primary) 30%, transparent), transparent 68%),
+    color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--ps-ink);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.ps-link[data-active="true"] svg {
+  color: var(--primary);
+}
+.ps-link:focus-visible,
+.ps-toggle:focus-visible,
+.ps-cta:focus-visible,
+.ps-logout:focus-visible,
+.ps-close:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ps-cta {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 12px 26px -16px color-mix(in srgb, var(--primary) 90%, transparent);
+}
+
+.ps-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ps-toggle {
+  display: none;
+}
+.ps-account {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--ps-hair);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+.ps-avatar {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.ps-account-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.ps-account-text strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ps-account-text small {
+  color: var(--ps-muted);
+  font-size: 10px;
+}
+.ps-logout {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--ps-muted);
+}
+.ps-logout:hover {
+  background: var(--ps-hover);
+  color: var(--ps-ink);
+}
+
+@media (min-width: 1024px) {
+  .ps {
+    position: sticky;
+    z-index: 20;
+    top: 12px;
+    width: 248px;
+    height: calc(100dvh - 24px);
+    flex: none;
+    align-self: flex-start;
+    margin: 12px;
+    padding-top: 16px;
+    border-radius: 26px;
+    translate: 0;
+    visibility: visible;
+    transition: width 220ms ease;
+  }
+  .ps-close {
+    display: none;
+  }
+  .ps-toggle {
+    display: flex;
+  }
+
+  .ps[data-collapsed="true"] {
+    width: 76px;
+    padding-inline: 10px;
+  }
+  .ps[data-collapsed="true"] .ps-head {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .ps[data-collapsed="true"] .ps-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ps[data-collapsed="true"] .ps-link,
+  .ps[data-collapsed="true"] .ps-toggle,
+  .ps[data-collapsed="true"] .ps-cta {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .ps[data-collapsed="true"] .ps-account {
+    flex-direction: column;
+    padding: 8px 0;
+    border-color: transparent;
+    background: none;
+  }
+}
+
+@media (min-width: 1280px) {
+  .ps:not([data-collapsed="true"]) {
+    width: 264px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps,
+  .ps-link,
+  .ps-toggle {
+    transition: none;
+  }
+}
