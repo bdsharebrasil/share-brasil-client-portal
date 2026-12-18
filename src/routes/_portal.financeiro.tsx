@@ -2,7 +2,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import ERP_STYLES from "./financeiro-erp.css?raw";
 import MODERN_STYLES from "./financeiro-moderno.css?raw";
-import { PageHeader, Tabs } from "@/components/portal/ui";
+import { AircraftImage, PageHeader, Tabs } from "@/components/portal/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CustosBalanco } from "@/components/portal/CustosBalanco";
 import { PeriodPicker } from "@/components/portal/PeriodPicker";
@@ -100,6 +100,9 @@ function previousMonth(month: string, offset = 1) {
   const date = new Date(Date.UTC(y!, m! - 1 - offset, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
+function monthsOfYear(year: number) {
+  return Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`);
+}
 const FOLDER_ARTS = ["aurora", "dusk", "ember", "verdant"] as const;
 function periodLabel(months: string[]) {
   return months.length === 1 ? mesLabel(months[0]!, true) : `${months.length} meses selecionados`;
@@ -110,7 +113,9 @@ function Financeiro() {
   const { tab = "visao" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const currentMonth = mesAtual();
+  const currentYear = Number(currentMonth.slice(0, 4));
   const [months, setMonths] = useState<string[]>([currentMonth]);
+  const [fuelYear, setFuelYear] = useState(currentMonth.slice(0, 4));
   const [hidden, setHidden] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
@@ -127,12 +132,17 @@ function Financeiro() {
   const financial = useFinanceiro();
   const settlements = useBaixas();
   const balance = useBalanco(months, aeronave?.aeronave_id ?? "");
-  const fuel = useAbastecimentos(months);
+  const fuelMonths = useMemo(
+    () => (tab === "abastecimentos" ? monthsOfYear(Number(fuelYear)) : months),
+    [fuelYear, months, tab],
+  );
+  const fuel = useAbastecimentos(fuelMonths);
+  const costMonths = tab === "abastecimentos" ? fuelMonths : months;
   const fuelCostQuery = useQuery({
-    queryKey: ["financeiro-custos", aeronave?.aeronave_id ?? "", [...months].sort().join(",")],
+    queryKey: ["financeiro-custos", aeronave?.aeronave_id ?? "", [...costMonths].sort().join(",")],
     queryFn: ({ signal }) =>
       api<CustosPortal>(
-        `financeiro/custos?${new URLSearchParams({ aeronave_id: aeronave?.aeronave_id ?? "", meses: [...months].sort().join(",") })}`,
+        `financeiro/custos?${new URLSearchParams({ aeronave_id: aeronave?.aeronave_id ?? "", meses: [...costMonths].sort().join(",") })}`,
         { signal },
       ),
     enabled:
@@ -263,17 +273,7 @@ function Financeiro() {
       matchesStatus(d.status, requests.has(d.id), dueOf(d)),
   );
   const selectedFuel = fuelRows
-    .filter(
-      (a) =>
-        a.matricula_registro === aeronaveMatricula &&
-        matchesText(
-          `${a.fornecedor} ${a.local} ${a.matricula_registro} ${a.voo_origem} ${a.voo_destino} ${a.tipo_combustivel}`,
-        ) &&
-        (status === "todos" ||
-          (status === "pago" && pago(a.status)) ||
-          (status === "aberto" && !pago(a.status)) ||
-          (status === "enviado" && !pago(a.status) && Boolean(a.baixa_solicitada))),
-    )
+    .filter((a) => a.matricula_registro === aeronaveMatricula)
     .sort(
       (a, b) =>
         String(b.data || "").localeCompare(String(a.data || "")) ||
@@ -322,10 +322,10 @@ function Financeiro() {
           : financial;
   useEffect(() => {
     setVisible(12);
-  }, [tab, months, query, category, status, sort, openFolder]);
+  }, [tab, months, fuelYear, query, category, status, sort, openFolder]);
   useEffect(() => {
     setOpenFolder(null);
-  }, [tab, months]);
+  }, [tab, months, fuelYear]);
   useEffect(() => {
     void import("motion-components/motion-stagger");
     void import("motion-components/motion-reveal");
@@ -406,7 +406,15 @@ function Financeiro() {
       <style>{MODERN_STYLES}</style>
       <PageHeader
         eyebrow="Financeiro"
-        title="Financeiro"
+        title={
+          tab === "balanco"
+            ? "Balanço"
+            : tab === "visao"
+              ? "Lançamentos"
+              : tab === "abastecimentos"
+                ? "Abastecimentos"
+                : "Análise"
+        }
         description={
           aeronave?.matricula_registro ? `${aeronave.matricula_registro} · ${subtitle}` : subtitle
         }
@@ -443,6 +451,46 @@ function Financeiro() {
           </div>
         }
       />
+      {aeronave && (
+        <section className="sf-aircraft-hero" aria-label="Aeronave selecionada">
+          <div className="sf-aircraft-photo">
+            <AircraftImage
+              url={aeronave.url_imagem}
+              alt={aeronave.matricula_registro ?? "Aeronave"}
+              className="sf-aircraft-hero-image"
+            />
+            <div className="sf-aircraft-hero-shade" />
+          </div>
+          <div className="sf-aircraft-hero-content">
+            <div className="sf-aircraft-identity">
+              <span className="sf-aircraft-hero-eyebrow">Aeronave selecionada</span>
+              <h2>{aeronave.matricula_registro ?? "Sua aeronave"}</h2>
+              <p>{[aeronave.fabricante, aeronave.modelo].filter(Boolean).join(" ")}</p>
+            </div>
+            <dl className="sf-aircraft-facts">
+              <div>
+                <dt>Ano</dt>
+                <dd>{aeronave.ano || "—"}</dd>
+              </div>
+              <div>
+                <dt>Base</dt>
+                <dd>{aeronave.base || "—"}</dd>
+              </div>
+              <div>
+                <dt>Tipo</dt>
+                <dd>{aeronave.tipo_aeronave || aeronave.modelo_aeronave || "—"}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>{aeronave.status || "—"}</dd>
+              </div>
+            </dl>
+            <span className="sf-aircraft-share">
+              {pct(n(aeronave.percentual_sociedade))} de participação
+            </span>
+          </div>
+        </section>
+      )}
       <div className="sf-tabs-wrap w-full px-2 sm:px-8">
         <Tabs
           value={tab}
@@ -454,8 +502,28 @@ function Financeiro() {
       </div>
       <div className="sf-page w-full px-4 py-4 sm:px-8 sm:py-6">
         <div className="sf-period-bar">
-          <span className="eyebrow">Período</span>
-          <PeriodFilter months={months} currentMonth={currentMonth} onChange={setMonths} />
+          <span className="eyebrow">{tab === "abastecimentos" ? "Ano" : "Período"}</span>
+          {tab === "abastecimentos" ? (
+            <label className="sf-year-filter">
+              <span className="sf-sr-only">Filtrar abastecimentos por ano</span>
+              <select
+                className="sf-period"
+                aria-label="Filtrar abastecimentos por ano"
+                value={fuelYear}
+                onChange={(event) => setFuelYear(event.target.value)}
+              >
+                {Array.from({ length: currentYear - 2000 + 1 }, (_, index) =>
+                  String(currentYear - index),
+                ).map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <PeriodFilter months={months} currentMonth={currentMonth} onChange={setMonths} />
+          )}
         </div>
 
         <section
@@ -470,6 +538,30 @@ function Financeiro() {
             <LoadingState />
           ) : (
             <>
+              {tab === "visao" && (
+                <div className="sf-stat-grid sf-ledger-summary" aria-label="Resumo dos lançamentos">
+                  <Metric
+                    label="Total rateado"
+                    value={money(sum(orderedExpenses, (item) => item.valor_rateado_centavos))}
+                    hint={periodLabel(months)}
+                  />
+                  <Metric
+                    label="Total pago"
+                    value={money(sum(orderedExpenses, (item) => item.valor_pago_real_centavos))}
+                    hint="Pagamentos registrados"
+                  />
+                  <Metric
+                    label="Em aberto"
+                    value={money(sum(orderedExpenses, restante))}
+                    hint="Saldo dos lançamentos"
+                  />
+                  <Metric
+                    label="Lançamentos"
+                    value={String(orderedExpenses.length)}
+                    hint="No período selecionado"
+                  />
+                </div>
+              )}
               {tab === "balanco" && (
                 <>
                   <section className="sf-balance-position" aria-label="Posição financeira da cota">
@@ -788,7 +880,7 @@ function Financeiro() {
                 </div>
               )}
 
-              {tab !== "graficos" && tab !== "balanco" && (
+              {tab !== "graficos" && (
                 <section className="sf-panel sf-ledger">
                   <SectionTitle
                     title={
@@ -796,65 +888,77 @@ function Financeiro() {
                         ? openFolder
                           ? `Abastecimentos · ${folderLabel(openFolder)}`
                           : "Abastecimentos"
-                        : "Seus lançamentos"
+                        : tab === "balanco"
+                          ? "Lançamentos do balanço"
+                          : "Seus lançamentos"
                     }
-                    caption={openFolder ? "Lançamentos da pasta" : periodLabel(months)}
+                    caption={
+                      openFolder
+                        ? `Lançamentos da pasta · ${fuelYear}`
+                        : tab === "abastecimentos"
+                          ? fuelYear
+                          : periodLabel(months)
+                    }
                     aside={
                       <span className="sf-counter">
                         {tab === "abastecimentos"
                           ? openFolder
                             ? folderRows.length
                             : selectedFuel.length
-                          : expenses.length}
+                          : tab === "balanco"
+                            ? selectedBalance.length
+                            : expenses.length}
                       </span>
                     }
                   />
-                  <div className="sf-toolbar">
-                    <label className="sf-search">
-                      <Search size={17} />
-                      <input
-                        aria-label="Buscar lançamentos"
-                        placeholder={
-                          tab === "abastecimentos"
-                            ? "Fornecedor, aeronave ou voo"
-                            : "Buscar nos lançamentos"
-                        }
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                      />
-                      {query && (
+                  {tab !== "abastecimentos" && (
+                    <>
+                      <div className="sf-toolbar">
+                        <label className="sf-search">
+                          <Search size={17} />
+                          <input
+                            aria-label="Buscar lançamentos"
+                            placeholder="Buscar nos lançamentos"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                          />
+                          {query && (
+                            <button
+                              type="button"
+                              aria-label="Limpar busca"
+                              onClick={() => setQuery("")}
+                            >
+                              <X size={15} />
+                            </button>
+                          )}
+                        </label>
                         <button
                           type="button"
-                          aria-label="Limpar busca"
-                          onClick={() => setQuery("")}
+                          className={`sf-button ${filterCount ? "sf-filter-active" : ""}`}
+                          onClick={() => setFiltersOpen(true)}
                         >
-                          <X size={15} />
+                          <SlidersHorizontal size={16} />
+                          Filtros
+                          {filterCount > 0 && (
+                            <span className="sf-filter-count">{filterCount}</span>
+                          )}
                         </button>
+                      </div>
+                      {(query || filterCount > 0) && (
+                        <div className="sf-active-filters">
+                          <span>
+                            Resultados filtrados
+                            {category ? ` · ${category}` : ""}
+                            {status !== "todos"
+                              ? ` · ${STATUS_OPTIONS.find((s) => s.value === status)?.label}`
+                              : ""}
+                          </span>
+                          <button type="button" className="sf-text-button" onClick={resetFilters}>
+                            Limpar
+                          </button>
+                        </div>
                       )}
-                    </label>
-                    <button
-                      type="button"
-                      className={`sf-button ${filterCount ? "sf-filter-active" : ""}`}
-                      onClick={() => setFiltersOpen(true)}
-                    >
-                      <SlidersHorizontal size={16} />
-                      Filtros
-                      {filterCount > 0 && <span className="sf-filter-count">{filterCount}</span>}
-                    </button>
-                  </div>
-                  {(query || filterCount > 0) && (
-                    <div className="sf-active-filters">
-                      <span>
-                        Resultados filtrados
-                        {category ? ` · ${category}` : ""}
-                        {status !== "todos"
-                          ? ` · ${STATUS_OPTIONS.find((s) => s.value === status)?.label}`
-                          : ""}
-                      </span>
-                      <button type="button" className="sf-text-button" onClick={resetFilters}>
-                        Limpar
-                      </button>
-                    </div>
+                    </>
                   )}
                   <div className="sf-orders-table-wrap mx-auto w-full max-w-5xl p-6">
                     {tab === "abastecimentos" && !openFolder ? (
@@ -883,8 +987,7 @@ function Financeiro() {
                       ) : (
                         <EmptyState
                           title="Nenhum abastecimento encontrado"
-                          text="Altere o período ou limpe os filtros."
-                          clear={query || filterCount ? resetFilters : undefined}
+                          text={`Não há abastecimentos registrados em ${fuelYear}.`}
                         />
                       )
                     ) : tab === "abastecimentos" ? (
@@ -929,20 +1032,27 @@ function Financeiro() {
                           </button>
                           <EmptyState
                             title="Nenhum abastecimento nesta pasta"
-                            text="Altere os filtros ou volte às pastas."
+                            text="Não há abastecimentos registrados nesta pasta."
                           />
                         </>
                       )
                     ) : (
                       <ExpenseTable
-                        rows={orderedExpenses.slice(0, visible)}
+                        rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(
+                          0,
+                          visible,
+                        )}
                         money={money}
                         onSelect={setSelected}
                         requests={requests}
                       />
                     )}
                   </div>
-                  {(tab === "abastecimentos" ? folderRows.length : expenses.length) > visible && (
+                  {(tab === "abastecimentos"
+                    ? folderRows.length
+                    : tab === "balanco"
+                      ? selectedBalance.length
+                      : expenses.length) > visible && (
                     <button
                       type="button"
                       className="sf-panel-link"

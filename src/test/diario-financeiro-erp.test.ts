@@ -46,13 +46,16 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(financeiro).toContain("H. totais atribuídas");
     expect(financeiro).toContain("Custo/h");
   });
-  it("mantém Lançamentos na tabela ERP com valores do backend, sem a seção de rateios do Balanço", () => {
+  it("exibe os lançamentos de cada página na tabela ERP com valores do backend", () => {
     const table = financeiro.slice(
       financeiro.indexOf("function ExpenseTable"),
       financeiro.indexOf("function UploadReceipt"),
     );
     expect(financeiro).not.toContain("Detalhamento dos rateios");
-    expect(financeiro).not.toContain('tab === "balanco" ? selectedBalance');
+    expect(financeiro).toContain(
+      'rows={(tab === "balanco" ? selectedBalance : orderedExpenses).slice(',
+    );
+    expect(financeiro).toContain("selectedBalance.length");
     expect(financeiro).toContain("sf-erp-table");
     expect(table).not.toContain("Aeronave");
     expect(table).not.toContain("Fornecedor");
@@ -82,6 +85,19 @@ describe("Financeiro — Balanço separado da Análise", () => {
     expect(financeiro).toContain('type: "nota"');
     expect(financeiro).toContain('type: "boleto"');
     expect(financeiro).toContain("Enviar comprovante do abastecimento");
+  });
+  it("filtra abastecimentos somente pelo ano e mantém visíveis todas as pastas da aeronave", () => {
+    expect(financeiro).toContain("monthsOfYear(Number(fuelYear))");
+    expect(financeiro).toContain("const fuel = useAbastecimentos(fuelMonths);");
+    expect(financeiro).toContain('aria-label="Filtrar abastecimentos por ano"');
+    expect(financeiro).toContain(".filter((a) => a.matricula_registro === aeronaveMatricula)");
+    expect(financeiro).not.toContain("Fornecedor, aeronave ou voo");
+    expect(financeiro).toContain('tab !== "abastecimentos" && (');
+  });
+  it("mantém a foto da aeronave acima dos cartões da página financeira", () => {
+    expect(financeiro).toContain('className="sf-aircraft-hero"');
+    expect(financeiro).toContain('className="sf-aircraft-hero-image"');
+    expect(financeiro).toContain("sf-balance-stats");
   });
   it("mantém cartões, títulos, controles e tabela com a mesma paleta compacta", () => {
     expect(financeiro).toContain("<style>{ERP_STYLES}</style>");

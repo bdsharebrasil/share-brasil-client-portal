@@ -46,6 +46,104 @@
   padding-top: 10px;
   padding-bottom: 28px;
 }
+.sf.sf-erp.sf-moderno .sf-aircraft-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 220px;
+  margin: 0 32px 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--sf-radius);
+  background: var(--surface);
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-photo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-hero-image,
+.sf.sf-erp.sf-moderno .sf-aircraft-hero-shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-hero-image {
+  object-position: center 54%;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-hero-shade {
+  background: var(--gradient-hero-side);
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-hero-content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-height: 220px;
+  grid-template-areas: "identity facts share";
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) auto;
+  align-items: end;
+  gap: 18px;
+  padding: 22px 24px;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-identity {
+  grid-area: identity;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-hero-eyebrow {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-hero-content h2 {
+  margin: 5px 0 2px;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-hero-content p {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-facts {
+  grid-area: facts;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-facts > div {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-facts dt {
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-facts dd {
+  overflow: hidden;
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf.sf-erp.sf-moderno .sf-aircraft-share {
+  grid-area: share;
+  align-self: center;
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .sf.sf-erp.sf-moderno .sf-tabs-wrap {
   padding-inline: 8px;
 }
@@ -60,6 +158,28 @@
 @media (max-width: 639px) {
   .sf.sf-erp.sf-moderno .sf-page {
     padding-inline: 16px;
+  }
+  .sf.sf-erp.sf-moderno .sf-aircraft-hero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 300px;
+    margin: 0 16px 14px;
+  }
+  .sf.sf-erp.sf-moderno .sf-aircraft-hero-content {
+    min-height: 300px;
+    grid-template-areas:
+      "identity"
+      "facts"
+      "share";
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 16px;
+  }
+  .sf.sf-erp.sf-moderno .sf-aircraft-share {
+    justify-self: start;
+  }
+  .sf.sf-erp.sf-moderno .sf-aircraft-share {
+    padding: 5px 9px;
+    font-size: 11px;
   }
 }
 
