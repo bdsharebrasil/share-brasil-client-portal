@@ -309,3 +309,31 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Layout de etapas: cabeçalho, abas e formulário usam a mesma malha do portal. */
+.agendamento-page { max-width: 1520px; margin-inline: auto; }
+.agendamento-page > .module-header { padding-bottom: 12px; }
+.agendamento-page .agendamento-tabs { max-width: 100%; margin-inline: auto; padding-inline: 24px; }
+.agendamento-page .agendamento-tabs .scroll-x { width: 100%; justify-content: flex-start; padding-inline: 0; }
+.agendamento-page .agendamento-form {
+  width: 100%;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: 0;
+}
+.agendamento-page .agendamento-formulario,
+.agendamento-page .agendamento-resumo {
+  border-color: color-mix(in srgb, var(--border) 82%, #72939a 18%);
+  background: linear-gradient(145deg, rgba(19,32,39,.96), rgba(13,23,29,.98));
+}
+.agendamento-page .agendamento-formulario { border-radius: 16px; }
+.agendamento-page .agendamento-resumo { border-radius: 16px; }
+.agendamento-page .agendamento-resumo-foto { border-radius: 13px; }
+@media (max-width: 767px) {
+  .agendamento-page .agendamento-tabs { padding-inline: 16px; }
+  .agendamento-page .agendamento-conteudo { padding-inline: 16px; }
+}
+@media (max-width: 639px) {
+  .agendamento-page .agendamento-conteudo { padding-inline: 12px; }
+  .agendamento-page .agendamento-form { gap: 12px; }
+}

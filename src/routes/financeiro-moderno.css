@@ -3,21 +3,21 @@
 - Carregado por último pela rota; só altera aparência (cores, cards, espaçamento).
  */
 .sf.sf-erp.sf-moderno {
-  /* Tema escuro azul-acinzentado com detalhes dourados */
-  --primary: #e8b93f;
-  --primary-foreground: #1a1405;
-  --background: #06090e;
-  --surface: #0c1118;
-  --surface-2: #121923;
-  --border: #1f2835;
-  --muted-foreground: #8190a0;
+  /* Tokens herdados do portal para manter cor, contraste e superfícies coerentes. */
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-dark);
+  --background: var(--bg);
+  --surface: var(--card);
+  --surface-2: color-mix(in srgb, var(--card) 48%, var(--bg));
+  --border: var(--line);
+  --muted-foreground: var(--muted);
   --sf-line: var(--border);
   --sf-muted: var(--muted-foreground);
   --sf-ink: var(--foreground);
   --sf-green: var(--primary);
   --sf-card: var(--surface);
   --sf-card-2: var(--surface-2);
-  --sf-radius: 24px;
+  --sf-radius: 18px;
   --sf-shadow: 0 12px 32px -16px rgba(0, 0, 0, 0.6);
 
   /* Paleta viva para badges e status */

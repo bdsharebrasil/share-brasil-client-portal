@@ -78,10 +78,7 @@ function Agendamento() {
   const navigate = Route.useNavigate();
   return (
     <div className="animate-rise agendamento-page">
-      <PageHeader
-        eyebrow="Operações"
-        title="Agendamento de voo"
-      />
+      <PageHeader eyebrow="Operações" title="Agendamento de voo" />
       <div className="agendamento-tabs w-full px-2 sm:px-8">
         <Tabs
           value={tab}
@@ -308,7 +305,7 @@ function NovoAgendamento({ onDone }: { onDone: () => void }) {
   return (
     <form
       onSubmit={enviar}
-      className="agendamento-form -mx-[52px] grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 px-[33px] lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
+      className="agendamento-form mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6"
     >
       <div className="agendamento-formulario min-w-0 rounded-3xl border border-border bg-surface p-4 shadow-lg sm:p-6">
         <div className="agendamento-rota relative flex flex-col">
@@ -670,8 +667,7 @@ function Historico() {
   const hoje = hojeBrasilia();
   const itens = (lista ?? []).filter(
     (s) =>
-      s.aeronave_id === aeronaveId &&
-      (filtro === "todos" || s.data_agendada.slice(0, 10) >= hoje),
+      s.aeronave_id === aeronaveId && (filtro === "todos" || s.data_agendada.slice(0, 10) >= hoje),
   );
 
   if (isLoading) return <Skeleton className="h-64" />;
@@ -950,7 +946,9 @@ function Diario({ ano, mes }: { ano: number; mes: number | null }) {
     );
   const voos = (res?.voos ?? []).filter(
     (v) =>
-      (v.aeronave_id ? v.aeronave_id === aeronaveId : v.matricula_registro === aeronave?.matricula_registro) &&
+      (v.aeronave_id
+        ? v.aeronave_id === aeronaveId
+        : v.matricula_registro === aeronave?.matricula_registro) &&
       noPeriodo(v.data_registro, ano, mes),
   );
   const totalHoras = voos.reduce((a, v) => a + Number(v.tempo_voo || v.tempo_total || 0), 0);
@@ -1049,7 +1047,9 @@ function VoosEmprestimo({ ano, mes }: { ano: number; mes: number | null }) {
     );
   const voos = (res?.voos_emprestimo ?? []).filter(
     (voo) =>
-      (voo.aeronave_id ? voo.aeronave_id === aeronaveId : voo.matricula_registro === aeronave?.matricula_registro) &&
+      (voo.aeronave_id
+        ? voo.aeronave_id === aeronaveId
+        : voo.matricula_registro === aeronave?.matricula_registro) &&
       noPeriodo(voo.data_registro, ano, mes),
   );
   const totalHoras = voos.reduce(

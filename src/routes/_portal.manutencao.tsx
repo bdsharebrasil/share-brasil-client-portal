@@ -75,7 +75,7 @@ function PrevisaoRevisao({
   const mesRevisao = meses > 0 && meses <= 6 ? mesSomado(hoje, meses) : null;
 
   return (
-    <section className="panel space-y-5 p-5 sm:p-6">
+    <section className="manutencao-previsao panel space-y-5 p-5 sm:p-6">
       <div className="flex items-center gap-3">
         <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
           <TrendingUp className="size-5" />
@@ -188,13 +188,13 @@ function Manutencao() {
   const vencida = restantes != null && restantes <= 0;
 
   return (
-    <div className="animate-rise">
+    <div className="animate-rise manutencao-page">
       <PageHeader
         eyebrow="Aeronavegabilidade"
         title="Manutenção"
         description="Acompanhe o horímetro, a próxima revisão e os serviços realizados na sua aeronave."
       />
-      <div className="space-y-5 px-4 pb-8 sm:px-8">
+      <div className="manutencao-conteudo space-y-5 px-4 pb-8 sm:px-8">
         {isLoading ? (
           <div className="space-y-4">
             <Skeleton className="h-48" />
@@ -227,7 +227,7 @@ function Manutencao() {
         ) : (
           <>
             <section
-              className={`panel relative overflow-hidden p-5 sm:p-7 ${vencida && !emAndamento.length ? "border-destructive/30" : ""}`}
+              className={`manutencao-hero panel relative overflow-hidden p-5 sm:p-7 ${vencida && !emAndamento.length ? "border-destructive/30" : ""}`}
             >
               <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-primary/5 blur-3xl" />
               <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -299,17 +299,8 @@ function Manutencao() {
               </div>
             </section>
 
-            {aeronave && atual != null && restantes != null && (
-              <PrevisaoRevisao
-                aeronaveId={aeronave.aeronave_id}
-                horasAtual={atual}
-                horasRestantes={restantes}
-                vencida={vencida}
-              />
-            )}
-
             {emAndamento.length > 0 && (
-              <section className="panel overflow-hidden">
+              <section className="manutencao-em-andamento panel overflow-hidden">
                 <div className="flex items-center gap-3 border-b border-border px-5 py-4">
                   <span className="grid size-10 place-items-center rounded-xl bg-warning/10 text-warning">
                     <Wrench className="size-5" />
@@ -364,7 +355,16 @@ function Manutencao() {
               </section>
             )}
 
-            <section className="panel overflow-hidden">
+            {aeronave && atual != null && restantes != null && (
+              <PrevisaoRevisao
+                aeronaveId={aeronave.aeronave_id}
+                horasAtual={atual}
+                horasRestantes={restantes}
+                vencida={vencida}
+              />
+            )}
+
+            <section className="manutencao-historico panel overflow-hidden">
               <div className="flex flex-col items-start gap-1 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <CalendarDays className="size-4 shrink-0 text-primary" />

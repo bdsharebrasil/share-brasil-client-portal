@@ -121,8 +121,8 @@ function Inicio() {
         )}
       </header>
 
-      <div className="grid min-w-0 gap-3 lg:grid-cols-3">
-        <section className="panel relative min-w-0 overflow-hidden">
+      <div className="portal-home-overview grid min-w-0 gap-3 lg:grid-cols-3">
+        <section className="portal-home-aircraft-card panel relative min-w-0 overflow-hidden">
           <div className="absolute inset-0">
             <AircraftImage
               key={atual?.aeronave_id ?? "x"}
@@ -154,7 +154,7 @@ function Inicio() {
         </section>
 
         {podeAgendamento && (
-          <Link to="/agendamento" className={cardCls}>
+          <Link to="/agendamento" className={`${cardCls} portal-home-flight-card`}>
             <div className="flex items-center justify-between">
               <p className="eyebrow">Próximo voo</p>
               <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-primary" />
@@ -208,7 +208,7 @@ function Inicio() {
         )}
 
         {podeFinanceiro && (
-          <Link to="/financeiro" className={cardCls}>
+          <Link to="/financeiro" className={`${cardCls} portal-home-finance-card`}>
             <div className="flex items-center justify-between">
               <p className="eyebrow">Atenção financeira</p>
               <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-primary" />
@@ -305,7 +305,10 @@ function Inicio() {
                 <PlaneTakeoff className="size-4 text-primary" />
                 <h2 className="text-sm font-semibold">Voos recentes</h2>
               </div>
-              <Link to="/aeronave" className="flex items-center gap-1 text-xs font-medium text-primary">
+              <Link
+                to="/aeronave"
+                className="flex items-center gap-1 text-xs font-medium text-primary"
+              >
                 Ver todos <ChevronRight className="size-3.5" />
               </Link>
             </div>
@@ -350,7 +353,10 @@ function Inicio() {
                 <FileText className="size-4 text-primary" />
                 <h2 className="text-sm font-semibold">Lançamentos recentes</h2>
               </div>
-              <Link to="/financeiro" className="flex items-center gap-1 text-xs font-medium text-primary">
+              <Link
+                to="/financeiro"
+                className="flex items-center gap-1 text-xs font-medium text-primary"
+              >
                 Ver todos <ChevronRight className="size-3.5" />
               </Link>
             </div>
@@ -373,7 +379,9 @@ function Inicio() {
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">
-                          {lancamento.descricao_despesa || lancamento.categoria_nome || "Lançamento"}
+                          {lancamento.descricao_despesa ||
+                            lancamento.categoria_nome ||
+                            "Lançamento"}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {data(lancamento.data_emissao)} · {lancamento.categoria_nome || "Outros"}
