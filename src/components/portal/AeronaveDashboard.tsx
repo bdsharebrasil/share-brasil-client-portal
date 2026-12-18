@@ -45,6 +45,13 @@ import { Route } from "@/routes/_portal.aeronave";
 import { PageHeader, Skeleton as SkeletonBlock } from "@/components/portal/ui";
 
 type Tab = "panorama" | "projecao" | "diario" | "curiosidades";
+
+const ABAS = [
+  { value: "panorama", label: "Panorama", icon: Gauge },
+  { value: "projecao", label: "Simular custos", icon: Wallet },
+  { value: "diario", label: "Diário de bordo", icon: Plane },
+  { value: "curiosidades", label: "Seu período de voo", icon: Timer },
+] as const;
 type Icon = typeof Gauge;
 const MIN_HOURS = 1;
 const MAX_HOURS = 45;
@@ -199,26 +206,21 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
             onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
               event.preventDefault();
-              const next =
+              const atual = ABAS.findIndex((item) => item.value === tab);
+              const indice =
                 event.key === "Home"
-                  ? "panorama"
+                  ? 0
                   : event.key === "End"
-                    ? "projecao"
-                    : tab === "panorama"
-                      ? "projecao"
-                      : "panorama";
+                    ? ABAS.length - 1
+                    : event.key === "ArrowRight"
+                      ? (atual + 1) % ABAS.length
+                      : (atual - 1 + ABAS.length) % ABAS.length;
+              const next = ABAS[indice]!.value;
               setTab(next);
               tabs.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
             }}
           >
-            {(
-              [
-                { value: "panorama", label: "Panorama", icon: Gauge },
-                { value: "projecao", label: "Simular custos", icon: Wallet },
-                { value: "diario", label: "Diário de bordo", icon: Plane },
-                { value: "curiosidades", label: "Seu período de voo", icon: Timer },
-              ] as const
-            ).map((item) => (
+            {ABAS.map((item) => (
               <button
                 key={item.value}
                 type="button"
@@ -264,7 +266,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
             onChange={setMonthKeys}
           />
         </section>
-        <main
+        <section
           id={`${id}-panel`}
           role="tabpanel"
           aria-labelledby={`${id}-${tab}`}
@@ -332,7 +334,7 @@ export function AeronaveDashboard({ diarioContent }: { diarioContent: ReactNode 
               </div>
             </>
           )}
-        </main>
+        </section>
       </div>
       {notice && (
         <div

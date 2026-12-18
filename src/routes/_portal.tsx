@@ -93,7 +93,6 @@ function PortalLayout() {
     (item) => canSee(item.feature) && (!("primaryOnly" in item) || principal),
   );
   const requestedItem = NAV.find((item) => path === item.to || path.startsWith(`${item.to}/`));
-  const ActiveIcon = requestedItem?.icon;
   const blocked = Boolean(
     requestedItem &&
     (!canSee(requestedItem.feature) || ("primaryOnly" in requestedItem && !principal)),
@@ -193,22 +192,6 @@ function PortalLayout() {
             <strong>Share Brasil</strong>
           </div>
           <ClimaHora />
-        </header>
-
-        <header className="portal-topbar">
-          <div className="portal-topbar-title">
-            <span className="portal-topbar-kicker">
-              SHARE BRASIL <i /> PORTAL DO COTISTA
-            </span>
-            <div className="portal-topbar-current">
-              {ActiveIcon && <ActiveIcon aria-hidden="true" />}
-              <h1>{requestedItem?.label ?? "Portal do cliente"}</h1>
-            </div>
-          </div>
-          <div className="portal-topbar-meta">
-            <span className="portal-topbar-user">{nome || "Cliente Share Brasil"}</span>
-            <ClimaHora className="portal-weather" />
-          </div>
         </header>
 
         <main className="min-w-0 overflow-x-clip pb-28 lg:pb-0">

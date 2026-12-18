@@ -6,9 +6,11 @@ import { PageHeader, Tabs } from "@/components/portal/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CustosBalanco } from "@/components/portal/CustosBalanco";
 import { PeriodPicker } from "@/components/portal/PeriodPicker";
+import GlassFolder from "@/components/ui/glass-folder-cards";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDownLeft,
+  ArrowLeft,
   ArrowUpRight,
   Check,
   CheckCircle2,
@@ -98,6 +100,7 @@ function previousMonth(month: string, offset = 1) {
   const date = new Date(Date.UTC(y!, m! - 1 - offset, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
+const FOLDER_ARTS = ["aurora", "dusk", "ember", "verdant"] as const;
 function periodLabel(months: string[]) {
   return months.length === 1 ? mesLabel(months[0]!, true) : `${months.length} meses selecionados`;
 }
@@ -118,6 +121,7 @@ function Financeiro() {
   const [target, setTarget] = useState<AlvoComprovante | null>(null);
   const [documentPath, setDocumentPath] = useState<string | null>(null);
   const [visible, setVisible] = useState(12);
+  const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const { aeronave } = useAeronaveSelecionada();
   const financial = useFinanceiro();
@@ -275,6 +279,23 @@ function Financeiro() {
         String(b.data || "").localeCompare(String(a.data || "")) ||
         String(a.id).localeCompare(String(b.id)),
     );
+  const fuelFolders = useMemo(() => {
+    const map = new Map<string, typeof selectedFuel>();
+    for (const a of selectedFuel) {
+      const key = monthOf(a.data) || "sem-data";
+      map.set(key, [...(map.get(key) ?? []), a]);
+    }
+    const byYear = new Map<string, { key: string; rows: typeof selectedFuel }[]>();
+    for (const key of [...map.keys()].sort().reverse()) {
+      const year = key === "sem-data" ? "Sem data" : key.slice(0, 4);
+      byYear.set(year, [...(byYear.get(year) ?? []), { key, rows: map.get(key)! }]);
+    }
+    return [...byYear.entries()];
+  }, [selectedFuel]);
+  const folderRows = openFolder
+    ? selectedFuel.filter((a) => (monthOf(a.data) || "sem-data") === openFolder)
+    : [];
+  const folderLabel = (key: string) => (key === "sem-data" ? "Sem data" : mesLabel(key, true));
   const fuelTotal = sum(selectedFuel, (a) => a.valor_total_centavos);
   const liters = sum(selectedFuel, (a) => a.litros);
   const aircraftFuelTotal = sum(
@@ -301,7 +322,10 @@ function Financeiro() {
           : financial;
   useEffect(() => {
     setVisible(12);
-  }, [tab, months, query, category, status, sort]);
+  }, [tab, months, query, category, status, sort, openFolder]);
+  useEffect(() => {
+    setOpenFolder(null);
+  }, [tab, months]);
   useEffect(() => {
     void import("motion-components/motion-stagger");
     void import("motion-components/motion-reveal");
@@ -346,14 +370,18 @@ function Financeiro() {
   function exportCurrent() {
     const rowCount =
       tab === "abastecimentos"
-        ? selectedFuel.length
+        ? folderRows.length
         : tab === "balanco"
           ? selectedBalance.length
           : tab === "graficos"
             ? analysisRows.length
             : orderedExpenses.length;
     if (!rowCount) {
-      toast.info("Nenhum resultado para exportar.");
+      toast.info(
+        tab === "abastecimentos" && !openFolder
+          ? "Abra uma pasta para exportar os abastecimentos."
+          : "Nenhum resultado para exportar.",
+      );
       return;
     }
     // Inclui no PDF todos os resultados filtrados, não apenas a página visível.
@@ -430,7 +458,7 @@ function Financeiro() {
           <PeriodFilter months={months} currentMonth={currentMonth} onChange={setMonths} />
         </div>
 
-        <main
+        <section
           key={tab}
           className="sf-content"
           aria-label={TABS.find((t) => t.value === tab)?.label}
@@ -763,11 +791,21 @@ function Financeiro() {
               {tab !== "graficos" && tab !== "balanco" && (
                 <section className="sf-panel sf-ledger">
                   <SectionTitle
-                    title={tab === "abastecimentos" ? "Abastecimentos" : "Seus lançamentos"}
-                    caption={periodLabel(months)}
+                    title={
+                      tab === "abastecimentos"
+                        ? openFolder
+                          ? `Abastecimentos · ${folderLabel(openFolder)}`
+                          : "Abastecimentos"
+                        : "Seus lançamentos"
+                    }
+                    caption={openFolder ? "Lançamentos da pasta" : periodLabel(months)}
                     aside={
                       <span className="sf-counter">
-                        {tab === "abastecimentos" ? selectedFuel.length : expenses.length}
+                        {tab === "abastecimentos"
+                          ? openFolder
+                            ? folderRows.length
+                            : selectedFuel.length
+                          : expenses.length}
                       </span>
                     }
                   />
@@ -819,32 +857,81 @@ function Financeiro() {
                     </div>
                   )}
                   <div className="sf-orders-table-wrap mx-auto w-full max-w-5xl p-6">
-                    {tab === "abastecimentos" ? (
-                      selectedFuel.length ? (
-                        <FuelTable
-                          rows={selectedFuel.slice(0, visible)}
-                          money={money}
-                          onDocument={(a, type) =>
-                            setDocumentPath(
-                              `abastecimentos/${encodeURIComponent(a.id)}/arquivo/${encodeURIComponent(type)}`,
-                            )
-                          }
-                          onReceipt={(a) =>
-                            setTarget({
-                              tipo: "abastecimento",
-                              id: a.id,
-                              titulo:
-                                `Abastecimento ${a.fornecedor || a.local || ""} ${data(a.data)}`.trim(),
-                              valor: money(a.valor_total_centavos),
-                            })
-                          }
-                        />
+                    {tab === "abastecimentos" && !openFolder ? (
+                      fuelFolders.length ? (
+                        <div className="flex flex-col gap-8">
+                          {fuelFolders.map(([year, folders]) => (
+                            <div key={year}>
+                              <h3 className="mb-4 text-lg font-semibold">{year}</h3>
+                              <div className="grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                {folders.map(({ key, rows }, i) => (
+                                  <GlassFolder
+                                    key={key}
+                                    label={folderLabel(key)}
+                                    badge={rows.length}
+                                    meta={`${rows.length} ${rows.length === 1 ? "abastecimento" : "abastecimentos"} · ${qty(sum(rows, (a) => a.litros))} L · ${money(sum(rows, (a) => a.valor_total_centavos))}`}
+                                    art={FOLDER_ARTS[i % 4]!}
+                                    tone="dark"
+                                    appearDelay={Math.min(i, 8) * 60}
+                                    onClick={() => setOpenFolder(key)}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       ) : (
                         <EmptyState
                           title="Nenhum abastecimento encontrado"
                           text="Altere o período ou limpe os filtros."
                           clear={query || filterCount ? resetFilters : undefined}
                         />
+                      )
+                    ) : tab === "abastecimentos" ? (
+                      folderRows.length ? (
+                        <>
+                          <button
+                            type="button"
+                            className="sf-text-button mb-4 inline-flex items-center gap-1.5"
+                            onClick={() => setOpenFolder(null)}
+                          >
+                            <ArrowLeft size={15} />
+                            Voltar às pastas
+                          </button>
+                          <FuelTable
+                            rows={folderRows.slice(0, visible)}
+                            money={money}
+                            onDocument={(a, type) =>
+                              setDocumentPath(
+                                `abastecimentos/${encodeURIComponent(a.id)}/arquivo/${encodeURIComponent(type)}`,
+                              )
+                            }
+                            onReceipt={(a) =>
+                              setTarget({
+                                tipo: "abastecimento",
+                                id: a.id,
+                                titulo:
+                                  `Abastecimento ${a.fornecedor || a.local || ""} ${data(a.data)}`.trim(),
+                                valor: money(a.valor_total_centavos),
+                              })
+                            }
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="sf-text-button mb-4 inline-flex items-center gap-1.5"
+                            onClick={() => setOpenFolder(null)}
+                          >
+                            <ArrowLeft size={15} />
+                            Voltar às pastas
+                          </button>
+                          <EmptyState
+                            title="Nenhum abastecimento nesta pasta"
+                            text="Altere os filtros ou volte às pastas."
+                          />
+                        </>
                       )
                     ) : (
                       <ExpenseTable
@@ -855,7 +942,7 @@ function Financeiro() {
                       />
                     )}
                   </div>
-                  {(tab === "abastecimentos" ? selectedFuel.length : expenses.length) > visible && (
+                  {(tab === "abastecimentos" ? folderRows.length : expenses.length) > visible && (
                     <button
                       type="button"
                       className="sf-panel-link"
@@ -874,7 +961,7 @@ function Financeiro() {
               )}
             </>
           )}
-        </main>
+        </section>
       </div>
 
       <Sheet
