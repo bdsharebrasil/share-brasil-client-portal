@@ -30,7 +30,7 @@ export function SimuladorCustosVoo({ CampoAerodromo }: { CampoAerodromo: CampoRo
 
   const estimativa = useQuery({
     queryKey: ["custo-voo-ida-volta", aeronaveId, origem?.code, destino?.code],
-    queryFn: ({ signal }) =>
+    queryFn: () =>
       api<EstimativaVooIndividual>("simulador/voo", {
         method: "POST",
         body: JSON.stringify({
@@ -42,7 +42,6 @@ export function SimuladorCustosVoo({ CampoAerodromo }: { CampoAerodromo: CampoRo
           // Sem custos de estrutura ou horas anuais: custo da viagem real,
           // não rateio hipotético de custos administrativos do ano.
         }),
-        signal,
       }),
     enabled: rotaValida,
     retry: false,

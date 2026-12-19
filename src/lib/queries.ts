@@ -28,7 +28,7 @@ export const usePortalMe = () =>
 export const useClima = () =>
   useQuery({
     queryKey: ["clima"],
-    queryFn: ({ signal }) => buscarTemperatura(signal),
+    queryFn: () => buscarTemperatura(),
     staleTime: 10 * 60_000,
     refetchInterval: 10 * 60_000,
     retry: false,
@@ -67,15 +67,17 @@ export const useDiario = (aeronaveId: string, ano: number, mes: number | null) =
   });
   return useQuery({
     queryKey: ["diario", aeronaveId, ano, mes],
-    queryFn: () => api<{ voos: VooDiario[]; voos_emprestimo?: VooDiario[] }>(`diario-bordo?${params}`),
+    queryFn: () =>
+      api<{ voos: VooDiario[]; voos_emprestimo?: VooDiario[] }>(`diario-bordo?${params}`),
     enabled: Boolean(aeronaveId),
     retry: false,
   });
 };
-export const useManutencao = () =>
+export const useManutencao = (enabled = true) =>
   useQuery({
     queryKey: ["manutencao"],
     queryFn: () => api<Manutencao>("manutencao"),
+    enabled,
     retry: false,
     staleTime: 60_000,
   });
@@ -134,9 +136,13 @@ export const useDisponibilidade = (de: string, ate: string) =>
 export const useBalanco = (meses: string[], aeronaveId: string) =>
   useQuery({
     queryKey: ["balanco", aeronaveId, [...meses].sort().join(",")],
-    queryFn: () => api<Balanco>(`balanco?${new URLSearchParams({
-      aeronave_id: aeronaveId, meses: [...meses].sort().join(","),
-    })}`),
+    queryFn: () =>
+      api<Balanco>(
+        `balanco?${new URLSearchParams({
+          aeronave_id: aeronaveId,
+          meses: [...meses].sort().join(","),
+        })}`,
+      ),
     retry: false,
     enabled: Boolean(aeronaveId) && meses.length > 0,
   });

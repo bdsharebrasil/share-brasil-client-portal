@@ -2,7 +2,7 @@ import { TIME_ZONE } from "./clock";
 
 type RespostaClima = { current?: { temperature_2m?: number } };
 
-export async function buscarTemperatura(signal: AbortSignal): Promise<number> {
+export async function buscarTemperatura(): Promise<number> {
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.search = new URLSearchParams({
     latitude: "-23.55",
@@ -11,7 +11,7 @@ export async function buscarTemperatura(signal: AbortSignal): Promise<number> {
     timezone: TIME_ZONE,
   }).toString();
 
-  const response = await fetch(url, { signal });
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`Open-Meteo respondeu ${response.status}`);
 
   const body = (await response.json()) as RespostaClima;

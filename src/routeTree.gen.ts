@@ -14,9 +14,11 @@ import { Route as PortalRouteImport } from './routes/_portal'
 import { Route as PortalAeronaveRouteImport } from './routes/_portal.aeronave'
 import { Route as PortalAgendamentoRouteImport } from './routes/_portal.agendamento'
 import { Route as PortalConfiguracoesRouteImport } from './routes/_portal.configuracoes'
+import { Route as PortalDocumentosRouteImport } from './routes/_portal.documentos'
 import { Route as PortalFinanceiroRouteImport } from './routes/_portal.financeiro'
 import { Route as PortalInicioRouteImport } from './routes/_portal.inicio'
 import { Route as PortalManutencaoRouteImport } from './routes/_portal.manutencao'
+import { Route as PortalSolicitacoesRouteImport } from './routes/_portal.solicitacoes'
 import { Route as ApiPortalSplatRouteImport } from './routes/api/portal/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -43,6 +45,11 @@ const PortalConfiguracoesRoute = PortalConfiguracoesRouteImport.update({
   path: '/configuracoes',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalDocumentosRoute = PortalDocumentosRouteImport.update({
+  id: '/documentos',
+  path: '/documentos',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalFinanceiroRoute = PortalFinanceiroRouteImport.update({
   id: '/financeiro',
   path: '/financeiro',
@@ -58,6 +65,11 @@ const PortalManutencaoRoute = PortalManutencaoRouteImport.update({
   path: '/manutencao',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalSolicitacoesRoute = PortalSolicitacoesRouteImport.update({
+  id: '/solicitacoes',
+  path: '/solicitacoes',
+  getParentRoute: () => PortalRoute,
+} as any)
 const ApiPortalSplatRoute = ApiPortalSplatRouteImport.update({
   id: '/api/portal/$',
   path: '/api/portal/$',
@@ -69,9 +81,11 @@ export interface FileRoutesByFullPath {
   '/aeronave': typeof PortalAeronaveRoute
   '/agendamento': typeof PortalAgendamentoRoute
   '/configuracoes': typeof PortalConfiguracoesRoute
+  '/documentos': typeof PortalDocumentosRoute
   '/financeiro': typeof PortalFinanceiroRoute
   '/inicio': typeof PortalInicioRoute
   '/manutencao': typeof PortalManutencaoRoute
+  '/solicitacoes': typeof PortalSolicitacoesRoute
   '/api/portal/$': typeof ApiPortalSplatRoute
 }
 export interface FileRoutesByTo {
@@ -79,9 +93,11 @@ export interface FileRoutesByTo {
   '/aeronave': typeof PortalAeronaveRoute
   '/agendamento': typeof PortalAgendamentoRoute
   '/configuracoes': typeof PortalConfiguracoesRoute
+  '/documentos': typeof PortalDocumentosRoute
   '/financeiro': typeof PortalFinanceiroRoute
   '/inicio': typeof PortalInicioRoute
   '/manutencao': typeof PortalManutencaoRoute
+  '/solicitacoes': typeof PortalSolicitacoesRoute
   '/api/portal/$': typeof ApiPortalSplatRoute
 }
 export interface FileRoutesById {
@@ -91,9 +107,11 @@ export interface FileRoutesById {
   '/_portal/aeronave': typeof PortalAeronaveRoute
   '/_portal/agendamento': typeof PortalAgendamentoRoute
   '/_portal/configuracoes': typeof PortalConfiguracoesRoute
+  '/_portal/documentos': typeof PortalDocumentosRoute
   '/_portal/financeiro': typeof PortalFinanceiroRoute
   '/_portal/inicio': typeof PortalInicioRoute
   '/_portal/manutencao': typeof PortalManutencaoRoute
+  '/_portal/solicitacoes': typeof PortalSolicitacoesRoute
   '/api/portal/$': typeof ApiPortalSplatRoute
 }
 export interface FileRouteTypes {
@@ -103,9 +121,11 @@ export interface FileRouteTypes {
     | '/aeronave'
     | '/agendamento'
     | '/configuracoes'
+    | '/documentos'
     | '/financeiro'
     | '/inicio'
     | '/manutencao'
+    | '/solicitacoes'
     | '/api/portal/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -113,9 +133,11 @@ export interface FileRouteTypes {
     | '/aeronave'
     | '/agendamento'
     | '/configuracoes'
+    | '/documentos'
     | '/financeiro'
     | '/inicio'
     | '/manutencao'
+    | '/solicitacoes'
     | '/api/portal/$'
   id:
     | '__root__'
@@ -124,9 +146,11 @@ export interface FileRouteTypes {
     | '/_portal/aeronave'
     | '/_portal/agendamento'
     | '/_portal/configuracoes'
+    | '/_portal/documentos'
     | '/_portal/financeiro'
     | '/_portal/inicio'
     | '/_portal/manutencao'
+    | '/_portal/solicitacoes'
     | '/api/portal/$'
   fileRoutesById: FileRoutesById
 }
@@ -173,6 +197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalConfiguracoesRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/_portal/documentos': {
+      id: '/_portal/documentos'
+      path: '/documentos'
+      fullPath: '/documentos'
+      preLoaderRoute: typeof PortalDocumentosRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/_portal/financeiro': {
       id: '/_portal/financeiro'
       path: '/financeiro'
@@ -194,6 +225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalManutencaoRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/_portal/solicitacoes': {
+      id: '/_portal/solicitacoes'
+      path: '/solicitacoes'
+      fullPath: '/solicitacoes'
+      preLoaderRoute: typeof PortalSolicitacoesRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/api/portal/$': {
       id: '/api/portal/$'
       path: '/api/portal/$'
@@ -208,18 +246,22 @@ interface PortalRouteChildren {
   PortalAeronaveRoute: typeof PortalAeronaveRoute
   PortalAgendamentoRoute: typeof PortalAgendamentoRoute
   PortalConfiguracoesRoute: typeof PortalConfiguracoesRoute
+  PortalDocumentosRoute: typeof PortalDocumentosRoute
   PortalFinanceiroRoute: typeof PortalFinanceiroRoute
   PortalInicioRoute: typeof PortalInicioRoute
   PortalManutencaoRoute: typeof PortalManutencaoRoute
+  PortalSolicitacoesRoute: typeof PortalSolicitacoesRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
   PortalAeronaveRoute: PortalAeronaveRoute,
   PortalAgendamentoRoute: PortalAgendamentoRoute,
   PortalConfiguracoesRoute: PortalConfiguracoesRoute,
+  PortalDocumentosRoute: PortalDocumentosRoute,
   PortalFinanceiroRoute: PortalFinanceiroRoute,
   PortalInicioRoute: PortalInicioRoute,
   PortalManutencaoRoute: PortalManutencaoRoute,
+  PortalSolicitacoesRoute: PortalSolicitacoesRoute,
 }
 
 const PortalRouteWithChildren =

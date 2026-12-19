@@ -51,9 +51,9 @@ type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
 type Status = "todos" | "aberto" | "atrasado" | "pago" | "enviado";
 type Sort = "recente" | "vencimento" | "maior" | "menor";
 const TABS = [
-  { value: "visao", label: "Lançamentos" },
-  { value: "balanco", label: "Balanço" },
-  { value: "graficos", label: "Análise" },
+  { value: "visao", label: "Visão geral" },
+  { value: "balanco", label: "Meu balanço" },
+  { value: "graficos", label: "Análise de custos" },
   { value: "abastecimentos", label: "Abastecimentos" },
 ] as const;
 export const Route = createFileRoute("/_portal/financeiro")({
@@ -140,10 +140,9 @@ function Financeiro() {
   const costMonths = tab === "abastecimentos" ? fuelMonths : months;
   const fuelCostQuery = useQuery({
     queryKey: ["financeiro-custos", aeronave?.aeronave_id ?? "", [...costMonths].sort().join(",")],
-    queryFn: ({ signal }) =>
+    queryFn: () =>
       api<CustosPortal>(
         `financeiro/custos?${new URLSearchParams({ aeronave_id: aeronave?.aeronave_id ?? "", meses: [...costMonths].sort().join(",") })}`,
-        { signal },
       ),
     enabled:
       (tab === "abastecimentos" || tab === "graficos") &&
@@ -158,10 +157,9 @@ function Financeiro() {
   const ultimoDia = `${ultimoMes}-${String(new Date(Date.UTC(Number(ultimoMes.slice(0, 4)), Number(ultimoMes.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`;
   const diarioQuery = useQuery({
     queryKey: ["financeiro-diario", aeronaveId, primeiroDia, ultimoDia],
-    queryFn: ({ signal }) =>
+    queryFn: () =>
       api<{ voos: VooDiario[] }>(
         `diario-bordo?${new URLSearchParams({ aeronave_id: aeronaveId, de: primeiroDia, ate: ultimoDia })}`,
-        { signal },
       ),
     enabled: tab === "graficos" && Boolean(aeronaveId),
     retry: false,
@@ -967,7 +965,7 @@ function Financeiro() {
                           {fuelFolders.map(([year, folders]) => (
                             <div key={year}>
                               <h3 className="mb-4 text-lg font-semibold">{year}</h3>
-                              <div className="grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                              <div className="grid grid-cols-1 justify-items-center gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 {folders.map(({ key, rows }, i) => (
                                   <GlassFolder
                                     key={key}
@@ -976,6 +974,7 @@ function Financeiro() {
                                     meta={`${rows.length} ${rows.length === 1 ? "abastecimento" : "abastecimentos"} · ${qty(sum(rows, (a) => a.litros))} L · ${money(sum(rows, (a) => a.valor_total_centavos))}`}
                                     art={FOLDER_ARTS[i % 4]!}
                                     tone="dark"
+                                    className="max-w-[230px]"
                                     appearDelay={Math.min(i, 8) * 60}
                                     onClick={() => setOpenFolder(key)}
                                   />

@@ -658,7 +658,7 @@ function SimuladorVoo() {
   return <SimuladorCustosVoo CampoAerodromo={AerodromoRota} />;
 }
 
-function Historico() {
+export function Historico() {
   usePortalClock();
   const { data: lista, isLoading } = useSolicitacoes();
   const { aeronaveId } = useAeronaveSelecionada();
