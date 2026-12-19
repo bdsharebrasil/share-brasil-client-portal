@@ -1426,26 +1426,6 @@
   }
 }
 
-.portal-schedule {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 999px;
-  background: var(--primary);
-  padding: 10px 16px;
-  color: var(--primary-foreground);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-@media (max-width: 1023px) {
-  .portal-schedule {
-    margin: 12px 0;
-  }
-}
-
 /* Share Brasil · sistema visual unificado do portal */
 .dark {
   --bg: #050a0e;
@@ -1550,13 +1530,6 @@
   width: 3px;
   height: 20px;
   border-radius: 5px;
-}
-.portal-sidebar .portal-schedule {
-  min-height: 44px;
-  margin-top: 18px;
-  border-radius: 12px;
-  background: var(--primary);
-  box-shadow: 0 10px 24px -16px rgba(233,196,81,.8);
 }
 .portal-sidebar .account-card {
   min-width: 0;
@@ -1735,7 +1708,6 @@
   .portal-shell > .portal-sidebar .side-nav a.active::before,
   .portal-shell > .portal-sidebar .side-nav a.active::after { display: none; }
   .portal-shell > .portal-sidebar .account-card { margin: auto 0 0; }
-  .portal-shell > .portal-sidebar .portal-schedule { display: flex; }
   .portal-content {
     width: auto;
     max-width: none;
@@ -1777,7 +1749,6 @@
   .portal-sidebar .brand { margin: 10px 0 28px; }
   .portal-sidebar .side-nav { flex: 1 0 auto; margin: 0 0 10px; }
   .portal-sidebar .account-card { margin-top: auto; }
-  .portal-sidebar .portal-schedule { margin: 12px 0; }
   .portal-content { min-width: 0; padding: 0 0 calc(72px + env(safe-area-inset-bottom)); }
   .mobile-header { display: flex; }
   .bottom-nav { display: flex; }

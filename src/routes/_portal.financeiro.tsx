@@ -965,7 +965,7 @@ function Financeiro() {
                           {fuelFolders.map(([year, folders]) => (
                             <div key={year}>
                               <h3 className="mb-4 text-lg font-semibold">{year}</h3>
-                              <div className="grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                              <div className="grid grid-cols-1 justify-items-center gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 {folders.map(({ key, rows }, i) => (
                                   <GlassFolder
                                     key={key}
@@ -974,6 +974,7 @@ function Financeiro() {
                                     meta={`${rows.length} ${rows.length === 1 ? "abastecimento" : "abastecimentos"} · ${qty(sum(rows, (a) => a.litros))} L · ${money(sum(rows, (a) => a.valor_total_centavos))}`}
                                     art={FOLDER_ARTS[i % 4]!}
                                     tone="dark"
+                                    className="max-w-[230px]"
                                     appearDelay={Math.min(i, 8) * 60}
                                     onClick={() => setOpenFolder(key)}
                                   />

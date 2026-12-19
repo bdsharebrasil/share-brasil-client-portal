@@ -174,12 +174,6 @@ function PortalLayout() {
           ))}
         </nav>
 
-        {canSee("agendamento") && (
-          <Link to="/agendamento" className="portal-schedule" onClick={() => setMenuAberto(false)}>
-            <Plane size={15} /> Agendar voo
-          </Link>
-        )}
-
         <div className="account-card">
           <div className="mx-2">
             <strong>{nome || "Carregando…"}</strong>
