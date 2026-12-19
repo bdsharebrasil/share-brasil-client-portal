@@ -5,16 +5,25 @@ import { useMemo } from "react";
 import {
   AlertCircle,
   ArrowUpRight,
+  Bell,
   Calculator,
   CalendarPlus,
   ChevronRight,
   FileText,
   Plane,
   PlaneTakeoff,
+  Wrench,
 } from "lucide-react";
 import { AircraftImage, Empty, Skeleton, StatusBadge } from "@/components/portal/ui";
 import { centavos, data, diasAte, hora, horas, mesAtual, saudacao } from "@/lib/format";
-import { nomeCliente, useContexto, useFinanceiro, useOverview, usePortalMe } from "@/lib/queries";
+import {
+  nomeCliente,
+  useContexto,
+  useFinanceiro,
+  useManutencao,
+  useOverview,
+  usePortalMe,
+} from "@/lib/queries";
 import { useAeronaveSelecionada } from "@/lib/aeronave-selecionada";
 
 export const Route = createFileRoute("/_portal/inicio")({
@@ -44,9 +53,11 @@ function Inicio() {
   const podeFinanceiro = podeVer("financeiro");
   const podeAgendamento = podeVer("agendamento");
   const podeAeronave = podeVer("aeronave");
+  const podeManutencao = podeVer("manutencao");
   const { data: ctx } = useContexto();
   const { data: ov, isLoading: loadOv } = useOverview();
   const { data: fin, isLoading: loadFin } = useFinanceiro(podeFinanceiro);
+  const manutencao = useManutencao(podeManutencao);
   const { aeronaves: todas, aeronave: atual, aeronaveId, setAeronaveId } = useAeronaveSelecionada();
   const aeronaves = podeAeronave ? todas : [];
   const matricula = atual?.matricula_registro ?? null;
@@ -80,6 +91,19 @@ function Inicio() {
     return { abertoCentavos, abertas: pendentes.length, mesCentavos };
   }, [despesasAtuais, pendentes]);
   const vencidas = pendentes.filter((d) => (diasAte(d.data_vencimento) ?? 1) < 0);
+  const valorVencidoCentavos = vencidas.reduce(
+    (total, despesa) =>
+      total + Math.max(0, despesa.valor_rateado_centavos - despesa.valor_pago_real_centavos),
+    0,
+  );
+  const aeronaveManutencao = manutencao.data?.aeronaves.find(
+    (item) => item.aeronave_id === aeronaveId,
+  );
+  const manutencaoEmAndamento = manutencao.data?.manutencoes.some(
+    (item) =>
+      item.aeronave_id === aeronaveId &&
+      ["in_progress", "em_andamento"].includes(String(item.status).toLowerCase()),
+  );
   const proxima = pendentes[0];
   const lancamentosRecentes = [...despesasAtuais]
     .sort((a, b) => String(b.data_emissao ?? "").localeCompare(String(a.data_emissao ?? "")))
@@ -238,7 +262,7 @@ function Inicio() {
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {vencidas.length
-                          ? `${vencidas.length} vencida(s)`
+                          ? `${vencidas.length} vencida(s) · ${centavos(valorVencidoCentavos)}`
                           : `Vence em ${data(proxima.data_vencimento)}`}
                       </p>
                     </div>
@@ -266,7 +290,7 @@ function Inicio() {
       {(podeAgendamento || podeFinanceiro) && (
         <section className="panel overflow-hidden bg-gradient-to-br from-card to-background p-3 sm:p-4">
           <p className="eyebrow px-1 pb-2">Menu rápido</p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
             {podeAgendamento && (
               <Link
                 to="/agendamento"
@@ -293,8 +317,70 @@ function Inicio() {
                 <FileText className="size-4 text-primary" /> Lançamentos
               </Link>
             )}
+            {podeFinanceiro && (
+              <Link
+                to="/documentos"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40"
+              >
+                <FileText className="size-4 text-primary" /> Documentos
+              </Link>
+            )}
+            {podeAgendamento && (
+              <Link
+                to="/solicitacoes"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40"
+              >
+                <Bell className="size-4 text-primary" /> Solicitações
+              </Link>
+            )}
           </div>
         </section>
+      )}
+
+      {podeManutencao && (
+        <Link
+          to="/manutencao"
+          className="panel flex min-w-0 flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:border-primary/40"
+        >
+          <div className="flex items-center gap-2.5">
+            <Wrench className="size-4 text-primary" />
+            <div>
+              <h2 className="text-sm font-semibold">Situação da manutenção</h2>
+              <p className="text-xs text-muted-foreground">
+                {manutencaoEmAndamento ? "Há serviço em andamento" : "Consulte o CTM da aeronave"}
+              </p>
+            </div>
+          </div>
+          {manutencao.isLoading ? (
+            <Skeleton className="h-8 w-32" />
+          ) : aeronaveManutencao ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <span className="num text-muted-foreground">
+                Horímetro{" "}
+                {aeronaveManutencao.horas_atual == null
+                  ? "—"
+                  : `${aeronaveManutencao.horas_atual} h`}
+              </span>
+              <span
+                className={
+                  aeronaveManutencao.horas_restantes != null &&
+                  Number(aeronaveManutencao.horas_restantes) <= 0
+                    ? "font-semibold text-destructive"
+                    : "text-muted-foreground"
+                }
+              >
+                Revisão{" "}
+                {aeronaveManutencao.horas_restantes == null
+                  ? "sem previsão"
+                  : Number(aeronaveManutencao.horas_restantes) <= 0
+                    ? "vencida"
+                    : `em ${aeronaveManutencao.horas_restantes} h`}
+              </span>
+            </div>
+          ) : (
+            <span className="text-xs text-muted-foreground">Sem dados disponíveis</span>
+          )}
+        </Link>
       )}
 
       <div className="grid min-w-0 gap-3 lg:grid-cols-[1.2fr_0.8fr]">

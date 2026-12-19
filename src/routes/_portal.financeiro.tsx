@@ -51,9 +51,9 @@ type Tab = "visao" | "balanco" | "graficos" | "abastecimentos";
 type Status = "todos" | "aberto" | "atrasado" | "pago" | "enviado";
 type Sort = "recente" | "vencimento" | "maior" | "menor";
 const TABS = [
-  { value: "visao", label: "Lançamentos" },
-  { value: "balanco", label: "Balanço" },
-  { value: "graficos", label: "Análise" },
+  { value: "visao", label: "Visão geral" },
+  { value: "balanco", label: "Meu balanço" },
+  { value: "graficos", label: "Análise de custos" },
   { value: "abastecimentos", label: "Abastecimentos" },
 ] as const;
 export const Route = createFileRoute("/_portal/financeiro")({

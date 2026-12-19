@@ -9,7 +9,9 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
+  Bell,
   CalendarClock,
+  FileText,
   Home,
   LogOut,
   Loader2,
@@ -45,6 +47,14 @@ const NAV = [
     icon: CalendarClock,
     feature: "agendamento",
   },
+  { to: "/aeronave", label: "Minha aeronave", short: "Aeronave", icon: Plane, feature: "aeronave" },
+  {
+    to: "/manutencao",
+    label: "Manutenção e CTM",
+    short: "Manutenção",
+    icon: Wrench,
+    feature: "manutencao",
+  },
   {
     to: "/financeiro",
     label: "Financeiro",
@@ -52,13 +62,19 @@ const NAV = [
     icon: Wallet,
     feature: "financeiro",
   },
-  { to: "/aeronave", label: "Sua Aeronave", short: "Aeronave", icon: Plane, feature: "aeronave" },
   {
-    to: "/manutencao",
-    label: "Manutenção",
-    short: "Manutenção",
-    icon: Wrench,
-    feature: "manutencao",
+    to: "/documentos",
+    label: "Documentos e relatórios",
+    short: "Documentos",
+    icon: FileText,
+    feature: "financeiro",
+  },
+  {
+    to: "/solicitacoes",
+    label: "Notificações e solicitações",
+    short: "Solicitações",
+    icon: Bell,
+    feature: "agendamento",
   },
   {
     to: "/configuracoes",
@@ -69,6 +85,8 @@ const NAV = [
     primaryOnly: true,
   },
 ] as const;
+
+const MOBILE_NAV_ORDER = ["/inicio", "/agendamento", "/financeiro", "/aeronave"] as const;
 
 function PortalLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -241,18 +259,20 @@ function PortalLayout() {
       </div>
 
       <nav className="bottom-nav" aria-label="Navegação móvel">
-        {visibleNav.slice(0, 4).map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className={ativo(item.to) ? "active" : ""}
-            aria-current={ativo(item.to) ? "page" : undefined}
-            onClick={() => setMenuAberto(false)}
-          >
-            <item.icon size={19} />
-            <span>{item.short}</span>
-          </Link>
-        ))}
+        {MOBILE_NAV_ORDER.flatMap((to) => visibleNav.filter((item) => item.to === to)).map(
+          (item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={ativo(item.to) ? "active" : ""}
+              aria-current={ativo(item.to) ? "page" : undefined}
+              onClick={() => setMenuAberto(false)}
+            >
+              <item.icon size={19} />
+              <span>{item.short}</span>
+            </Link>
+          ),
+        )}
       </nav>
     </div>
   );

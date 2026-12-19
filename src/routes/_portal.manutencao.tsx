@@ -160,8 +160,12 @@ function Manutencao() {
     () => (info?.manutencoes ?? []).filter((item) => item.aeronave_id === aeronave?.aeronave_id),
     [info?.manutencoes, aeronave?.aeronave_id],
   );
-  const emAndamento = manutencoes.filter((item) => item.status?.toLowerCase() === "in_progress");
-  const concluidas = manutencoes.filter((item) => item.status?.toLowerCase() === "completed");
+  const emAndamento = manutencoes.filter((item) =>
+    ["in_progress", "em_andamento"].includes(String(item.status).toLowerCase()),
+  );
+  const concluidas = manutencoes.filter((item) =>
+    ["completed", "concluida", "concluido"].includes(String(item.status).toLowerCase()),
+  );
   const historico = useMemo(() => {
     const grupos = new Map<string, { ano: number; mes: number; itens: ManutencaoRegistro[] }>();
     for (const item of concluidas) {
@@ -191,8 +195,8 @@ function Manutencao() {
     <div className="animate-rise manutencao-page">
       <PageHeader
         eyebrow="Aeronavegabilidade"
-        title="Manutenção"
-        description="Acompanhe o horímetro, a próxima revisão e os serviços realizados na sua aeronave."
+        title="Manutenção e CTM"
+        description="Acompanhe o horímetro, as próximas revisões e os registros do Controle Técnico de Manutenção da sua aeronave."
       />
       <div className="manutencao-conteudo space-y-5 px-4 pb-8 sm:px-8">
         {isLoading ? (
