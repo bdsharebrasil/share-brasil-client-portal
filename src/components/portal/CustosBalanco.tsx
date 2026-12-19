@@ -32,10 +32,9 @@ export function CustosBalanco({
   const chaveMeses = [...meses].sort().join(",");
   const query = useQuery({
     queryKey: ["financeiro-custos", aeronaveId, chaveMeses],
-    queryFn: ({ signal }) =>
+    queryFn: () =>
       api<CustosPortal>(
         `financeiro/custos?${new URLSearchParams({ aeronave_id: aeronaveId, meses: chaveMeses })}`,
-        { signal },
       ),
     enabled: Boolean(aeronaveId && chaveMeses),
     retry: false,

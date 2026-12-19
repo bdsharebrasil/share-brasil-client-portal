@@ -28,7 +28,7 @@ export const usePortalMe = () =>
 export const useClima = () =>
   useQuery({
     queryKey: ["clima"],
-    queryFn: ({ signal }) => buscarTemperatura(signal),
+    queryFn: () => buscarTemperatura(),
     staleTime: 10 * 60_000,
     refetchInterval: 10 * 60_000,
     retry: false,

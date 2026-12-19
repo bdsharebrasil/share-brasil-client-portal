@@ -140,10 +140,9 @@ function Financeiro() {
   const costMonths = tab === "abastecimentos" ? fuelMonths : months;
   const fuelCostQuery = useQuery({
     queryKey: ["financeiro-custos", aeronave?.aeronave_id ?? "", [...costMonths].sort().join(",")],
-    queryFn: ({ signal }) =>
+    queryFn: () =>
       api<CustosPortal>(
         `financeiro/custos?${new URLSearchParams({ aeronave_id: aeronave?.aeronave_id ?? "", meses: [...costMonths].sort().join(",") })}`,
-        { signal },
       ),
     enabled:
       (tab === "abastecimentos" || tab === "graficos") &&
@@ -158,10 +157,9 @@ function Financeiro() {
   const ultimoDia = `${ultimoMes}-${String(new Date(Date.UTC(Number(ultimoMes.slice(0, 4)), Number(ultimoMes.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`;
   const diarioQuery = useQuery({
     queryKey: ["financeiro-diario", aeronaveId, primeiroDia, ultimoDia],
-    queryFn: ({ signal }) =>
+    queryFn: () =>
       api<{ voos: VooDiario[] }>(
         `diario-bordo?${new URLSearchParams({ aeronave_id: aeronaveId, de: primeiroDia, ate: ultimoDia })}`,
-        { signal },
       ),
     enabled: tab === "graficos" && Boolean(aeronaveId),
     retry: false,
